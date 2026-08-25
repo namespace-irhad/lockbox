@@ -1,0 +1,20 @@
+[package]
+name = "lockbox_ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "lockbox_ffi"
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[dependencies]
+lockbox_core = { path = "../core" }
+parking_lot.workspace = true
+thiserror.workspace = true
+uniffi = { workspace = true, features = ["cli"] }
+zeroize.workspace = true
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"

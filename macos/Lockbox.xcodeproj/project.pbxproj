@@ -1,0 +1,382 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000000000000000000001 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* AppDelegate.swift */; };
+		A10000000000000000000002 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* AppState.swift */; };
+		A10000000000000000000004 /* WorkspaceSplitController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* WorkspaceSplitController.swift */; };
+		A10000000000000000000005 /* AuthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* AuthView.swift */; };
+		A10000000000000000000006 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000006 /* SidebarView.swift */; };
+		A10000000000000000000007 /* SecretListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000007 /* SecretListView.swift */; };
+		A10000000000000000000008 /* SecretEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* SecretEditorView.swift */; };
+		A10000000000000000000009 /* LockboxFFI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000009 /* LockboxFFI.swift */; };
+		A1000000000000000000000A /* liblockbox_ffi.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000A /* liblockbox_ffi.dylib */; };
+		A1000000000000000000000B /* liblockbox_ffi.dylib in Embed Libraries */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000A /* liblockbox_ffi.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		A10000000000000000000011 /* MacAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000011 /* MacAlerts.swift */; };
+		A10000000000000000000012 /* PasswordStrength.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* PasswordStrength.swift */; };
+		A10000000000000000000013 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* Assets.xcassets */; };
+		A10000000000000000000014 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* SettingsView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		C10000000000000000000001 /* Embed Libraries */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				A1000000000000000000000B /* liblockbox_ffi.dylib in Embed Libraries */,
+			);
+			name = "Embed Libraries";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		B10000000000000000000001 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		B10000000000000000000002 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		B10000000000000000000004 /* WorkspaceSplitController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceSplitController.swift; sourceTree = "<group>"; };
+		B10000000000000000000005 /* AuthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthView.swift; sourceTree = "<group>"; };
+		B10000000000000000000006 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
+		B10000000000000000000007 /* SecretListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecretListView.swift; sourceTree = "<group>"; };
+		B10000000000000000000008 /* SecretEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecretEditorView.swift; sourceTree = "<group>"; };
+		B10000000000000000000009 /* LockboxFFI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockboxFFI.swift; sourceTree = "<group>"; };
+		B1000000000000000000000A /* liblockbox_ffi.dylib */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.dylib"; path = liblockbox_ffi.dylib; sourceTree = "<group>"; };
+		B1000000000000000000000C /* Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Bridging-Header.h"; sourceTree = "<group>"; };
+		B1000000000000000000000D /* lockbox_ffiFFI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = lockbox_ffiFFI.h; sourceTree = "<group>"; };
+		B1000000000000000000000E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B1000000000000000000000F /* Lockbox.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Lockbox.entitlements; sourceTree = "<group>"; };
+		B10000000000000000000010 /* Lockbox.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Lockbox.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B10000000000000000000011 /* MacAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAlerts.swift; sourceTree = "<group>"; };
+		B10000000000000000000012 /* PasswordStrength.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasswordStrength.swift; sourceTree = "<group>"; };
+		B10000000000000000000013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B10000000000000000000014 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXResourcesBuildPhase section */
+		C10000000000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000013 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D10000000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000000000000000000000A /* liblockbox_ffi.dylib in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		E10000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				E10000000000000000000002 /* Lockbox */,
+				E10000000000000000000009 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E10000000000000000000002 /* Lockbox */ = {
+			isa = PBXGroup;
+			children = (
+				E10000000000000000000003 /* App */,
+				E10000000000000000000004 /* Shell */,
+				E10000000000000000000005 /* Features */,
+				E10000000000000000000008 /* Support */,
+				B10000000000000000000013 /* Assets.xcassets */,
+				B1000000000000000000000E /* Info.plist */,
+				B1000000000000000000000F /* Lockbox.entitlements */,
+			);
+			path = Lockbox;
+			sourceTree = "<group>";
+		};
+		E10000000000000000000003 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000001 /* AppDelegate.swift */,
+				B10000000000000000000002 /* AppState.swift */,
+				B10000000000000000000011 /* MacAlerts.swift */,
+				B10000000000000000000012 /* PasswordStrength.swift */,
+				B10000000000000000000014 /* SettingsView.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		E10000000000000000000004 /* Shell */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000004 /* WorkspaceSplitController.swift */,
+			);
+			path = Shell;
+			sourceTree = "<group>";
+		};
+		E10000000000000000000005 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				E10000000000000000000006 /* Auth */,
+				E10000000000000000000007 /* Sidebar */,
+				E1000000000000000000000A /* List */,
+				E1000000000000000000000B /* Editor */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		E10000000000000000000006 /* Auth */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000005 /* AuthView.swift */,
+			);
+			path = Auth;
+			sourceTree = "<group>";
+		};
+		E10000000000000000000007 /* Sidebar */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000006 /* SidebarView.swift */,
+			);
+			path = Sidebar;
+			sourceTree = "<group>";
+		};
+		E1000000000000000000000A /* List */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000007 /* SecretListView.swift */,
+			);
+			path = List;
+			sourceTree = "<group>";
+		};
+		E1000000000000000000000B /* Editor */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000008 /* SecretEditorView.swift */,
+			);
+			path = Editor;
+			sourceTree = "<group>";
+		};
+		E10000000000000000000008 /* Support */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000009 /* LockboxFFI.swift */,
+				B1000000000000000000000C /* Bridging-Header.h */,
+				B1000000000000000000000D /* lockbox_ffiFFI.h */,
+				B1000000000000000000000A /* liblockbox_ffi.dylib */,
+			);
+			path = Support;
+			sourceTree = "<group>";
+		};
+		E10000000000000000000009 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000010 /* Lockbox.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F10000000000000000000001 /* Lockbox */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F10000000000000000000004 /* Build configuration list for PBXNativeTarget "Lockbox" */;
+			buildPhases = (
+				F10000000000000000000002 /* Sources */,
+				D10000000000000000000001 /* Frameworks */,
+				C10000000000000000000002 /* Resources */,
+				C10000000000000000000001 /* Embed Libraries */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Lockbox;
+			productName = Lockbox;
+			productReference = B10000000000000000000010 /* Lockbox.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F10000000000000000000000 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					F10000000000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = F10000000000000000000003 /* Build configuration list for PBXProject "Lockbox" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = E10000000000000000000001;
+			productRefGroup = E10000000000000000000009 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F10000000000000000000001 /* Lockbox */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F10000000000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000001 /* AppDelegate.swift in Sources */,
+				A10000000000000000000002 /* AppState.swift in Sources */,
+				A10000000000000000000004 /* WorkspaceSplitController.swift in Sources */,
+				A10000000000000000000014 /* SettingsView.swift in Sources */,
+				A10000000000000000000005 /* AuthView.swift in Sources */,
+				A10000000000000000000006 /* SidebarView.swift in Sources */,
+				A10000000000000000000007 /* SecretListView.swift in Sources */,
+				A10000000000000000000008 /* SecretEditorView.swift in Sources */,
+				A10000000000000000000009 /* LockboxFFI.swift in Sources */,
+				A10000000000000000000011 /* MacAlerts.swift in Sources */,
+				A10000000000000000000012 /* PasswordStrength.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		F20000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		F20000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		F20000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Lockbox/Lockbox.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_DEBUG_DYLIB = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/Lockbox/Support";
+				INFOPLIST_FILE = Lockbox/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/Lockbox/Support";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = "-llockbox_ffi";
+				PRODUCT_BUNDLE_IDENTIFIER = app.lockbox.macos;
+				PRODUCT_NAME = Lockbox;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "Lockbox/Support/Bridging-Header.h";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		F20000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Lockbox/Lockbox.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_DEBUG_DYLIB = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/Lockbox/Support";
+				INFOPLIST_FILE = Lockbox/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/Lockbox/Support";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = "-llockbox_ffi";
+				PRODUCT_BUNDLE_IDENTIFIER = app.lockbox.macos;
+				PRODUCT_NAME = Lockbox;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "Lockbox/Support/Bridging-Header.h";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		F10000000000000000000003 /* Build configuration list for PBXProject "Lockbox" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F20000000000000000000001 /* Debug */,
+				F20000000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F10000000000000000000004 /* Build configuration list for PBXNativeTarget "Lockbox" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F20000000000000000000003 /* Debug */,
+				F20000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = F10000000000000000000000 /* Project object */;
+}

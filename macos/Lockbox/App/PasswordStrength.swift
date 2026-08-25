@@ -1,0 +1,73 @@
+import SwiftUI
+
+enum PasswordStrength {
+    case weak, fair, good, strong
+
+    var label: String {
+        switch self {
+        case .weak: return "Weak"
+        case .fair: return "Fair"
+        case .good: return "Good"
+        case .strong: return "Strong"
+        }
+    }
+
+    var filledSegments: Int {
+        switch self {
+        case .weak: return 1
+        case .fair: return 2
+        case .good: return 3
+        case .strong: return 4
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .weak: return Color(nsColor: .systemRed)
+        case .fair: return Color(nsColor: .systemOrange)
+        case .good: return Color(nsColor: .systemYellow)
+        case .strong: return Color(nsColor: .systemGreen)
+        }
+    }
+
+    static func assess(_ password: String) -> PasswordStrength {
+        if password.isEmpty { return .weak }
+        let classes = [
+            password.contains(where: { $0.isLowercase }),
+            password.contains(where: { $0.isUppercase }),
+            password.contains(where: { $0.isNumber }),
+            password.contains(where: { !$0.isLetter && !$0.isNumber }),
+        ].filter { $0 }.count
+        var score = classes
+        if password.count >= 8 { score += 1 }
+        if password.count >= 12 { score += 1 }
+        if password.count >= 16 { score += 1 }
+        if password.count >= 24 { score += 1 }
+        if password.count >= 8 && classes >= 3 { score += 1 }
+        if score >= 7 { return .strong }
+        if score >= 5 { return .good }
+        if score >= 3 { return .fair }
+        return .weak
+    }
+}
+
+struct PasswordStrengthMeter: View {
+    let password: String
+
+    var body: some View {
+        let strength = PasswordStrength.assess(password)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                ForEach(0..<4, id: \.self) { index in
+                    Capsule()
+                        .fill(index < strength.filledSegments ? strength.tint : Color(nsColor: .separatorColor))
+                        .frame(height: 4)
+                }
+            }
+            Text(password.count < 8 ? "Use at least 8 characters." : strength.label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(width: 280, alignment: .leading)
+    }
+}

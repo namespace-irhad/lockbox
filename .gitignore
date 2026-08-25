@@ -1,0 +1,8 @@
+/target
+.DS_Store
+xcuserdata/
+DerivedData/
+*.xcuserstate
+.idea/
+macos/Lockbox/Support/liblockbox_ffi.dylib
+macos/build/

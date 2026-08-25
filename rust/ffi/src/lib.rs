@@ -1,0 +1,309 @@
+uniffi::setup_scaffolding!("lockbox");
+
+use lockbox_core::{
+    CoreError, Environment as CoreEnvironment, Secret as CoreSecret, SecretDraft as CoreDraft,
+    SecretField as CoreField, SecretSummary as CoreSummary, SecretType as CoreType, VaultService,
+    VaultStatus as CoreStatus, DEFAULT_PROJECT,
+};
+use parking_lot::Mutex;
+use std::sync::Arc;
+use thiserror::Error;
+use zeroize::Zeroize;
+
+#[derive(Debug, Clone, uniffi::Enum)]
+pub enum SecretType {
+    ApiKey,
+    Token,
+    SshKey,
+    EnvFile,
+    SecureItem,
+}
+
+impl From<CoreType> for SecretType {
+    fn from(value: CoreType) -> Self {
+        match value {
+            CoreType::ApiKey => Self::ApiKey,
+            CoreType::Token => Self::Token,
+            CoreType::SshKey => Self::SshKey,
+            CoreType::EnvFile => Self::EnvFile,
+            CoreType::SecureItem => Self::SecureItem,
+        }
+    }
+}
+
+impl From<SecretType> for CoreType {
+    fn from(value: SecretType) -> Self {
+        match value {
+            SecretType::ApiKey => Self::ApiKey,
+            SecretType::Token => Self::Token,
+            SecretType::SshKey => Self::SshKey,
+            SecretType::EnvFile => Self::EnvFile,
+            SecretType::SecureItem => Self::SecureItem,
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Enum)]
+pub enum Environment {
+    Development,
+    Staging,
+    Production,
+}
+
+impl From<CoreEnvironment> for Environment {
+    fn from(value: CoreEnvironment) -> Self {
+        match value {
+            CoreEnvironment::Development => Self::Development,
+            CoreEnvironment::Staging => Self::Staging,
+            CoreEnvironment::Production => Self::Production,
+        }
+    }
+}
+
+impl From<Environment> for CoreEnvironment {
+    fn from(value: Environment) -> Self {
+        match value {
+            Environment::Development => Self::Development,
+            Environment::Staging => Self::Staging,
+            Environment::Production => Self::Production,
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SecretField {
+    pub name: String,
+    pub value: String,
+    pub hidden: bool,
+}
+
+impl From<CoreField> for SecretField {
+    fn from(value: CoreField) -> Self {
+        Self {
+            name: value.name,
+            value: value.value,
+            hidden: value.hidden,
+        }
+    }
+}
+
+impl From<SecretField> for CoreField {
+    fn from(value: SecretField) -> Self {
+        Self {
+            name: value.name,
+            value: value.value,
+            hidden: value.hidden,
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SecretDraft {
+    pub id: Option<String>,
+    pub title: String,
+    pub project: String,
+    pub environment: Environment,
+    pub secret_type: SecretType,
+    pub fields: Vec<SecretField>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SecretSummary {
+    pub id: String,
+    pub title: String,
+    pub project: String,
+    pub environment: Environment,
+    pub secret_type: SecretType,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl From<CoreSummary> for SecretSummary {
+    fn from(value: CoreSummary) -> Self {
+        Self {
+            id: value.id,
+            title: value.title,
+            project: value.project,
+            environment: value.environment.into(),
+            secret_type: value.secret_type.into(),
+            created_at: value.created_at,
+            updated_at: value.updated_at,
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct Secret {
+    pub id: String,
+    pub title: String,
+    pub project: String,
+    pub environment: Environment,
+    pub secret_type: SecretType,
+    pub fields: Vec<SecretField>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl From<CoreSecret> for Secret {
+    fn from(value: CoreSecret) -> Self {
+        Self {
+            id: value.id,
+            title: value.title,
+            project: value.project,
+            environment: value.environment.into(),
+            secret_type: value.secret_type.into(),
+            fields: value.fields.into_iter().map(Into::into).collect(),
+            created_at: value.created_at,
+            updated_at: value.updated_at,
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct VaultStatus {
+    pub initialized: bool,
+    pub unlocked: bool,
+}
+
+impl From<CoreStatus> for VaultStatus {
+    fn from(value: CoreStatus) -> Self {
+        Self {
+            initialized: value.initialized,
+            unlocked: value.unlocked,
+        }
+    }
+}
+
+#[derive(Debug, Error, uniffi::Error)]
+pub enum VaultError {
+    #[error("vault already initialized")]
+    AlreadyInitialized,
+    #[error("vault is not initialized")]
+    NotInitialized,
+    #[error("vault is locked")]
+    Locked,
+    #[error("invalid master password")]
+    InvalidPassword,
+    #[error("secret not found")]
+    SecretNotFound,
+    #[error("password is too weak")]
+    WeakPassword,
+    #[error("{reason}")]
+    InvalidInput { reason: String },
+    #[error("data was tampered with")]
+    TamperDetected,
+    #[error("{reason}")]
+    Internal { reason: String },
+}
+
+impl From<CoreError> for VaultError {
+    fn from(value: CoreError) -> Self {
+        match value {
+            CoreError::AlreadyInitialized => Self::AlreadyInitialized,
+            CoreError::NotInitialized => Self::NotInitialized,
+            CoreError::Locked => Self::Locked,
+            CoreError::InvalidPassword => Self::InvalidPassword,
+            CoreError::SecretNotFound => Self::SecretNotFound,
+            CoreError::WeakPassword => Self::WeakPassword,
+            CoreError::InvalidInput(reason) => Self::InvalidInput {
+                reason: reason.to_string(),
+            },
+            CoreError::TamperDetected => Self::TamperDetected,
+            other => Self::Internal {
+                reason: other.to_string(),
+            },
+        }
+    }
+}
+
+#[derive(uniffi::Object)]
+pub struct Vault {
+    inner: Mutex<VaultService>,
+}
+
+#[uniffi::export]
+impl Vault {
+    #[uniffi::constructor]
+    pub fn open(path: String) -> Result<Arc<Self>, VaultError> {
+        let service = VaultService::open(path).map_err(VaultError::from)?;
+        Ok(Arc::new(Self {
+            inner: Mutex::new(service),
+        }))
+    }
+
+    pub fn status(&self) -> Result<VaultStatus, VaultError> {
+        Ok(self.inner.lock().status().map_err(VaultError::from)?.into())
+    }
+
+    pub fn create(&self, mut password: String) -> Result<(), VaultError> {
+        let result = self
+            .inner
+            .lock()
+            .create(&password)
+            .map_err(VaultError::from);
+        password.zeroize();
+        result
+    }
+
+    pub fn unlock(&self, mut password: String) -> Result<(), VaultError> {
+        let result = self
+            .inner
+            .lock()
+            .unlock(&password)
+            .map_err(VaultError::from);
+        password.zeroize();
+        result
+    }
+
+    pub fn lock(&self) {
+        self.inner.lock().lock();
+    }
+
+    pub fn list_secrets(&self) -> Result<Vec<SecretSummary>, VaultError> {
+        Ok(self
+            .inner
+            .lock()
+            .list_secrets()
+            .map_err(VaultError::from)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn get_secret(&self, id: String) -> Result<Secret, VaultError> {
+        Ok(self
+            .inner
+            .lock()
+            .get_secret(&id)
+            .map_err(VaultError::from)?
+            .into())
+    }
+
+    pub fn save_secret(&self, draft: SecretDraft) -> Result<Secret, VaultError> {
+        let core_draft = CoreDraft {
+            id: draft.id,
+            title: draft.title,
+            project: if draft.project.trim().is_empty() {
+                DEFAULT_PROJECT.to_string()
+            } else {
+                draft.project
+            },
+            environment: draft.environment.into(),
+            secret_type: draft.secret_type.into(),
+            fields: draft.fields.into_iter().map(Into::into).collect(),
+        };
+        Ok(self
+            .inner
+            .lock()
+            .save_secret(core_draft)
+            .map_err(VaultError::from)?
+            .into())
+    }
+
+    pub fn delete_secret(&self, id: String) -> Result<(), VaultError> {
+        self.inner
+            .lock()
+            .delete_secret(&id)
+            .map_err(VaultError::from)
+    }
+}

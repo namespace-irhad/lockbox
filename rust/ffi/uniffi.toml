@@ -1,0 +1,5 @@
+[bindings.swift]
+cdylib_name = "lockbox_ffi"
+module_name = "LockboxFFI"
+ffi_module_name = "lockbox_ffiFFI"
+generate_immutable_records = true

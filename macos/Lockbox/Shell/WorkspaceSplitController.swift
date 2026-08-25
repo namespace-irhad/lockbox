@@ -1,0 +1,43 @@
+import AppKit
+import SwiftUI
+
+final class WorkspaceSplitController: NSSplitViewController {
+    init(appState: AppState) {
+        super.init(nibName: nil, bundle: nil)
+
+        let sidebar = NSSplitViewItem(
+            sidebarWithViewController: NSHostingController(
+                rootView: SidebarView(appState: appState)
+            )
+        )
+        sidebar.minimumThickness = 160
+        sidebar.maximumThickness = 240
+        sidebar.holdingPriority = .defaultHigh
+
+        let list = NSSplitViewItem(
+            contentListWithViewController: NSHostingController(
+                rootView: SecretListView(appState: appState)
+            )
+        )
+        list.minimumThickness = 220
+        list.maximumThickness = 360
+
+        let editor = NSSplitViewItem(
+            viewController: NSHostingController(
+                rootView: SecretEditorView(appState: appState)
+            )
+        )
+        editor.minimumThickness = 360
+
+        addSplitViewItem(sidebar)
+        addSplitViewItem(list)
+        addSplitViewItem(editor)
+        splitView.dividerStyle = .thin
+        splitView.isVertical = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+}
