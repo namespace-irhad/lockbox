@@ -49,6 +49,7 @@ final class AppState: ObservableObject {
     @Published var draftType: SecretType = .secureItem
     @Published var draftFields: [EditorField] = []
     @Published var copiedFieldId: UUID?
+    @Published var copiedAll = false
 
     private var vault: Vault?
     private let vaultQueue = DispatchQueue(label: "ba.lockbox.vault", qos: .userInitiated)
@@ -117,6 +118,7 @@ final class AppState: ObservableObject {
         } onSuccess: { secrets in
             self.secrets = secrets
             self.stage = .unlocked
+            self.selectFirstIfNeeded()
         }
     }
 
@@ -127,6 +129,7 @@ final class AppState: ObservableObject {
         } onSuccess: { secrets in
             self.secrets = secrets
             self.stage = .unlocked
+            self.selectFirstIfNeeded()
         }
     }
 
@@ -139,6 +142,12 @@ final class AppState: ObservableObject {
         searchQuery = ""
         stage = .locked
         errorMessage = nil
+    }
+
+    private func selectFirstIfNeeded() {
+        if selectedId == nil, let first = secrets.first {
+            applySelect(first.id)
+        }
     }
 
     func requestSelect(_ id: String?) {
@@ -203,25 +212,82 @@ final class AppState: ObservableObject {
         }
     }
 
+    var canCopyAll: Bool {
+        draftFields.contains {
+            !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !$0.value.isEmpty
+        }
+    }
+
+    var draftBody: String {
+        get {
+            if draftFields.count == 1 {
+                return draftFields[0].value
+            }
+            return EnvFormat.encode(draftFields)
+        }
+        set {
+            if draftFields.count == 1 {
+                draftFields[0].value = newValue
+                return
+            }
+            let name = draftType == .sshKey ? "key" : "content"
+            draftFields = [EditorField(name: name, value: newValue, hidden: true)]
+        }
+    }
+
     func copyField(_ field: EditorField) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.declareTypes([.string, Self.concealedType], owner: nil)
-        pasteboard.setString(field.value, forType: .string)
-        pasteboard.setString("", forType: Self.concealedType)
-        clipboardChangeCount = pasteboard.changeCount
-        copiedFieldId = field.id
-        clipboardTimer?.invalidate()
-        copiedResetTimer?.invalidate()
-        clipboardTimer = Timer.scheduledTimer(
-            withTimeInterval: Self.clipboardClearSeconds,
-            repeats: false
-        ) { [weak self] _ in
-            DispatchQueue.main.async { self?.clearClipboardIfOurs() }
+        copyToClipboard(field.value, mark: .field(field.id))
+    }
+
+    func copyPlainText(_ text: String) {
+        guard !text.isEmpty else { return }
+        copyToClipboard(text, mark: .all)
+    }
+
+    func copyAll(id: String? = nil) {
+        let targetId = id ?? selectedId
+        guard let targetId else { return }
+
+        if targetId == selectedId {
+            let text = textForCopy(type: draftType, fields: draftFields)
+            guard !text.isEmpty else { return }
+            copyToClipboard(text, mark: .all)
+            return
         }
-        copiedResetTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in
-            DispatchQueue.main.async { self?.copiedFieldId = nil }
+
+        run {
+            let secret = try self.requireVault().getSecret(id: targetId)
+            let fields = secret.fields.map {
+                EditorField(name: $0.name, value: $0.value, hidden: $0.hidden)
+            }
+            let text = self.textForCopy(type: secret.secretType, fields: fields)
+            guard !text.isEmpty else { return }
+            self.copyToClipboard(text, mark: .none)
         }
+    }
+
+    func applyPastedText(_ text: String) {
+        if draftType.usesTextEditor {
+            draftBody = text
+            return
+        }
+        if let parsed = EnvFormat.parse(text) {
+            draftFields = parsed
+            return
+        }
+        let trimmedName = draftFields.count == 1
+            ? draftFields[0].name.trimmingCharacters(in: .whitespacesAndNewlines)
+            : ""
+        let name = trimmedName.isEmpty ? "secret" : trimmedName
+        let hidden = draftFields.first?.hidden ?? true
+        draftFields = [EditorField(name: name, value: text, hidden: hidden)]
+    }
+
+    private func textForCopy(type: SecretType, fields: [EditorField]) -> String {
+        if type.usesTextEditor, fields.count == 1 {
+            return fields[0].value
+        }
+        return EnvFormat.encode(fields)
     }
 
     func confirmLeaveEditor() -> Bool {
@@ -272,6 +338,46 @@ final class AppState: ObservableObject {
         selectedId = nil
         selected = nil
         resetDraft()
+    }
+
+    private enum CopyMark {
+        case none
+        case field(UUID)
+        case all
+    }
+
+    private func copyToClipboard(_ text: String, mark: CopyMark) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.declareTypes([.string, Self.concealedType], owner: nil)
+        pasteboard.setString(text, forType: .string)
+        pasteboard.setString("", forType: Self.concealedType)
+        clipboardChangeCount = pasteboard.changeCount
+        switch mark {
+        case .none:
+            copiedFieldId = nil
+            copiedAll = false
+        case .field(let id):
+            copiedFieldId = id
+            copiedAll = false
+        case .all:
+            copiedFieldId = nil
+            copiedAll = true
+        }
+        clipboardTimer?.invalidate()
+        copiedResetTimer?.invalidate()
+        clipboardTimer = Timer.scheduledTimer(
+            withTimeInterval: Self.clipboardClearSeconds,
+            repeats: false
+        ) { [weak self] _ in
+            DispatchQueue.main.async { self?.clearClipboardIfOurs() }
+        }
+        copiedResetTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in
+            DispatchQueue.main.async {
+                self?.copiedFieldId = nil
+                self?.copiedAll = false
+            }
+        }
     }
 
     private func clearClipboardIfOurs() {
@@ -366,6 +472,113 @@ extension AppState {
     }
 }
 
+enum EnvFormat {
+    static func encode(_ fields: [EditorField]) -> String {
+        let rows = fields.filter { field in
+            !field.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !field.value.isEmpty
+        }
+        guard !rows.isEmpty else { return "" }
+        if rows.count == 1 {
+            let row = rows[0]
+            if row.value.contains(where: \.isNewline)
+                || row.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            {
+                return row.value
+            }
+            return "\(sanitizeKey(row.name))=\(escapeValue(row.value))"
+        }
+        return rows.compactMap { row -> String? in
+            let name = row.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { return nil }
+            return "\(sanitizeKey(name))=\(escapeValue(row.value))"
+        }.joined(separator: "\n")
+    }
+
+    static func sanitizeKey(_ key: String) -> String {
+        var chars: [Character] = []
+        var lastUnderscore = false
+        for scalar in key.uppercased().unicodeScalars {
+            let isAllowed =
+                (scalar >= "A" && scalar <= "Z")
+                || (scalar >= "0" && scalar <= "9")
+                || scalar == "_"
+            if isAllowed {
+                chars.append(Character(scalar))
+                lastUnderscore = scalar == "_"
+            } else if !lastUnderscore {
+                chars.append("_")
+                lastUnderscore = true
+            }
+        }
+        var sanitized = String(chars)
+        if let first = sanitized.first, first.isNumber {
+            sanitized = "_" + sanitized
+        }
+        return sanitized.isEmpty ? "_" : sanitized
+    }
+
+    static func escapeValue(_ value: String) -> String {
+        if value.contains(where: { $0 == "\n" || $0 == "\"" || $0 == "'" }) {
+            let escaped = value
+                .replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "\"", with: "\\\"")
+            return "\"\(escaped)\""
+        }
+        if value.contains(" ") || value.contains("#") {
+            return "\"\(value)\""
+        }
+        return value
+    }
+
+    static func parse(_ raw: String) -> [EditorField]? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        var fields: [EditorField] = []
+        for line in trimmed.components(separatedBy: .newlines) {
+            let row = line.trimmingCharacters(in: .whitespaces)
+            if row.isEmpty || row.hasPrefix("#") { continue }
+            var normalized = row
+            if normalized.count > 7, normalized.lowercased().hasPrefix("export ") {
+                normalized = String(normalized.dropFirst(7)).trimmingCharacters(in: .whitespaces)
+            }
+            guard let separator = normalized.firstIndex(of: "=") else { continue }
+            let key = String(normalized[..<separator]).trimmingCharacters(in: .whitespaces)
+            guard isValidKey(key) else { continue }
+            let rawValue = String(normalized[normalized.index(after: separator)...])
+                .trimmingCharacters(in: .whitespaces)
+            fields.append(EditorField(name: key, value: stripQuotes(rawValue), hidden: true))
+        }
+        return fields.isEmpty ? nil : fields
+    }
+
+    private static func isValidKey(_ key: String) -> Bool {
+        var scalars = key.unicodeScalars.makeIterator()
+        guard let first = scalars.next() else { return false }
+        let firstOk = first == "_"
+            || (first >= "A" && first <= "Z")
+            || (first >= "a" && first <= "z")
+        guard firstOk else { return false }
+        while let scalar = scalars.next() {
+            let ok = scalar == "_"
+                || (scalar >= "A" && scalar <= "Z")
+                || (scalar >= "a" && scalar <= "z")
+                || (scalar >= "0" && scalar <= "9")
+            if !ok { return false }
+        }
+        return true
+    }
+
+    private static func stripQuotes(_ value: String) -> String {
+        guard value.count >= 2 else { return value }
+        if (value.hasPrefix("\"") && value.hasSuffix("\""))
+            || (value.hasPrefix("'") && value.hasSuffix("'"))
+        {
+            return String(value.dropFirst().dropLast())
+        }
+        return value
+    }
+}
+
 enum DisplayDate {
     private static let isoWithFraction: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
@@ -441,6 +654,10 @@ extension SecretType {
     static let all: [SecretType] = [
         .apiKey, .token, .sshKey, .envFile, .secureItem,
     ]
+
+    var usesTextEditor: Bool {
+        self == .envFile || self == .sshKey
+    }
 
     var symbol: String {
         switch self {

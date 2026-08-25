@@ -19,12 +19,17 @@ struct SecretListView: View {
                     SecretRow(secret: secret)
                         .tag(secret.id)
                         .contextMenu {
+                            Button("Copy All") {
+                                appState.copyAll(id: secret.id)
+                            }
+                            Divider()
                             Button("Delete…", role: .destructive) {
                                 appState.requestSelect(secret.id)
                                 appState.deleteSelected()
                             }
                         }
                 }
+                .listStyle(.inset)
                 .onDeleteCommand {
                     appState.deleteSelected()
                 }
@@ -33,7 +38,7 @@ struct SecretListView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
             Image(systemName: appState.searchQuery.isEmpty ? "tray" : "magnifyingglass")
                 .font(.system(size: 28, weight: .light))
                 .foregroundStyle(.tertiary)
@@ -42,6 +47,14 @@ struct SecretListView: View {
             Text(appState.searchQuery.isEmpty ? "Create one with ⌘N." : "Try a different search.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
+            if appState.searchQuery.isEmpty {
+                Button("New Secret") {
+                    appState.newSecret()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .padding(.top, 4)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

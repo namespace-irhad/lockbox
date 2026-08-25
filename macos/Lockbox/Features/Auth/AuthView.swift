@@ -53,6 +53,12 @@ struct AuthView: View {
                         .frame(width: 280)
                         .onSubmit(submit)
                         .disabled(appState.isBusy)
+                    if !confirm.isEmpty, confirm != password {
+                        Text("Passwords do not match.")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                            .frame(width: 280, alignment: .leading)
+                    }
                 }
             }
 

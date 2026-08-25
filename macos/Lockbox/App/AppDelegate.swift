@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 private var retainedDelegate: AppDelegate?
@@ -27,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var window: NSWindow?
     private var settingsWindow: NSWindow?
     private weak var searchItem: NSSearchToolbarItem?
+    private var chromeCancellable: AnyCancellable?
     private lazy var authController = NSHostingController(rootView: AuthView(appState: appState))
     private lazy var workspaceController = WorkspaceSplitController(appState: appState)
 
@@ -57,8 +59,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appState.onStageChange = { [weak self] stage in
             self?.apply(stage)
         }
+        chromeCancellable = appState.objectWillChange.sink { [weak self] _ in
+            DispatchQueue.main.async { self?.syncWindowTitle() }
+        }
         appState.bootstrap()
         apply(appState.stage)
+        syncWindowTitle()
 
         window.center()
         window.setFrameAutosaveName("LockboxMain")
@@ -96,6 +102,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             searchItem?.searchField.stringValue = ""
             window.toolbar = nil
         }
+        syncWindowTitle()
+    }
+
+    private func syncWindowTitle() {
+        let name = appState.draftTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        window?.title = name.isEmpty ? "Lockbox" : name
     }
 
     @IBAction func lockVault(_ sender: Any?) {
@@ -112,6 +124,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @IBAction func deleteSecret(_ sender: Any?) {
         appState.deleteSelected()
+    }
+
+    @IBAction func copyAll(_ sender: Any?) {
+        appState.copyAll()
     }
 
     @IBAction func focusSearch(_ sender: Any?) {
@@ -183,6 +199,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let copyAll = NSMenuItem(
+            title: "Copy All",
+            action: #selector(copyAll(_:)),
+            keyEquivalent: "c"
+        )
+        copyAll.keyEquivalentModifierMask = [.command, .shift]
+        editMenu.addItem(.separator())
+        editMenu.addItem(copyAll)
         editMenu.addItem(.separator())
         editMenu.addItem(withTitle: "Find", action: #selector(focusSearch(_:)), keyEquivalent: "f")
         editItem.submenu = editMenu
@@ -276,6 +300,8 @@ extension AppDelegate: NSMenuItemValidation {
             return appState.stage == .unlocked
         case #selector(saveSecret(_:)), #selector(deleteSecret(_:)):
             return appState.stage == .unlocked && appState.selectedId != nil
+        case #selector(copyAll(_:)):
+            return appState.stage == .unlocked && appState.canCopyAll
         default:
             return true
         }
