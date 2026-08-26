@@ -584,6 +584,17 @@
         }
       }
     },
+    "Empty folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prazan folder"
+          }
+        }
+      }
+    },
     "Enter the recovery key you saved when you set up the vault. You'll pick a new master password right after.": {
       "extractionState": "manual",
       "localizations": {
@@ -591,17 +602,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unesi ključ za oporavak koji si sačuvao pri postavljanju trezora. Odmah nakon toga biraš novu glavnu lozinku."
-          }
-        }
-      }
-    },
-    "Enter your master password to continue.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unesi glavnu lozinku za nastavak."
           }
         }
       }
@@ -848,6 +848,17 @@
         }
       }
     },
+    "Jump to secret…": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skoči na tajnu…"
+          }
+        }
+      }
+    },
     "Later": {
       "extractionState": "manual",
       "localizations": {
@@ -1090,17 +1101,6 @@
         }
       }
     },
-    "Or create a new one with ⌘N.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ili kreiraj novu sa ⌘N."
-          }
-        }
-      }
-    },
     "Passwords do not match.": {
       "extractionState": "manual",
       "localizations": {
@@ -1196,6 +1196,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Prod"
+          }
+        }
+      }
+    },
+    "Quick Open…": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brzo otvaranje…"
           }
         }
       }
@@ -1438,17 +1449,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Odaberi sve"
-          }
-        }
-      }
-    },
-    "Select a secret": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odaberi tajnu"
           }
         }
       }
@@ -1823,17 +1823,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Otključaj pomoću Touch ID-a"
-          }
-        }
-      }
-    },
-    "Unlocking…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otključavanje…"
           }
         }
       }

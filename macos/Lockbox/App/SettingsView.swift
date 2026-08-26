@@ -80,6 +80,7 @@ struct SettingsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                .labelsHidden()
             }
 
             Section("Security") {
@@ -90,10 +91,6 @@ struct SettingsView: View {
                     Text("15 minutes").tag(900)
                     Text("1 hour").tag(3600)
                 }
-                Text("Lockbox always locks when the screen locks or the Mac goes to sleep.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
                 if security.stage == .unlocked {
                     if BiometricUnlock.isAvailable {
                         Toggle("Unlock with Touch ID", isOn: touchID)
@@ -108,6 +105,9 @@ struct SettingsView: View {
                     Text("Unlock the vault to change security settings.")
                         .foregroundStyle(.secondary)
                 }
+                Text("Lockbox always locks when the screen locks or the Mac goes to sleep.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

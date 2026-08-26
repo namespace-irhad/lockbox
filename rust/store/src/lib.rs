@@ -56,6 +56,9 @@ pub enum StoreError {
 
 pub type StoreResult<T> = Result<T, StoreError>;
 
+const SECRET_COLUMNS: &str = "id, encrypted_title, encrypted_project, environment, secret_type, \
+     encrypted_content, created_at, updated_at";
+
 pub struct Store {
     conn: Connection,
     _instance_lock: Option<std::fs::File>,
@@ -132,24 +135,19 @@ impl Store {
                     "SELECT 1 FROM pragma_table_info('vault_meta') WHERE name = 'vault_key_digest'",
                 )?
                 .exists([])?;
-            if has_legacy_columns {
-                self.conn.execute_batch(
-                    "BEGIN;
-                     ALTER TABLE vault_meta DROP COLUMN vault_key_digest;
-                     ALTER TABLE vault_meta ADD COLUMN wrapped_vault_key_recovery BLOB;
-                     ALTER TABLE vault_meta ADD COLUMN wrapped_vault_key_device BLOB;
-                     PRAGMA user_version = 1;
-                     COMMIT;",
-                )?;
+            let drop_legacy = if has_legacy_columns {
+                "ALTER TABLE vault_meta DROP COLUMN vault_key_digest;"
             } else {
-                self.conn.execute_batch(
-                    "BEGIN;
-                     ALTER TABLE vault_meta ADD COLUMN wrapped_vault_key_recovery BLOB;
-                     ALTER TABLE vault_meta ADD COLUMN wrapped_vault_key_device BLOB;
-                     PRAGMA user_version = 1;
-                     COMMIT;",
-                )?;
-            }
+                ""
+            };
+            self.conn.execute_batch(&format!(
+                "BEGIN;
+                 {drop_legacy}
+                 ALTER TABLE vault_meta ADD COLUMN wrapped_vault_key_recovery BLOB;
+                 ALTER TABLE vault_meta ADD COLUMN wrapped_vault_key_device BLOB;
+                 PRAGMA user_version = 1;
+                 COMMIT;"
+            ))?;
         }
         Ok(())
     }
@@ -354,12 +352,9 @@ impl Store {
 
     pub fn insert_secret(&self, record: &EncryptedSecretRecord) -> StoreResult<()> {
         self.conn.execute(
-            "
-            INSERT INTO secrets (
-              id, encrypted_title, encrypted_project, environment, secret_type,
-              encrypted_content, created_at, updated_at
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-            ",
+            &format!(
+                "INSERT INTO secrets ({SECRET_COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"
+            ),
             params![
                 record.id,
                 record.encrypted_title,
@@ -403,15 +398,9 @@ impl Store {
     }
 
     pub fn get_secret(&self, id: &str) -> StoreResult<Option<EncryptedSecretRecord>> {
-        let mut stmt = self.conn.prepare(
-            "
-            SELECT
-              id, encrypted_title, encrypted_project, environment, secret_type,
-              encrypted_content, created_at, updated_at
-            FROM secrets
-            WHERE id = ?1
-            ",
-        )?;
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {SECRET_COLUMNS} FROM secrets WHERE id = ?1"
+        ))?;
         let mut rows = stmt.query(params![id])?;
         match rows.next()? {
             Some(row) => Ok(Some(read_secret_row(row)?)),
@@ -420,15 +409,9 @@ impl Store {
     }
 
     pub fn list_secrets(&self) -> StoreResult<Vec<EncryptedSecretRecord>> {
-        let mut stmt = self.conn.prepare(
-            "
-            SELECT
-              id, encrypted_title, encrypted_project, environment, secret_type,
-              encrypted_content, created_at, updated_at
-            FROM secrets
-            ORDER BY updated_at DESC
-            ",
-        )?;
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {SECRET_COLUMNS} FROM secrets ORDER BY updated_at DESC"
+        ))?;
         let mut rows = stmt.query([])?;
         let mut records = Vec::new();
         while let Some(row) = rows.next()? {

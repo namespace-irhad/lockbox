@@ -11,32 +11,18 @@ struct SecretTextSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Paste")
                 .font(.headline)
-            ZStack(alignment: .topLeading) {
-                TextEditor(text: $text)
-                    .font(.system(.body, design: .monospaced))
-                    .scrollContentBackground(.hidden)
-                    .padding(8)
-                if text.isEmpty {
-                    Text("Paste a .env file, key, or any text…")
-                        .font(.system(.body, design: .monospaced))
-                        .foregroundStyle(.tertiary)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 16)
-                        .allowsHitTesting(false)
-                }
-            }
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color(nsColor: .textBackgroundColor))
+            MonospacedTextEditor(
+                text: $text,
+                placeholder: String(localized: "Paste a .env file, key, or any text…")
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
-            )
+            .bezel()
 
             HStack(spacing: 12) {
-                Button(copied ? String(localized: "Copied") : String(localized: "Copy")) {
+                Button {
                     onCopy()
+                } label: {
+                    Text(copied ? String(localized: "Copied") : String(localized: "Copy"))
+                        .frame(minWidth: 56)
                 }
                 .disabled(text.isEmpty)
                 Spacer()
@@ -68,23 +54,16 @@ struct FieldExpandSheet: View {
             Text(field.name.isEmpty ? String(localized: "Value") : field.name)
                 .font(.headline)
                 .lineLimit(1)
-            TextEditor(text: $field.value)
-                .font(.system(.body, design: .monospaced))
-                .scrollContentBackground(.hidden)
-                .padding(8)
+            MonospacedTextEditor(text: $field.value)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color(nsColor: .textBackgroundColor))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
-                )
+                .bezel()
 
             HStack(spacing: 12) {
-                Button(copied ? String(localized: "Copied") : String(localized: "Copy")) {
+                Button {
                     onCopy()
+                } label: {
+                    Text(copied ? String(localized: "Copied") : String(localized: "Copy"))
+                        .frame(minWidth: 56)
                 }
                 Spacer()
                 Button("Done") {

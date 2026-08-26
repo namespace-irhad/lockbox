@@ -56,11 +56,12 @@ struct PasswordStrengthMeter: View {
 
     var body: some View {
         let strength = PasswordStrength.assess(password)
+        let filled = password.isEmpty ? 0 : strength.filledSegments
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
                 ForEach(0..<4, id: \.self) { index in
                     Capsule()
-                        .fill(index < strength.filledSegments ? strength.tint : Color(nsColor: .separatorColor))
+                        .fill(index < filled ? strength.tint : Color(nsColor: .quaternaryLabelColor))
                         .frame(height: 4)
                 }
             }

@@ -13,7 +13,7 @@ use lockbox_core::{
 use parking_lot::Mutex;
 use std::sync::Arc;
 use thiserror::Error;
-use zeroize::Zeroize;
+use zeroize::Zeroizing;
 
 #[derive(Debug, Clone, uniffi::Enum)]
 pub enum SecretType {
@@ -259,48 +259,40 @@ impl Vault {
         Ok(self.inner.lock().status().map_err(VaultError::from)?.into())
     }
 
-    pub fn create(&self, mut password: String) -> Result<(), VaultError> {
-        let result = self
-            .inner
+    pub fn create(&self, password: String) -> Result<(), VaultError> {
+        let password = Zeroizing::new(password);
+        self.inner
             .lock()
             .create(&password)
-            .map_err(VaultError::from);
-        password.zeroize();
-        result
+            .map_err(VaultError::from)
     }
 
-    pub fn unlock(&self, mut password: String) -> Result<(), VaultError> {
-        let result = self
-            .inner
+    pub fn unlock(&self, password: String) -> Result<(), VaultError> {
+        let password = Zeroizing::new(password);
+        self.inner
             .lock()
             .unlock(&password)
-            .map_err(VaultError::from);
-        password.zeroize();
-        result
+            .map_err(VaultError::from)
     }
 
     pub fn lock(&self) {
         self.inner.lock().lock();
     }
 
-    pub fn unlock_with_recovery(&self, mut code: String) -> Result<(), VaultError> {
-        let result = self
-            .inner
+    pub fn unlock_with_recovery(&self, code: String) -> Result<(), VaultError> {
+        let code = Zeroizing::new(code);
+        self.inner
             .lock()
             .unlock_with_recovery(&code)
-            .map_err(VaultError::from);
-        code.zeroize();
-        result
+            .map_err(VaultError::from)
     }
 
-    pub fn unlock_with_device_key(&self, mut device_key: Vec<u8>) -> Result<(), VaultError> {
-        let result = self
-            .inner
+    pub fn unlock_with_device_key(&self, device_key: Vec<u8>) -> Result<(), VaultError> {
+        let device_key = Zeroizing::new(device_key);
+        self.inner
             .lock()
             .unlock_with_device_key(&device_key)
-            .map_err(VaultError::from);
-        device_key.zeroize();
-        result
+            .map_err(VaultError::from)
     }
 
     pub fn export_backup(&self, destination: String) -> Result<(), VaultError> {
@@ -317,14 +309,12 @@ impl Vault {
             .map_err(VaultError::from)
     }
 
-    pub fn enroll_device_key(&self, mut device_key: Vec<u8>) -> Result<(), VaultError> {
-        let result = self
-            .inner
+    pub fn enroll_device_key(&self, device_key: Vec<u8>) -> Result<(), VaultError> {
+        let device_key = Zeroizing::new(device_key);
+        self.inner
             .lock()
             .enroll_device_key(&device_key)
-            .map_err(VaultError::from);
-        device_key.zeroize();
-        result
+            .map_err(VaultError::from)
     }
 
     pub fn disable_device_key(&self) -> Result<(), VaultError> {
@@ -334,25 +324,21 @@ impl Vault {
             .map_err(VaultError::from)
     }
 
-    pub fn change_password(&self, mut current: String, mut new: String) -> Result<(), VaultError> {
-        let result = self
-            .inner
+    pub fn change_password(&self, current: String, new: String) -> Result<(), VaultError> {
+        let current = Zeroizing::new(current);
+        let new = Zeroizing::new(new);
+        self.inner
             .lock()
             .change_password(&current, &new)
-            .map_err(VaultError::from);
-        current.zeroize();
-        new.zeroize();
-        result
+            .map_err(VaultError::from)
     }
 
-    pub fn reset_password(&self, mut new: String) -> Result<(), VaultError> {
-        let result = self
-            .inner
+    pub fn reset_password(&self, new: String) -> Result<(), VaultError> {
+        let new = Zeroizing::new(new);
+        self.inner
             .lock()
             .reset_password(&new)
-            .map_err(VaultError::from);
-        new.zeroize();
-        result
+            .map_err(VaultError::from)
     }
 
     pub fn list_secrets(&self) -> Result<Vec<SecretSummary>, VaultError> {

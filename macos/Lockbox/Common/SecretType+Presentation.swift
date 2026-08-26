@@ -57,7 +57,7 @@ extension SecretType {
         case .token: return .purple
         case .sshKey: return .teal
         case .envFile: return .green
-        case .secureItem: return .gray
+        case .secureItem: return .indigo
         }
     }
 }

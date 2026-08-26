@@ -19,13 +19,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowController: MainWindowController?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.regular)
         AppearanceMode.saved.apply()
         NSApp.mainMenu = makeMainMenu()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.regular)
         let controller = MainWindowController(appState: appState)
         windowController = controller
         controller.start()
@@ -153,6 +151,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let viewItem = NSMenuItem()
         let viewMenu = NSMenu(title: String(localized: "View"))
+        viewMenu.addItem(
+            withTitle: String(localized: "Quick Open…"),
+            action: #selector(MainWindowController.quickOpen(_:)),
+            keyEquivalent: "k"
+        )
+        viewMenu.addItem(.separator())
         let toggleSidebar = NSMenuItem(
             title: String(localized: "Toggle Sidebar"),
             action: #selector(NSSplitViewController.toggleSidebar(_:)),

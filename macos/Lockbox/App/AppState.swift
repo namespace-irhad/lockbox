@@ -75,13 +75,9 @@ final class AppState: ObservableObject {
         guard confirmLeaveEditor() else { return }
         session.perform {
             let source = try self.session.require().getSecret(id: targetId)
-            let draft = SecretDraft(
+            let draft = source.makeDraft(
                 id: nil,
-                title: String(localized: "\(source.title) copy"),
-                project: source.project,
-                environment: source.environment,
-                secretType: source.secretType,
-                fields: source.fields
+                title: String(localized: "\(source.title) copy")
             )
             let saved = try self.session.require().saveSecret(draft: draft)
             try self.library.reload()

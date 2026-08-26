@@ -56,22 +56,18 @@ private struct RecoveryKeySheet: View {
                 .textSelection(.enabled)
                 .padding(14)
                 .frame(maxWidth: .infinity)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color(nsColor: .textBackgroundColor))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
-                )
+                .bezel()
 
             HStack(spacing: 10) {
-                Button(copied ? String(localized: "Copied") : String(localized: "Copy")) {
+                Button {
                     appState.copyTransient(code)
                     copied = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {
                         copied = false
                     }
+                } label: {
+                    Text(copied ? String(localized: "Copied") : String(localized: "Copy"))
+                        .frame(minWidth: 56)
                 }
                 Button("Save to File…") {
                     saveToFile()
@@ -133,9 +129,7 @@ private struct RecoveryUnlockSheet: View {
             }
 
             if let errorMessage = appState.errorMessage {
-                Text(errorMessage)
-                    .font(.callout)
-                    .foregroundStyle(.red)
+                ErrorText(message: errorMessage)
             }
 
             HStack {
@@ -225,9 +219,7 @@ private struct PasswordSheet: View {
             }
 
             if let errorMessage = appState.errorMessage {
-                Text(errorMessage)
-                    .font(.callout)
-                    .foregroundStyle(.red)
+                ErrorText(message: errorMessage)
             }
 
             HStack {

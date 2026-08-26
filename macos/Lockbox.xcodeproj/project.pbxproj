@@ -55,6 +55,8 @@
 		A10000000000000000000034 /* DraftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002C /* DraftTests.swift */; };
 		A10000000000000000000035 /* DisplayDateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002D /* DisplayDateTests.swift */; };
 		A10000000000000000000036 /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002E /* TestSupport.swift */; };
+		A10000000000000000000037 /* SharedUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000030 /* SharedUI.swift */; };
+		A10000000000000000000038 /* QuickOpenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000031 /* QuickOpenView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -117,6 +119,8 @@
 		B1000000000000000000002D /* DisplayDateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DisplayDateTests.swift"; sourceTree = "<group>"; };
 		B1000000000000000000002E /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TestSupport.swift"; sourceTree = "<group>"; };
 		B1000000000000000000002F /* LockboxTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LockboxTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B10000000000000000000030 /* SharedUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedUI.swift; sourceTree = "<group>"; };
+		B10000000000000000000031 /* QuickOpenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickOpenView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXResourcesBuildPhase section */
@@ -232,6 +236,7 @@
 			isa = PBXGroup;
 			children = (
 				B10000000000000000000025 /* SecretLibraryStore.swift */,
+				B10000000000000000000031 /* QuickOpenView.swift */,
 				B10000000000000000000007 /* SecretListView.swift */,
 			);
 			path = List;
@@ -286,6 +291,7 @@
 			isa = PBXGroup;
 			children = (
 				B1000000000000000000001D /* DisplayDate.swift */,
+				B10000000000000000000030 /* SharedUI.swift */,
 				B1000000000000000000001E /* VaultError+UserMessage.swift */,
 				B1000000000000000000001F /* SecretType+Presentation.swift */,
 				B10000000000000000000020 /* Environment+Presentation.swift */,
@@ -394,6 +400,8 @@
 				A10000000000000000000016 /* AutoLockController.swift in Sources */,
 				A10000000000000000000017 /* BiometricUnlock.swift in Sources */,
 				A10000000000000000000018 /* SecuritySheets.swift in Sources */,
+				A10000000000000000000037 /* SharedUI.swift in Sources */,
+				A10000000000000000000038 /* QuickOpenView.swift in Sources */,
 				A10000000000000000000021 /* ClipboardService.swift in Sources */,
 				A10000000000000000000022 /* VaultSession.swift in Sources */,
 				A10000000000000000000023 /* Draft.swift in Sources */,

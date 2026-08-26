@@ -9,14 +9,14 @@ struct TOTPCodeRow: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let code = TOTP.code(config, at: context.date)
             let remaining = TOTP.secondsRemaining(config, at: context.date)
-            HStack(spacing: 10) {
-                Spacer()
-                    .frame(width: 148)
+            HStack(spacing: 8) {
                 Image(systemName: "clock")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                 Text(formatted(code))
                     .font(.system(.title3, design: .monospaced).weight(.medium))
+                    .contentTransition(.numericText())
+                    .animation(.spring(duration: 0.35, bounce: 0.15), value: code)
                 ProgressView(value: Double(remaining), total: Double(config.period))
                     .progressViewStyle(.linear)
                     .frame(width: 44)
@@ -24,17 +24,21 @@ struct TOTPCodeRow: View {
                 Text("\(remaining)s")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(remaining <= 5 ? .red : .secondary)
-                Button(copied ? String(localized: "Copied") : String(localized: "Copy Code")) {
+                    .contentTransition(.numericText(countsDown: true))
+                    .animation(.snappy, value: remaining)
+                FieldIconButton(
+                    systemName: copied ? "checkmark" : "square.on.square",
+                    help: "Copy Code"
+                ) {
                     onCopy(code)
                     copied = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {
                         copied = false
                     }
                 }
-                .buttonStyle(.borderless)
-                .font(.caption)
                 Spacer()
             }
+            .padding(.leading, FieldLayout.nameColumnWidth + 16)
         }
     }
 
@@ -69,7 +73,7 @@ struct SecretFieldRow: View {
             } trailing: {
                 EmptyView()
             }
-            .frame(width: 148)
+            .frame(width: FieldLayout.nameColumnWidth)
 
             AdornedField {
                 Group {
@@ -102,6 +106,7 @@ struct SecretFieldRow: View {
                 }
                 .font(.system(.body, design: .monospaced))
             } trailing: {
+                HStack(spacing: 0) {
                 if field.hidden {
                     FieldIconButton(systemName: "wand.and.stars", help: "Generate Password") {
                         showingGenerator = true
@@ -140,8 +145,10 @@ struct SecretFieldRow: View {
                     action: onExpand
                 )
                 FieldIconButton(systemName: "xmark", help: "Remove", action: onRemove)
-                    .opacity(hovering ? 1 : 0)
-                    .allowsHitTesting(hovering)
+                }
+                .opacity(hovering || showingGenerator ? 1 : 0)
+                .allowsHitTesting(hovering || showingGenerator)
+                .animation(.easeOut(duration: 0.13), value: hovering)
             }
             .frame(maxWidth: .infinity)
         }
@@ -185,6 +192,8 @@ struct PasswordGeneratorPopover: View {
                     .textSelection(.enabled)
                     .lineLimit(3)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentTransition(.opacity)
+                    .animation(.spring(duration: 0.35, bounce: 0.15), value: password)
                 FieldIconButton(
                     systemName: copied ? "checkmark" : "square.on.square",
                     help: "Copy"
@@ -204,14 +213,7 @@ struct PasswordGeneratorPopover: View {
             .padding(.leading, 10)
             .padding(.trailing, 4)
             .padding(.vertical, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color(nsColor: .textBackgroundColor))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
-            )
+            .bezel(cornerRadius: 6)
 
             VStack(alignment: .leading, spacing: 4) {
                 ProgressView(value: min(Double(entropyBits) / 128, 1))
@@ -219,6 +221,8 @@ struct PasswordGeneratorPopover: View {
                 Text("About \(entropyBits) bits of entropy")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: entropyBits)
             }
 
             HStack(spacing: 8) {
@@ -293,14 +297,7 @@ struct AdornedField<Field: View, Trailing: View>: View {
             trailing()
                 .padding(.trailing, 4)
         }
-        .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(Color(nsColor: .textBackgroundColor))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
-        )
+        .bezel(cornerRadius: 6)
     }
 }
 

@@ -56,7 +56,7 @@ struct SecretListView: View {
 
     private func folderHeader(name: String, count: Int) -> some View {
         Button {
-            withAnimation(.easeInOut(duration: 0.15)) {
+            withAnimation(.snappy) {
                 if collapsedFolders.contains(name) {
                     collapsedFolders.remove(name)
                 } else {
@@ -71,7 +71,7 @@ struct SecretListView: View {
                     .rotationEffect(.degrees(collapsedFolders.contains(name) ? 0 : 90))
                     .frame(width: 10)
                 Image(systemName: "folder.fill")
-                    .font(.system(size: 9.5))
+                    .font(.system(size: 9.5, weight: .semibold))
                     .foregroundStyle(.tertiary)
                 Text(name)
                     .font(.caption.weight(.semibold))
@@ -128,26 +128,31 @@ struct SecretListView: View {
             }
     }
 
+    @ViewBuilder
     private var emptyState: some View {
-        VStack(spacing: 10) {
-            Image(systemName: library.searchQuery.isEmpty ? "tray" : "magnifyingglass")
-                .font(.system(size: 28, weight: .light))
-                .foregroundStyle(.tertiary)
-            Text(library.searchQuery.isEmpty ? String(localized: "No secrets") : String(localized: "No results"))
-                .font(.headline)
-            Text(library.searchQuery.isEmpty ? String(localized: "Create one with ⌘N.") : String(localized: "Try a different search."))
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            if library.searchQuery.isEmpty {
-                Button("New Secret") {
-                    appState.newSecret()
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .padding(.top, 4)
-            }
+        if library.searchQuery.isEmpty, library.currentFolder != nil {
+            EmptyStateView(
+                systemImage: "folder",
+                title: "Empty folder",
+                message: "Create one with ⌘N.",
+                iconSize: 24
+            )
+        } else if library.searchQuery.isEmpty {
+            EmptyStateView(
+                systemImage: "lock.shield",
+                title: "No secrets",
+                message: "Create one with ⌘N.",
+                iconSize: 34,
+                buttonTitle: "New Secret",
+                action: { appState.newSecret() }
+            )
+        } else {
+            EmptyStateView(
+                systemImage: "magnifyingglass",
+                title: "No results",
+                message: "Try a different search."
+            )
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -156,14 +161,7 @@ private struct SecretRow: View {
 
     var body: some View {
         HStack(spacing: 9) {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(secret.secretType.tint.gradient)
-                .frame(width: 28, height: 28)
-                .overlay(
-                    Image(systemName: secret.secretType.symbol)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white)
-                )
+            SecretTypeTile(type: secret.secretType, side: 28)
             VStack(alignment: .leading, spacing: 1) {
                 Text(secret.title)
                     .lineLimit(1)

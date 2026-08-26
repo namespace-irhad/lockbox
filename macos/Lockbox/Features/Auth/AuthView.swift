@@ -77,9 +77,7 @@ struct AuthView: View {
                 }
 
                 if let errorMessage = appState.errorMessage {
-                    Text(errorMessage)
-                        .font(.callout)
-                        .foregroundStyle(.red)
+                    ErrorText(message: errorMessage)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: fieldWidth + 40)
                 }
@@ -158,19 +156,7 @@ struct AuthView: View {
             }
         }
         .frame(width: fieldWidth, height: 38)
-        .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Color(nsColor: .textBackgroundColor))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(
-                    passwordFocused
-                        ? Color.accentColor.opacity(0.7)
-                        : Color(nsColor: .separatorColor).opacity(0.65),
-                    lineWidth: passwordFocused ? 1.5 : 1
-                )
-        )
+        .bezel(focused: passwordFocused)
     }
 
     private var confirmField: some View {
@@ -180,14 +166,7 @@ struct AuthView: View {
             .disabled(appState.isBusy)
             .padding(.horizontal, 12)
             .frame(width: fieldWidth, height: 38)
-            .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(Color(nsColor: .textBackgroundColor))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
-            )
+            .bezel()
     }
 
     private var footer: some View {

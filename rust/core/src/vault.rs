@@ -355,16 +355,8 @@ impl VaultService {
             parallelism: meta.argon2_parallelism,
         };
         let password_key = Zeroizing::new(derive_password_key(password, &meta.salt, config)?);
-        unwrap_key(&password_key, &meta.wrapped_vault_key_pw, WRAP_AAD).map_err(|err| {
-            if matches!(
-                err,
-                CryptoError::DecryptionFailed | CryptoError::InvalidCiphertextFormat
-            ) {
-                CoreError::InvalidPassword
-            } else {
-                CoreError::Crypto(err)
-            }
-        })
+        unwrap_key(&password_key, &meta.wrapped_vault_key_pw, WRAP_AAD)
+            .map_err(|err| map_decrypt_failure(err, CoreError::InvalidPassword))
     }
 
     fn require_meta(&self) -> CoreResult<VaultMetaRecord> {
@@ -427,17 +419,10 @@ fn reencrypt(
     ciphertext: &[u8],
     aad: &str,
 ) -> CoreResult<Vec<u8>> {
-    let plaintext =
-        Zeroizing::new(decrypt(old_key, ciphertext, aad.as_bytes()).map_err(|err| {
-            if matches!(
-                err,
-                CryptoError::DecryptionFailed | CryptoError::InvalidCiphertextFormat
-            ) {
-                CoreError::TamperDetected
-            } else {
-                CoreError::Crypto(err)
-            }
-        })?);
+    let plaintext = Zeroizing::new(
+        decrypt(old_key, ciphertext, aad.as_bytes())
+            .map_err(|err| map_decrypt_failure(err, CoreError::TamperDetected))?,
+    );
     Ok(encrypt(new_key, &plaintext, aad.as_bytes())?)
 }
 
@@ -463,17 +448,20 @@ fn decrypt_utf8(
     id: &str,
     field: &str,
 ) -> CoreResult<String> {
-    let bytes = decrypt(key, ciphertext, aad_for(id, field).as_bytes()).map_err(|err| {
-        if matches!(
-            err,
-            CryptoError::DecryptionFailed | CryptoError::InvalidCiphertextFormat
-        ) {
-            CoreError::TamperDetected
-        } else {
-            CoreError::Crypto(err)
-        }
-    })?;
+    let bytes = decrypt(key, ciphertext, aad_for(id, field).as_bytes())
+        .map_err(|err| map_decrypt_failure(err, CoreError::TamperDetected))?;
     String::from_utf8(bytes).map_err(|_| CoreError::TamperDetected)
+}
+
+fn map_decrypt_failure(err: CryptoError, auth_failure: CoreError) -> CoreError {
+    if matches!(
+        err,
+        CryptoError::DecryptionFailed | CryptoError::InvalidCiphertextFormat
+    ) {
+        auth_failure
+    } else {
+        CoreError::Crypto(err)
+    }
 }
 
 fn now_iso() -> String {

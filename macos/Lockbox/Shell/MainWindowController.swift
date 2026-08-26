@@ -15,6 +15,7 @@ final class MainWindowController: NSWindowController {
     private var settingsWindow: NSWindow?
     private weak var searchItem: NSSearchToolbarItem?
     private var sheetController: NSViewController?
+    private var paletteController: NSViewController?
     private var cancellables: Set<AnyCancellable> = []
     private lazy var authController = NSHostingController(
         rootView: AuthView(appState: appState, security: appState.security)
@@ -80,6 +81,7 @@ final class MainWindowController: NSWindowController {
 
     private func apply(_ stage: VaultStage) {
         guard let window else { return }
+        dismissPalette()
         dismissSheet()
         let target: NSViewController = stage == .unlocked ? workspaceController : authController
         if window.contentViewController !== target {
@@ -112,6 +114,7 @@ final class MainWindowController: NSWindowController {
             dismissSheet()
             return
         }
+        dismissPalette()
         if let sheetController {
             if let hosting = sheetController as? NSHostingController<SecuritySheetView>,
                hosting.rootView.sheet == sheet
@@ -171,6 +174,38 @@ final class MainWindowController: NSWindowController {
 
     @IBAction func focusSearch(_ sender: Any?) {
         searchItem?.beginSearchInteraction()
+    }
+
+    @IBAction func quickOpen(_ sender: Any?) {
+        guard appState.security.stage == .unlocked, paletteController == nil,
+              sheetController == nil else { return }
+        let hosting = NSHostingController(
+            rootView: QuickOpenView(
+                library: appState.library,
+                onSelect: { [weak self] id in
+                    guard let self else { return }
+                    self.dismissPalette()
+                    if !self.appState.library.visibleSecrets.contains(where: { $0.id == id }) {
+                        self.appState.library.filter = .all
+                        self.appState.library.searchQuery = ""
+                        self.searchItem?.searchField.stringValue = ""
+                    }
+                    self.appState.requestSelect(id)
+                },
+                onDismiss: { [weak self] in
+                    self?.dismissPalette()
+                }
+            )
+        )
+        hosting.sizingOptions = .preferredContentSize
+        contentViewController?.presentAsSheet(hosting)
+        paletteController = hosting
+    }
+
+    private func dismissPalette() {
+        guard let paletteController else { return }
+        paletteController.presentingViewController?.dismiss(paletteController)
+        self.paletteController = nil
     }
 
     @IBAction func backupVault(_ sender: Any?) {
@@ -319,6 +354,8 @@ extension MainWindowController: NSMenuItemValidation {
         switch menuItem.action {
         case #selector(newSecret(_:)), #selector(newFromTemplate(_:)), #selector(focusSearch(_:)):
             return appState.security.stage == .unlocked
+        case #selector(quickOpen(_:)):
+            return appState.security.stage == .unlocked && appState.security.activeSheet == nil
         case #selector(lockVault(_:)):
             return appState.security.stage == .unlocked
         case #selector(saveSecret(_:)):

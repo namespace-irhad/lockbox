@@ -194,7 +194,6 @@ final class SecurityStore: ObservableObject {
     }
 
     private func enforcePasswordReset() {
-        guard activeSheet == nil, needsPasswordReset, stage == .unlocked else { return }
         DispatchQueue.main.async {
             if self.activeSheet == nil, self.needsPasswordReset, self.stage == .unlocked {
                 self.activeSheet = .resetPassword

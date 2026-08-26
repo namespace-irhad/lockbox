@@ -76,35 +76,23 @@ struct SecretEditorView: View {
         }
         .onDisappear {
             revealTask?.cancel()
+            bodyRevealTask?.cancel()
         }
     }
 
     private var emptyState: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "lock.rectangle.stack")
-                .font(.system(size: 38, weight: .light))
-                .foregroundStyle(.tertiary)
-            Text("Select a secret")
-                .font(.headline)
-            Text("Or create a new one with ⌘N.")
-                .foregroundStyle(.secondary)
-            Button("New Secret") {
-                appState.newSecret()
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-            .padding(.top, 4)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        Image(systemName: "lock.rectangle.stack")
+            .font(.system(size: 46, weight: .light))
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(.quaternary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var editorContent: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 16) {
                 if let errorMessage = appState.errorMessage {
-                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                        .font(.callout)
-                        .foregroundStyle(.red)
+                    ErrorText(message: errorMessage)
                 }
                 header
                 metadata
@@ -137,14 +125,7 @@ struct SecretEditorView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(editor.draft.secretType.tint.gradient)
-                .frame(width: 38, height: 38)
-                .overlay(
-                    Image(systemName: editor.draft.secretType.symbol)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
-                )
+            SecretTypeTile(type: editor.draft.secretType, side: 38)
             TextField("Name", text: $editor.draft.title)
                 .textFieldStyle(.plain)
                 .font(.title2.weight(.semibold))
@@ -160,8 +141,11 @@ struct SecretEditorView: View {
 
             Spacer(minLength: 12)
 
-            Button(clipboard.copiedAll ? String(localized: "Copied") : String(localized: "Copy All")) {
+            Button {
                 appState.copyAll()
+            } label: {
+                Text(clipboard.copiedAll ? String(localized: "Copied") : String(localized: "Copy All"))
+                    .frame(minWidth: 70)
             }
             .buttonStyle(.bordered)
             .disabled(!editor.canCopyAll)
@@ -187,50 +171,70 @@ struct SecretEditorView: View {
     }
 
     private var metadata: some View {
-        HStack(alignment: .top, spacing: 20) {
-            metaColumn("Type") {
-                Picker("Type", selection: $editor.draft.secretType) {
-                    ForEach(SecretType.all, id: \.self) { type in
-                        Text(type.singular).tag(type)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 16) {
+                typeColumn
+                environmentColumn
+                folderColumn
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 16) {
+                    typeColumn
+                    environmentColumn
+                }
+                folderColumn
+            }
+        }
+    }
+
+    private var typeColumn: some View {
+        metaColumn("Type") {
+            Picker("Type", selection: $editor.draft.secretType) {
+                ForEach(SecretType.all, id: \.self) { type in
+                    Text(type.singular).tag(type)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .fixedSize()
+        }
+    }
+
+    private var environmentColumn: some View {
+        metaColumn("Environment") {
+            Picker("Environment", selection: $editor.draft.environment) {
+                Text("Dev").tag(Environment.development)
+                Text("Staging").tag(Environment.staging)
+                Text("Prod").tag(Environment.production)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 180)
+        }
+    }
+
+    private var folderColumn: some View {
+        metaColumn("Folder") {
+            HStack(spacing: 2) {
+                Picker("Folder", selection: $editor.draft.project) {
+                    ForEach(folderOptions, id: \.self) { folder in
+                        Text(folder).tag(folder)
                     }
                 }
                 .pickerStyle(.menu)
                 .labelsHidden()
                 .fixedSize()
-            }
-            metaColumn("Environment") {
-                Picker("Environment", selection: $editor.draft.environment) {
-                    Text("Dev").tag(Environment.development)
-                    Text("Staging").tag(Environment.staging)
-                    Text("Prod").tag(Environment.production)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 210)
-            }
-            metaColumn("Folder") {
-                HStack(spacing: 2) {
-                    Picker("Folder", selection: $editor.draft.project) {
-                        ForEach(folderOptions, id: \.self) { folder in
-                            Text(folder).tag(folder)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .fixedSize()
-                    FieldIconButton(systemName: "plus", help: "New Folder…") {
-                        if let name = MacAlerts.promptText(
-                            title: String(localized: "New Folder"),
-                            message: String(localized: "Name the folder."),
-                            initial: ""
-                        ) {
-                            library.addFolder(name)
-                            editor.draft.project = name
-                        }
+                FieldIconButton(systemName: "plus", help: "New Folder…") {
+                    if let name = MacAlerts.promptText(
+                        title: String(localized: "New Folder"),
+                        message: String(localized: "Name the folder."),
+                        initial: ""
+                    ) {
+                        library.addFolder(name)
+                        editor.draft.project = name
                     }
                 }
             }
-            Spacer()
         }
     }
 
@@ -246,7 +250,8 @@ struct SecretEditorView: View {
     private func metaColumn(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .font(.caption)
+                .font(.caption.weight(.semibold))
+                .tracking(0.4)
                 .foregroundStyle(.secondary)
             content()
         }
@@ -260,13 +265,6 @@ struct SecretEditorView: View {
                     .foregroundStyle(.tertiary)
             }
         }
-    }
-
-    private var bodyBinding: Binding<String> {
-        Binding(
-            get: { editor.draft.body },
-            set: { editor.draft.body = $0 }
-        )
     }
 
     private var bodyMasked: Bool {
@@ -283,7 +281,7 @@ struct SecretEditorView: View {
     private func copyBody() {
         appState.copyTransient(editor.draft.body)
         bodyCopied = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {
             bodyCopied = false
         }
     }
@@ -295,6 +293,7 @@ struct SecretEditorView: View {
         HStack(spacing: 2) {
             Text(title)
                 .font(.caption.weight(.semibold))
+                .tracking(0.4)
                 .foregroundStyle(.secondary)
             Spacer()
             icons()
@@ -351,33 +350,18 @@ struct SecretEditorView: View {
                     .help("Double-click to copy · eye to reveal")
                     .transition(.opacity)
                 } else {
-                    ZStack(alignment: .topLeading) {
-                        TextEditor(text: bodyBinding)
-                            .font(.system(.body, design: .monospaced))
-                            .scrollContentBackground(.hidden)
-                            .padding(8)
-                            .focused($bodyFocused)
-                        if editor.draft.body.isEmpty {
-                            Text(editor.draft.secretType == .sshKey ? String(localized: "Paste a private key…") : String(localized: "Paste a .env file…"))
-                                .font(.system(.body, design: .monospaced))
-                                .foregroundStyle(.tertiary)
-                                .padding(.horizontal, 13)
-                                .padding(.vertical, 16)
-                                .allowsHitTesting(false)
-                        }
-                    }
+                    MonospacedTextEditor(
+                        text: $editor.draft.body,
+                        placeholder: editor.draft.secretType == .sshKey
+                            ? String(localized: "Paste a private key…")
+                            : String(localized: "Paste a .env file…"),
+                        focus: $bodyFocused
+                    )
                     .transition(.opacity)
                 }
             }
             .animation(.easeInOut(duration: 0.15), value: bodyMasked)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color(nsColor: .textBackgroundColor))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
-            )
+            .bezel()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .frame(minHeight: 220)
         }
@@ -396,7 +380,7 @@ struct SecretEditorView: View {
     private func scheduleBodyHide() {
         bodyRevealTask?.cancel()
         bodyRevealTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            try? await Task.sleep(nanoseconds: FieldLayout.revealNanoseconds)
             if !Task.isCancelled, !bodyFocused, bodyRevealed {
                 bodyRevealed = false
             }
@@ -478,7 +462,7 @@ struct SecretEditorView: View {
     private func scheduleFieldHide(_ id: UUID) {
         revealTask?.cancel()
         revealTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            try? await Task.sleep(nanoseconds: FieldLayout.revealNanoseconds)
             if !Task.isCancelled, revealedFieldId == id, focusedFieldId != id {
                 revealedFieldId = nil
             }

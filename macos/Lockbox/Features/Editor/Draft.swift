@@ -74,3 +74,16 @@ struct Draft: Equatable {
         }
     }
 }
+
+extension Secret {
+    func makeDraft(id: String?, title: String? = nil, project: String? = nil) -> SecretDraft {
+        SecretDraft(
+            id: id,
+            title: title ?? self.title,
+            project: project ?? self.project,
+            environment: environment,
+            secretType: secretType,
+            fields: fields
+        )
+    }
+}

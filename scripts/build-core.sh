@@ -14,10 +14,6 @@ cargo run -p lockbox_ffi --bin uniffi-bindgen -- generate \
   --language swift \
   --out-dir "$out"
 
-if [[ -f "$out/lockboxFFI.modulemap" ]]; then
-  mv "$out/lockboxFFI.modulemap" "$out/module.modulemap"
-fi
-
 cp "$root/target/release/liblockbox_ffi.dylib" "$out/liblockbox_ffi.dylib"
 install_name_tool -id "@rpath/liblockbox_ffi.dylib" "$out/liblockbox_ffi.dylib"
 

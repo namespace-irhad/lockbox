@@ -157,14 +157,7 @@ final class SecretLibraryStore: ObservableObject {
 
     private func saveWithProject(id: String, project: String) throws {
         let source = try appState.session.require().getSecret(id: id)
-        let draft = SecretDraft(
-            id: source.id,
-            title: source.title,
-            project: project,
-            environment: source.environment,
-            secretType: source.secretType,
-            fields: source.fields
-        )
+        let draft = source.makeDraft(id: source.id, project: project)
         _ = try appState.session.require().saveSecret(draft: draft)
     }
 }
