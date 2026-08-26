@@ -22,10 +22,33 @@ struct SecretListView: View {
                             Button("Copy All") {
                                 appState.copyAll(id: secret.id)
                             }
+                            Button("Duplicate") {
+                                appState.duplicate(id: secret.id)
+                            }
+                            Menu("Move to Folder") {
+                                ForEach(appState.folders, id: \.self) { folder in
+                                    Button(folder) {
+                                        appState.moveToFolder(id: secret.id, folder: folder)
+                                    }
+                                    .disabled(folder == secret.project)
+                                }
+                                Divider()
+                                Button("New Folder…") {
+                                    if let name = MacAlerts.promptText(
+                                        title: "New Folder",
+                                        message: "Move “\(secret.title)” to:",
+                                        initial: ""
+                                    ) {
+                                        appState.moveToFolder(id: secret.id, folder: name)
+                                    }
+                                }
+                            }
                             Divider()
                             Button("Delete…", role: .destructive) {
                                 appState.requestSelect(secret.id)
-                                appState.deleteSelected()
+                                if appState.selectedId == secret.id {
+                                    appState.deleteSelected()
+                                }
                             }
                         }
                 }

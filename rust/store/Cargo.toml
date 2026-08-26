@@ -1,12 +1,17 @@
 [package]
 name = "lockbox_store"
 version.workspace = true
+rust-version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
+libc.workspace = true
 rusqlite.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[lints]
+workspace = true

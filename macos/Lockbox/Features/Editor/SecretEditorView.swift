@@ -3,11 +3,16 @@ import SwiftUI
 struct SecretEditorView: View {
     @ObservedObject var appState: AppState
     @State private var revealedFieldId: UUID?
+    @State private var focusedFieldId: UUID?
     @State private var expandedFieldId: UUID?
     @State private var showingPaste = false
     @State private var pasteText = ""
     @State private var revealTask: Task<Void, Never>?
+    @State private var bodyRevealed = false
+    @State private var bodyCopied = false
+    @State private var bodyRevealTask: Task<Void, Never>?
     @FocusState private var titleFocused: Bool
+    @FocusState private var bodyFocused: Bool
 
     private var usesTextEditor: Bool {
         appState.draftType.usesTextEditor
@@ -26,8 +31,17 @@ struct SecretEditorView: View {
             expandedFieldId = nil
             showingPaste = false
             revealTask?.cancel()
-            if appState.draftTitle == "New secret" {
+            bodyRevealed = false
+            bodyRevealTask?.cancel()
+            if appState.draftTitle.hasPrefix("New ") {
                 DispatchQueue.main.async { titleFocused = true }
+            }
+        }
+        .onChange(of: bodyFocused) { _, focused in
+            if focused {
+                bodyRevealTask?.cancel()
+            } else if bodyRevealed {
+                scheduleBodyHide()
             }
         }
         .sheet(isPresented: Binding(
@@ -54,6 +68,9 @@ struct SecretEditorView: View {
                     showingPaste = false
                 }
             )
+        }
+        .sheet(item: $appState.activeSheet) { sheet in
+            SecuritySheetView(sheet: sheet, appState: appState)
         }
         .onDisappear {
             revealTask?.cancel()
@@ -225,61 +242,173 @@ struct SecretEditorView: View {
         )
     }
 
+    private var bodyMasked: Bool {
+        appState.draftBodyHidden && !bodyRevealed && !appState.draftBody.isEmpty
+    }
+
+    private var maskedBody: String {
+        appState.draftBody
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { SecretMask.line(String($0)) }
+            .joined(separator: "\n")
+    }
+
+    private func copyBody() {
+        appState.copyTransient(appState.draftBody)
+        bodyCopied = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            bodyCopied = false
+        }
+    }
+
+    private func sectionHeader(
+        _ title: String,
+        @ViewBuilder icons: () -> some View
+    ) -> some View {
+        HStack(spacing: 2) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Spacer()
+            icons()
+        }
+        .frame(height: 22)
+    }
+
     private var bodyEditor: some View {
-        ZStack(alignment: .topLeading) {
-            TextEditor(text: bodyBinding)
-                .font(.system(.body, design: .monospaced))
-                .scrollContentBackground(.hidden)
-                .padding(8)
-            if appState.draftBody.isEmpty {
-                Text(appState.draftType == .sshKey ? "Paste a private key…" : "Paste a .env file…")
-                    .font(.system(.body, design: .monospaced))
-                    .foregroundStyle(.tertiary)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 16)
-                    .allowsHitTesting(false)
+        VStack(alignment: .leading, spacing: 8) {
+            sectionHeader(appState.draftType == .sshKey ? "Private Key" : "Content") {
+                FieldIconButton(
+                    systemName: appState.draftBodyHidden ? "lock.fill" : "lock.open",
+                    help: appState.draftBodyHidden ? "Hidden by default" : "Visible by default"
+                ) {
+                    appState.draftBodyHidden.toggle()
+                }
+                if appState.draftBodyHidden {
+                    FieldIconButton(
+                        systemName: bodyRevealed ? "eye.slash" : "eye",
+                        help: bodyRevealed ? "Hide" : "Show",
+                        action: toggleBodyReveal
+                    )
+                }
+                FieldIconButton(
+                    systemName: bodyCopied ? "checkmark" : "square.on.square",
+                    help: "Copy",
+                    action: copyBody
+                )
+            }
+
+            Group {
+                if bodyMasked {
+                    ScrollView {
+                        Text(maskedBody)
+                            .font(.system(.body, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .lineSpacing(2)
+                            .padding(.horizontal, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .fill(
+                                        bodyCopied
+                                            ? Color(nsColor: .selectedTextBackgroundColor)
+                                            : .clear
+                                    )
+                            )
+                            .animation(.easeOut(duration: 0.2), value: bodyCopied)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 13)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2, perform: copyBody)
+                    .help("Double-click to copy · eye to reveal")
+                    .transition(.opacity)
+                } else {
+                    ZStack(alignment: .topLeading) {
+                        TextEditor(text: bodyBinding)
+                            .font(.system(.body, design: .monospaced))
+                            .scrollContentBackground(.hidden)
+                            .padding(8)
+                            .focused($bodyFocused)
+                        if appState.draftBody.isEmpty {
+                            Text(appState.draftType == .sshKey ? "Paste a private key…" : "Paste a .env file…")
+                                .font(.system(.body, design: .monospaced))
+                                .foregroundStyle(.tertiary)
+                                .padding(.horizontal, 13)
+                                .padding(.vertical, 16)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.15), value: bodyMasked)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color(nsColor: .textBackgroundColor))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minHeight: 220)
+        }
+    }
+
+    private func toggleBodyReveal() {
+        bodyRevealTask?.cancel()
+        if bodyRevealed {
+            bodyRevealed = false
+            return
+        }
+        bodyRevealed = true
+        scheduleBodyHide()
+    }
+
+    private func scheduleBodyHide() {
+        bodyRevealTask?.cancel()
+        bodyRevealTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            if !Task.isCancelled, !bodyFocused, bodyRevealed {
+                bodyRevealed = false
             }
         }
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color(nsColor: .textBackgroundColor))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
-        )
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .frame(minHeight: 220)
     }
 
     private var fieldsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Fields")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("Paste…") {
+            sectionHeader("Fields") {
+                FieldIconButton(systemName: "doc.on.clipboard", help: "Paste values…") {
                     let hasValues = appState.draftFields.contains { !$0.value.isEmpty }
                     pasteText = hasValues ? EnvFormat.encode(appState.draftFields) : ""
                     showingPaste = true
                 }
-                .buttonStyle(.borderless)
             }
 
             VStack(spacing: 8) {
                 ForEach($appState.draftFields) { $field in
-                    SecretFieldRow(
-                        field: $field,
-                        revealed: revealedFieldId == field.id,
-                        copied: appState.copiedFieldId == field.id,
-                        onToggleReveal: { toggleReveal(field.id) },
-                        onCopy: { appState.copyField(field) },
-                        onExpand: { expandedFieldId = field.id },
-                        onRemove: {
-                            appState.draftFields.removeAll { $0.id == field.id }
+                    VStack(spacing: 4) {
+                        SecretFieldRow(
+                            field: $field,
+                            revealed: revealedFieldId == field.id,
+                            copied: appState.copiedFieldId == field.id,
+                            onToggleReveal: { toggleReveal(field.id) },
+                            onCopy: { appState.copyField(field) },
+                            onExpand: { expandedFieldId = field.id },
+                            onRemove: {
+                                appState.draftFields.removeAll { $0.id == field.id }
+                            },
+                            onFocusChange: { focused in
+                                handleFieldFocus(field.id, focused: focused)
+                            }
+                        )
+                        if let config = TOTP.config(for: field) {
+                            TOTPCodeRow(config: config) { code in
+                                appState.copyTransient(code)
+                            }
                         }
-                    )
+                    }
                 }
             }
 
@@ -299,215 +428,32 @@ struct SecretEditorView: View {
             return
         }
         revealedFieldId = id
+        scheduleFieldHide(id)
+    }
+
+    private func handleFieldFocus(_ id: UUID, focused: Bool) {
+        if focused {
+            focusedFieldId = id
+            if revealedFieldId == id {
+                revealTask?.cancel()
+            }
+        } else {
+            if focusedFieldId == id {
+                focusedFieldId = nil
+            }
+            if revealedFieldId == id {
+                scheduleFieldHide(id)
+            }
+        }
+    }
+
+    private func scheduleFieldHide(_ id: UUID) {
+        revealTask?.cancel()
         revealTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 10_000_000_000)
-            if !Task.isCancelled, revealedFieldId == id {
+            if !Task.isCancelled, revealedFieldId == id, focusedFieldId != id {
                 revealedFieldId = nil
             }
         }
-    }
-}
-
-private struct SecretFieldRow: View {
-    @Binding var field: EditorField
-    let revealed: Bool
-    let copied: Bool
-    let onToggleReveal: () -> Void
-    let onCopy: () -> Void
-    let onExpand: () -> Void
-    let onRemove: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        HStack(spacing: 8) {
-            AdornedField {
-                TextField("Name", text: $field.name)
-            } trailing: {
-                EmptyView()
-            }
-            .frame(width: 148)
-
-            AdornedField {
-                Group {
-                    if field.hidden && !revealed {
-                        SecureField("Value", text: $field.value)
-                    } else {
-                        TextField("Value", text: $field.value)
-                    }
-                }
-                .font(.system(.body, design: .monospaced))
-            } trailing: {
-                FieldIconButton(
-                    systemName: field.hidden ? "lock.fill" : "lock.open",
-                    help: field.hidden ? "Hidden by default" : "Visible by default"
-                ) {
-                    field.hidden.toggle()
-                }
-                if field.hidden {
-                    FieldIconButton(
-                        systemName: revealed ? "eye.slash" : "eye",
-                        help: revealed ? "Hide" : "Show",
-                        action: onToggleReveal
-                    )
-                }
-                FieldIconButton(
-                    systemName: copied ? "checkmark" : "square.on.square",
-                    help: "Copy",
-                    action: onCopy
-                )
-                FieldIconButton(
-                    systemName: "arrow.up.left.and.arrow.down.right",
-                    help: "Expand",
-                    action: onExpand
-                )
-                FieldIconButton(systemName: "xmark", help: "Remove", action: onRemove)
-                    .opacity(hovering ? 1 : 0)
-                    .allowsHitTesting(hovering)
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .frame(maxWidth: .infinity)
-        .onHover { hovering = $0 }
-    }
-}
-
-private struct AdornedField<Field: View, Trailing: View>: View {
-    @ViewBuilder var field: () -> Field
-    @ViewBuilder var trailing: () -> Trailing
-
-    var body: some View {
-        HStack(spacing: 0) {
-            field()
-                .textFieldStyle(.plain)
-                .padding(.leading, 8)
-                .padding(.trailing, 4)
-                .padding(.vertical, 5)
-            trailing()
-                .padding(.trailing, 4)
-        }
-        .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(Color(nsColor: .textBackgroundColor))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
-        )
-    }
-}
-
-private struct FieldIconButton: View {
-    let systemName: String
-    let help: String
-    let action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 11, weight: .medium))
-                .symbolRenderingMode(.monochrome)
-                .foregroundStyle(hovering ? Color.primary : Color.secondary)
-                .frame(width: 22, height: 22)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(help)
-        .onHover { hovering = $0 }
-    }
-}
-
-private struct SecretTextSheet: View {
-    @Binding var text: String
-    let copied: Bool
-    let onCopy: () -> Void
-    let onApply: () -> Void
-    @SwiftUI.Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Text("Paste")
-                    .font(.headline)
-                Spacer()
-                Button(copied ? "Copied" : "Copy") {
-                    onCopy()
-                }
-                .disabled(text.isEmpty)
-                Button("Cancel") {
-                    dismiss()
-                }
-                .keyboardShortcut(.cancelAction)
-                Button("Apply") {
-                    onApply()
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-            ZStack(alignment: .topLeading) {
-                TextEditor(text: $text)
-                    .font(.system(.body, design: .monospaced))
-                    .scrollContentBackground(.hidden)
-                    .padding(8)
-                if text.isEmpty {
-                    Text("Paste a .env file, key, or any text…")
-                        .font(.system(.body, design: .monospaced))
-                        .foregroundStyle(.tertiary)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 16)
-                        .allowsHitTesting(false)
-                }
-            }
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color(nsColor: .textBackgroundColor))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
-            )
-        }
-        .padding(20)
-        .frame(minWidth: 620, minHeight: 420)
-    }
-}
-
-private struct FieldExpandSheet: View {
-    @Binding var field: EditorField
-    let copied: Bool
-    let onCopy: () -> Void
-    @SwiftUI.Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Text(field.name.isEmpty ? "Value" : field.name)
-                    .font(.headline)
-                    .lineLimit(1)
-                Spacer()
-                Button(copied ? "Copied" : "Copy") {
-                    onCopy()
-                }
-                Button("Done") {
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
-            }
-            TextEditor(text: $field.value)
-                .font(.system(.body, design: .monospaced))
-                .scrollContentBackground(.hidden)
-                .padding(8)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color(nsColor: .textBackgroundColor))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
-                )
-        }
-        .padding(20)
-        .frame(minWidth: 560, minHeight: 380)
     }
 }

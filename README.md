@@ -28,6 +28,6 @@ Vault path: `~/Library/Application Support/Lockbox/vault.db` (sandbox container 
 cargo test --workspace
 ```
 
-## v0 scope
+## Scope
 
-Create vault, unlock/lock, list/get/save/delete secrets with named fields, type + environment + folder. No TOTP, attachments, biometric, or Windows.
+Create vault, unlock/lock, secrets with named fields, type + environment + folders, search, templates, duplicate, TOTP codes (field named `totp`/`otp` or an `otpauth://` value), clipboard auto-clear. No attachments or Windows.

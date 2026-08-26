@@ -1,20 +1,7 @@
 import AppKit
 import Foundation
+import LocalAuthentication
 import SwiftUI
-
-struct EditorField: Identifiable, Equatable {
-    let id: UUID
-    var name: String
-    var value: String
-    var hidden: Bool
-
-    init(id: UUID = UUID(), name: String, value: String, hidden: Bool) {
-        self.id = id
-        self.name = name
-        self.value = value
-        self.hidden = hidden
-    }
-}
 
 final class AppState: ObservableObject {
     enum Stage {
@@ -26,10 +13,11 @@ final class AppState: ObservableObject {
     enum SidebarFilter: Hashable {
         case all
         case type(SecretType)
+        case folder(String)
     }
 
     static let clipboardClearSeconds: TimeInterval = 30
-    static let minimumPasswordLength = 8
+    static let minimumPasswordLength = 15
 
     var onStageChange: ((Stage) -> Void)?
 
@@ -50,6 +38,14 @@ final class AppState: ObservableObject {
     @Published var draftFields: [EditorField] = []
     @Published var copiedFieldId: UUID?
     @Published var copiedAll = false
+    @Published var activeSheet: SecuritySheet? {
+        didSet { enforcePasswordReset() }
+    }
+    @Published var hasRecovery = false
+    @Published var hasDeviceKey = false
+    var hasAutoPrompted = false
+    private var needsPasswordReset = false
+    private var pendingLock: AutoLockController.LockReason?
 
     private var vault: Vault?
     private let vaultQueue = DispatchQueue(label: "ba.lockbox.vault", qos: .userInitiated)
@@ -61,8 +57,13 @@ final class AppState: ObservableObject {
 
     var visibleSecrets: [SecretSummary] {
         var items = secrets
-        if case .type(let type) = filter {
+        switch filter {
+        case .all:
+            break
+        case .type(let type):
             items = items.filter { $0.secretType == type }
+        case .folder(let folder):
+            items = items.filter { $0.project == folder }
         }
         let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if !query.isEmpty {
@@ -105,7 +106,7 @@ final class AppState: ObservableObject {
 
     func createVault(password: String, confirm: String) {
         guard password.count >= Self.minimumPasswordLength else {
-            errorMessage = "Use at least 8 characters."
+            errorMessage = "Use at least \(Self.minimumPasswordLength) characters."
             return
         }
         guard password == confirm else {
@@ -119,6 +120,7 @@ final class AppState: ObservableObject {
             self.secrets = secrets
             self.stage = .unlocked
             self.selectFirstIfNeeded()
+            self.generateRecoveryCode()
         }
     }
 
@@ -127,14 +129,151 @@ final class AppState: ObservableObject {
             try vault.unlock(password: password)
             return try vault.listSecrets()
         } onSuccess: { secrets in
-            self.secrets = secrets
-            self.stage = .unlocked
-            self.selectFirstIfNeeded()
+            self.finishUnlock(with: secrets)
         }
+    }
+
+    func unlockWithRecovery(_ code: String) {
+        runSlow { vault in
+            try vault.unlockWithRecovery(code: code)
+            return try vault.listSecrets()
+        } onSuccess: { secrets in
+            self.secrets = secrets
+            self.needsPasswordReset = true
+            self.stage = .unlocked
+            self.refreshWrapFlags()
+            self.selectFirstIfNeeded()
+            DispatchQueue.main.async {
+                self.activeSheet = .resetPassword
+            }
+        }
+    }
+
+    private func enforcePasswordReset() {
+        guard activeSheet == nil, needsPasswordReset, stage == .unlocked else { return }
+        DispatchQueue.main.async {
+            if self.activeSheet == nil, self.needsPasswordReset, self.stage == .unlocked {
+                self.activeSheet = .resetPassword
+            }
+        }
+    }
+
+    func unlockWithBiometrics() {
+        guard stage == .locked, !isBusy, hasDeviceKey, BiometricUnlock.isEnrolled,
+              let vault
+        else { return }
+        isBusy = true
+        errorMessage = nil
+        vaultQueue.async { [weak self] in
+            do {
+                let key = try BiometricUnlock.deviceKey()
+                try vault.unlockWithDeviceKey(deviceKey: key)
+                let secrets = try vault.listSecrets()
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.isBusy = false
+                    self.finishUnlock(with: secrets)
+                    self.firePendingLock()
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.isBusy = false
+                    self.firePendingLock()
+                    if BiometricUnlock.isCancellation(error) { return }
+                    if error is LAError {
+                        self.errorMessage = "Touch ID is unavailable right now. Use your password."
+                        return
+                    }
+                    BiometricUnlock.remove()
+                    try? vault.disableDeviceKey()
+                    self.hasDeviceKey = false
+                    self.errorMessage = "Touch ID needs to be set up again in Settings."
+                }
+            }
+        }
+    }
+
+    func changePassword(current: String, new: String) {
+        rotateCredentials { vault in
+            try vault.changePassword(current: current, new: new)
+        }
+    }
+
+    func resetPassword(_ new: String) {
+        rotateCredentials { vault in
+            try vault.resetPassword(new: new)
+        }
+    }
+
+    func generateRecoveryCode() {
+        run {
+            let code = try self.requireVault().generateRecoveryCode()
+            self.hasRecovery = true
+            self.activeSheet = .recoveryKey(code)
+        }
+    }
+
+    func enrollBiometrics(silent: Bool = false) {
+        do {
+            let key = try BiometricUnlock.enroll()
+            try requireVault().enrollDeviceKey(deviceKey: key)
+            hasDeviceKey = true
+        } catch {
+            BiometricUnlock.remove()
+            hasDeviceKey = false
+            if !silent {
+                errorMessage = "Touch ID could not be enabled."
+            }
+        }
+    }
+
+    func disableBiometrics() {
+        BiometricUnlock.remove()
+        try? requireVault().disableDeviceKey()
+        hasDeviceKey = false
     }
 
     func lock() {
         guard confirmLeaveEditor() else { return }
+        performLock()
+    }
+
+    func forceLock(reason: AutoLockController.LockReason) {
+        guard stage == .unlocked else { return }
+        if reason == .idle {
+            switch activeSheet {
+            case .recoveryKey, .resetPassword:
+                return
+            default:
+                break
+            }
+        }
+        if isBusy {
+            pendingLock = reason
+            return
+        }
+        if MacAlerts.isPresenting {
+            NSApp.abortModal()
+        }
+        if isDraftDirty, selectedId != nil,
+           !draftTitle.trimmingCharacters(in: .whitespaces).isEmpty
+        {
+            saveCurrentDraft()
+        }
+        performLock()
+    }
+
+    private func firePendingLock() {
+        guard let reason = pendingLock else { return }
+        pendingLock = nil
+        forceLock(reason: reason)
+    }
+
+    private func performLock() {
+        needsPasswordReset = false
+        pendingLock = nil
+        activeSheet = nil
         clearClipboardIfOurs()
         vault?.lock()
         secrets = []
@@ -142,6 +281,55 @@ final class AppState: ObservableObject {
         searchQuery = ""
         stage = .locked
         errorMessage = nil
+    }
+
+    private func rotateCredentials(_ operation: @escaping (Vault) throws -> Void) {
+        let reenrollBiometrics = hasDeviceKey && BiometricUnlock.isEnrolled
+        runSlow { vault in
+            try operation(vault)
+            return try vault.generateRecoveryCode()
+        } onSuccess: { code in
+            self.needsPasswordReset = false
+            self.refreshWrapFlags()
+            if reenrollBiometrics {
+                self.enrollBiometrics(silent: true)
+            } else {
+                BiometricUnlock.remove()
+                self.hasDeviceKey = false
+            }
+            self.hasRecovery = true
+            self.activeSheet = .recoveryKey(code)
+        }
+    }
+
+    private func finishUnlock(with secrets: [SecretSummary]) {
+        self.secrets = secrets
+        stage = .unlocked
+        refreshWrapFlags()
+        selectFirstIfNeeded()
+        maybePromptRecoverySetup()
+    }
+
+    private func refreshWrapFlags() {
+        guard let status = try? vault?.status() else { return }
+        hasRecovery = status.hasRecovery
+        hasDeviceKey = status.hasDeviceKey
+    }
+
+    private func maybePromptRecoverySetup() {
+        guard !hasRecovery,
+              !UserDefaults.standard.bool(forKey: "recoveryPromptDismissed")
+        else { return }
+        guard let wantsSetup = MacAlerts.confirmRecoverySetup() else { return }
+        if wantsSetup {
+            generateRecoveryCode()
+        } else {
+            UserDefaults.standard.set(true, forKey: "recoveryPromptDismissed")
+        }
+    }
+
+    func handleTermination() {
+        clearClipboardIfOurs()
     }
 
     private func selectFirstIfNeeded() {
@@ -156,18 +344,37 @@ final class AppState: ObservableObject {
         applySelect(id)
     }
 
-    func newSecret() {
+    func newSecret(type: SecretType = .secureItem) {
         guard stage == .unlocked else { return }
         guard confirmLeaveEditor() else { return }
         let draft = SecretDraft(
             id: nil,
-            title: "New secret",
+            title: "New \(type.singular.lowercased())",
             project: "Personal",
             environment: .development,
-            secretType: .secureItem,
-            fields: [SecretField(name: "secret", value: "", hidden: true)]
+            secretType: type,
+            fields: type.starterFields
         )
         run {
+            let saved = try self.requireVault().saveSecret(draft: draft)
+            try self.reloadSecrets()
+            self.applySelect(saved.id)
+        }
+    }
+
+    func duplicate(id: String? = nil) {
+        guard let targetId = id ?? selectedId else { return }
+        guard confirmLeaveEditor() else { return }
+        run {
+            let source = try self.requireVault().getSecret(id: targetId)
+            let draft = SecretDraft(
+                id: nil,
+                title: source.title + " copy",
+                project: source.project,
+                environment: source.environment,
+                secretType: source.secretType,
+                fields: source.fields
+            )
             let saved = try self.requireVault().saveSecret(draft: draft)
             try self.reloadSecrets()
             self.applySelect(saved.id)
@@ -187,9 +394,7 @@ final class AppState: ObservableObject {
             project: draftProject,
             environment: draftEnvironment,
             secretType: draftType,
-            fields: draftFields.map {
-                SecretField(name: $0.name, value: $0.value, hidden: $0.hidden)
-            }
+            fields: draftFields.map(\.secretField)
         )
         var ok = false
         run {
@@ -235,6 +440,18 @@ final class AppState: ObservableObject {
         }
     }
 
+    var draftBodyHidden: Bool {
+        get { draftFields.first?.hidden ?? true }
+        set {
+            if draftFields.isEmpty {
+                let name = draftType == .sshKey ? "key" : "content"
+                draftFields = [EditorField(name: name, value: "", hidden: newValue)]
+            } else {
+                draftFields[0].hidden = newValue
+            }
+        }
+    }
+
     func copyField(_ field: EditorField) {
         copyToClipboard(field.value, mark: .field(field.id))
     }
@@ -242,6 +459,11 @@ final class AppState: ObservableObject {
     func copyPlainText(_ text: String) {
         guard !text.isEmpty else { return }
         copyToClipboard(text, mark: .all)
+    }
+
+    func copyTransient(_ text: String) {
+        guard !text.isEmpty else { return }
+        copyToClipboard(text, mark: .none)
     }
 
     func copyAll(id: String? = nil) {
@@ -257,9 +479,7 @@ final class AppState: ObservableObject {
 
         run {
             let secret = try self.requireVault().getSecret(id: targetId)
-            let fields = secret.fields.map {
-                EditorField(name: $0.name, value: $0.value, hidden: $0.hidden)
-            }
+            let fields = secret.fields.map(EditorField.init)
             let text = self.textForCopy(type: secret.secretType, fields: fields)
             guard !text.isEmpty else { return }
             self.copyToClipboard(text, mark: .none)
@@ -321,9 +541,7 @@ final class AppState: ObservableObject {
         draftProject = secret.project
         draftEnvironment = secret.environment
         draftType = secret.secretType
-        draftFields = secret.fields.map {
-            EditorField(name: $0.name, value: $0.value, hidden: $0.hidden)
-        }
+        draftFields = secret.fields.map(EditorField.init)
     }
 
     private func resetDraft() {
@@ -400,10 +618,12 @@ final class AppState: ObservableObject {
             stage = .locked
             secrets = []
             clearSelection()
+            refreshWrapFlags()
             return
         }
         stage = .unlocked
         try reloadSecrets()
+        refreshWrapFlags()
     }
 
     private func reloadSecrets() throws {
@@ -456,6 +676,7 @@ final class AppState: ObservableObject {
                 case .failure(let error):
                     self.errorMessage = error.localizedDescription
                 }
+                self.firePendingLock()
             }
         }
     }
@@ -468,232 +689,66 @@ extension AppState {
             return secrets.count
         case .type(let type):
             return secrets.filter { $0.secretType == type }.count
+        case .folder(let folder):
+            return secrets.filter { $0.project == folder }.count
         }
     }
-}
 
-enum EnvFormat {
-    static func encode(_ fields: [EditorField]) -> String {
-        let rows = fields.filter { field in
-            !field.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !field.value.isEmpty
-        }
-        guard !rows.isEmpty else { return "" }
-        if rows.count == 1 {
-            let row = rows[0]
-            if row.value.contains(where: \.isNewline)
-                || row.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            {
-                return row.value
-            }
-            return "\(sanitizeKey(row.name))=\(escapeValue(row.value))"
-        }
-        return rows.compactMap { row -> String? in
-            let name = row.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !name.isEmpty else { return nil }
-            return "\(sanitizeKey(name))=\(escapeValue(row.value))"
-        }.joined(separator: "\n")
+    var folders: [String] {
+        Array(Set(secrets.map(\.project)))
+            .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
-    static func sanitizeKey(_ key: String) -> String {
-        var chars: [Character] = []
-        var lastUnderscore = false
-        for scalar in key.uppercased().unicodeScalars {
-            let isAllowed =
-                (scalar >= "A" && scalar <= "Z")
-                || (scalar >= "0" && scalar <= "9")
-                || scalar == "_"
-            if isAllowed {
-                chars.append(Character(scalar))
-                lastUnderscore = scalar == "_"
-            } else if !lastUnderscore {
-                chars.append("_")
-                lastUnderscore = true
+    func moveToFolder(id: String, folder: String) {
+        let target = folder.trimmingCharacters(in: .whitespaces)
+        guard !target.isEmpty else { return }
+        if id == selectedId, isDraftDirty {
+            draftProject = target
+            return
+        }
+        run {
+            let source = try self.requireVault().getSecret(id: id)
+            let draft = SecretDraft(
+                id: source.id,
+                title: source.title,
+                project: target,
+                environment: source.environment,
+                secretType: source.secretType,
+                fields: source.fields
+            )
+            _ = try self.requireVault().saveSecret(draft: draft)
+            try self.reloadSecrets()
+            if id == self.selectedId {
+                self.applySelect(id)
             }
         }
-        var sanitized = String(chars)
-        if let first = sanitized.first, first.isNumber {
-            sanitized = "_" + sanitized
-        }
-        return sanitized.isEmpty ? "_" : sanitized
     }
 
-    static func escapeValue(_ value: String) -> String {
-        if value.contains(where: { $0 == "\n" || $0 == "\"" || $0 == "'" }) {
-            let escaped = value
-                .replacingOccurrences(of: "\\", with: "\\\\")
-                .replacingOccurrences(of: "\"", with: "\\\"")
-            return "\"\(escaped)\""
-        }
-        if value.contains(" ") || value.contains("#") {
-            return "\"\(value)\""
-        }
-        return value
-    }
-
-    static func parse(_ raw: String) -> [EditorField]? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        var fields: [EditorField] = []
-        for line in trimmed.components(separatedBy: .newlines) {
-            let row = line.trimmingCharacters(in: .whitespaces)
-            if row.isEmpty || row.hasPrefix("#") { continue }
-            var normalized = row
-            if normalized.count > 7, normalized.lowercased().hasPrefix("export ") {
-                normalized = String(normalized.dropFirst(7)).trimmingCharacters(in: .whitespaces)
+    func renameFolder(_ old: String, to new: String) {
+        let target = new.trimmingCharacters(in: .whitespaces)
+        guard !target.isEmpty, target != old else { return }
+        guard confirmLeaveEditor() else { return }
+        let ids = secrets.filter { $0.project == old }.map(\.id)
+        run {
+            for id in ids {
+                let source = try self.requireVault().getSecret(id: id)
+                let draft = SecretDraft(
+                    id: source.id,
+                    title: source.title,
+                    project: target,
+                    environment: source.environment,
+                    secretType: source.secretType,
+                    fields: source.fields
+                )
+                _ = try self.requireVault().saveSecret(draft: draft)
             }
-            guard let separator = normalized.firstIndex(of: "=") else { continue }
-            let key = String(normalized[..<separator]).trimmingCharacters(in: .whitespaces)
-            guard isValidKey(key) else { continue }
-            let rawValue = String(normalized[normalized.index(after: separator)...])
-                .trimmingCharacters(in: .whitespaces)
-            fields.append(EditorField(name: key, value: stripQuotes(rawValue), hidden: true))
-        }
-        return fields.isEmpty ? nil : fields
-    }
-
-    private static func isValidKey(_ key: String) -> Bool {
-        var scalars = key.unicodeScalars.makeIterator()
-        guard let first = scalars.next() else { return false }
-        let firstOk = first == "_"
-            || (first >= "A" && first <= "Z")
-            || (first >= "a" && first <= "z")
-        guard firstOk else { return false }
-        while let scalar = scalars.next() {
-            let ok = scalar == "_"
-                || (scalar >= "A" && scalar <= "Z")
-                || (scalar >= "a" && scalar <= "z")
-                || (scalar >= "0" && scalar <= "9")
-            if !ok { return false }
-        }
-        return true
-    }
-
-    private static func stripQuotes(_ value: String) -> String {
-        guard value.count >= 2 else { return value }
-        if (value.hasPrefix("\"") && value.hasSuffix("\""))
-            || (value.hasPrefix("'") && value.hasSuffix("'"))
-        {
-            return String(value.dropFirst().dropLast())
-        }
-        return value
-    }
-}
-
-enum DisplayDate {
-    private static let isoWithFraction: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }()
-    private static let iso: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter
-    }()
-    private static let output: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        return formatter
-    }()
-
-    static func format(_ rfc3339: String) -> String {
-        guard let date = isoWithFraction.date(from: rfc3339) ?? iso.date(from: rfc3339) else {
-            return rfc3339
-        }
-        return output.string(from: date)
-    }
-}
-
-extension VaultError {
-    var userMessage: String {
-        switch self {
-        case .AlreadyInitialized:
-            return "This vault already exists."
-        case .NotInitialized:
-            return "Create a vault first."
-        case .Locked:
-            return "Unlock the vault to continue."
-        case .InvalidPassword:
-            return "Incorrect master password."
-        case .SecretNotFound:
-            return "That secret is gone."
-        case .WeakPassword:
-            return "Use at least 8 characters."
-        case .InvalidInput(let reason):
-            return reason
-        case .TamperDetected:
-            return "Vault data failed integrity checks."
-        case .Internal(let reason):
-            return reason
-        }
-    }
-}
-
-extension SecretType {
-    var label: String {
-        switch self {
-        case .apiKey: return "API keys"
-        case .token: return "Tokens"
-        case .sshKey: return "SSH keys"
-        case .envFile: return "Env files"
-        case .secureItem: return "Secure items"
-        }
-    }
-
-    var singular: String {
-        switch self {
-        case .apiKey: return "API key"
-        case .token: return "Token"
-        case .sshKey: return "SSH key"
-        case .envFile: return "Env file"
-        case .secureItem: return "Secure item"
-        }
-    }
-
-    static let all: [SecretType] = [
-        .apiKey, .token, .sshKey, .envFile, .secureItem,
-    ]
-
-    var usesTextEditor: Bool {
-        self == .envFile || self == .sshKey
-    }
-
-    var symbol: String {
-        switch self {
-        case .apiKey: return "chevron.left.forwardslash.chevron.right"
-        case .token: return "key.fill"
-        case .sshKey: return "terminal.fill"
-        case .envFile: return "doc.plaintext.fill"
-        case .secureItem: return "lock.fill"
-        }
-    }
-
-    var tint: Color {
-        switch self {
-        case .apiKey: return .blue
-        case .token: return .purple
-        case .sshKey: return .teal
-        case .envFile: return .green
-        case .secureItem: return .gray
-        }
-    }
-}
-
-extension Environment {
-    var label: String {
-        switch self {
-        case .development: return "Dev"
-        case .staging: return "Staging"
-        case .production: return "Prod"
-        }
-    }
-
-    var tint: Color {
-        switch self {
-        case .development: return .secondary
-        case .staging: return .orange
-        case .production: return .red
+            try self.reloadSecrets()
+            if case .folder(old) = self.filter {
+                self.filter = .folder(target)
+            }
+            if let selectedId = self.selectedId, ids.contains(selectedId) {
+                self.applySelect(selectedId)
+            }
         }
     }
 }

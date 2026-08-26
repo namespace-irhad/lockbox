@@ -17,6 +17,10 @@ struct AuthView: View {
         return true
     }
 
+    private var biometricsReady: Bool {
+        !isSetup && appState.hasDeviceKey && BiometricUnlock.isEnrolled
+    }
+
     var body: some View {
         VStack(spacing: 22) {
             Spacer()
@@ -85,13 +89,42 @@ struct AuthView: View {
             .keyboardShortcut(.defaultAction)
             .disabled(!canSubmit)
 
+            if biometricsReady {
+                Button {
+                    appState.unlockWithBiometrics()
+                } label: {
+                    Label("Unlock with Touch ID", systemImage: "touchid")
+                }
+                .buttonStyle(.bordered)
+                .disabled(appState.isBusy)
+            }
+
+            if !isSetup {
+                Button("Forgot password? Use recovery key") {
+                    appState.errorMessage = nil
+                    appState.activeSheet = .recoveryUnlock
+                }
+                .buttonStyle(.borderless)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+
             Spacer()
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(32)
         .background(Color(nsColor: .windowBackgroundColor))
-        .onAppear { passwordFocused = true }
+        .sheet(item: $appState.activeSheet) { sheet in
+            SecuritySheetView(sheet: sheet, appState: appState)
+        }
+        .onAppear {
+            passwordFocused = true
+            if biometricsReady, !appState.hasAutoPrompted {
+                appState.hasAutoPrompted = true
+                appState.unlockWithBiometrics()
+            }
+        }
         .onChange(of: appState.isBusy) { _, busy in
             guard submitted, !busy else { return }
             submitted = false

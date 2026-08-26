@@ -21,6 +21,18 @@
 		A10000000000000000000012 /* PasswordStrength.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* PasswordStrength.swift */; };
 		A10000000000000000000013 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* Assets.xcassets */; };
 		A10000000000000000000014 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* SettingsView.swift */; };
+		A10000000000000000000015 /* TOTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* TOTP.swift */; };
+		A10000000000000000000016 /* AutoLockController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* AutoLockController.swift */; };
+		A10000000000000000000017 /* BiometricUnlock.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000017 /* BiometricUnlock.swift */; };
+		A10000000000000000000018 /* SecuritySheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000018 /* SecuritySheets.swift */; };
+		A10000000000000000000019 /* EditorField.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000019 /* EditorField.swift */; };
+		A1000000000000000000001A /* EnvFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001A /* EnvFormat.swift */; };
+		A1000000000000000000001B /* EditorSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001B /* EditorSheets.swift */; };
+		A1000000000000000000001C /* FieldControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001C /* FieldControls.swift */; };
+		A1000000000000000000001D /* DisplayDate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001D /* DisplayDate.swift */; };
+		A1000000000000000000001E /* VaultError+UserMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001E /* VaultError+UserMessage.swift */; };
+		A1000000000000000000001F /* SecretType+Presentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001F /* SecretType+Presentation.swift */; };
+		A10000000000000000000020 /* Environment+Presentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000020 /* Environment+Presentation.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -56,6 +68,18 @@
 		B10000000000000000000012 /* PasswordStrength.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasswordStrength.swift; sourceTree = "<group>"; };
 		B10000000000000000000013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B10000000000000000000014 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		B10000000000000000000015 /* TOTP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TOTP.swift; sourceTree = "<group>"; };
+		B10000000000000000000016 /* AutoLockController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoLockController.swift; sourceTree = "<group>"; };
+		B10000000000000000000017 /* BiometricUnlock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiometricUnlock.swift; sourceTree = "<group>"; };
+		B10000000000000000000018 /* SecuritySheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecuritySheets.swift; sourceTree = "<group>"; };
+		B10000000000000000000019 /* EditorField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorField.swift"; sourceTree = "<group>"; };
+		B1000000000000000000001A /* EnvFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EnvFormat.swift"; sourceTree = "<group>"; };
+		B1000000000000000000001B /* EditorSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorSheets.swift"; sourceTree = "<group>"; };
+		B1000000000000000000001C /* FieldControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FieldControls.swift"; sourceTree = "<group>"; };
+		B1000000000000000000001D /* DisplayDate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DisplayDate.swift"; sourceTree = "<group>"; };
+		B1000000000000000000001E /* VaultError+UserMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VaultError+UserMessage.swift"; sourceTree = "<group>"; };
+		B1000000000000000000001F /* SecretType+Presentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SecretType+Presentation.swift"; sourceTree = "<group>"; };
+		B10000000000000000000020 /* Environment+Presentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Environment+Presentation.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXResourcesBuildPhase section */
@@ -95,6 +119,7 @@
 				E10000000000000000000003 /* App */,
 				E10000000000000000000004 /* Shell */,
 				E10000000000000000000005 /* Features */,
+				E1000000000000000000000E /* Common */,
 				E10000000000000000000008 /* Support */,
 				B10000000000000000000013 /* Assets.xcassets */,
 				B1000000000000000000000E /* Info.plist */,
@@ -111,6 +136,7 @@
 				B10000000000000000000011 /* MacAlerts.swift */,
 				B10000000000000000000012 /* PasswordStrength.swift */,
 				B10000000000000000000014 /* SettingsView.swift */,
+				B10000000000000000000015 /* TOTP.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -126,6 +152,7 @@
 		E10000000000000000000005 /* Features */ = {
 			isa = PBXGroup;
 			children = (
+				E1000000000000000000000C /* Security */,
 				E10000000000000000000006 /* Auth */,
 				E10000000000000000000007 /* Sidebar */,
 				E1000000000000000000000A /* List */,
@@ -161,6 +188,10 @@
 		E1000000000000000000000B /* Editor */ = {
 			isa = PBXGroup;
 			children = (
+				B10000000000000000000019 /* EditorField.swift */,
+				B1000000000000000000001A /* EnvFormat.swift */,
+				B1000000000000000000001B /* EditorSheets.swift */,
+				B1000000000000000000001C /* FieldControls.swift */,
 				B10000000000000000000008 /* SecretEditorView.swift */,
 			);
 			path = Editor;
@@ -183,6 +214,27 @@
 				B10000000000000000000010 /* Lockbox.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		E1000000000000000000000C /* Security */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000016 /* AutoLockController.swift */,
+				B10000000000000000000017 /* BiometricUnlock.swift */,
+				B10000000000000000000018 /* SecuritySheets.swift */,
+			);
+			path = Security;
+			sourceTree = "<group>";
+		};
+		E1000000000000000000000E /* Common */ = {
+			isa = PBXGroup;
+			children = (
+				B1000000000000000000001D /* DisplayDate.swift */,
+				B1000000000000000000001E /* VaultError+UserMessage.swift */,
+				B1000000000000000000001F /* SecretType+Presentation.swift */,
+				B10000000000000000000020 /* Environment+Presentation.swift */,
+			);
+			path = Common;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -248,6 +300,18 @@
 				A10000000000000000000002 /* AppState.swift in Sources */,
 				A10000000000000000000004 /* WorkspaceSplitController.swift in Sources */,
 				A10000000000000000000014 /* SettingsView.swift in Sources */,
+				A10000000000000000000015 /* TOTP.swift in Sources */,
+				A10000000000000000000016 /* AutoLockController.swift in Sources */,
+				A10000000000000000000017 /* BiometricUnlock.swift in Sources */,
+				A10000000000000000000018 /* SecuritySheets.swift in Sources */,
+				A10000000000000000000019 /* EditorField.swift in Sources */,
+				A1000000000000000000001A /* EnvFormat.swift in Sources */,
+				A1000000000000000000001B /* EditorSheets.swift in Sources */,
+				A1000000000000000000001C /* FieldControls.swift in Sources */,
+				A1000000000000000000001D /* DisplayDate.swift in Sources */,
+				A1000000000000000000001E /* VaultError+UserMessage.swift in Sources */,
+				A1000000000000000000001F /* SecretType+Presentation.swift in Sources */,
+				A10000000000000000000020 /* Environment+Presentation.swift in Sources */,
 				A10000000000000000000005 /* AuthView.swift in Sources */,
 				A10000000000000000000006 /* SidebarView.swift in Sources */,
 				A10000000000000000000007 /* SecretListView.swift in Sources */,

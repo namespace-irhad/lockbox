@@ -3,47 +3,52 @@ use super::secret::{Environment, Secret, SecretDraft, SecretSummary, SecretType,
 use super::{CoreError, CoreResult};
 use chrono::Utc;
 use lockbox_crypto::{
-    aad_for, decrypt, derive_password_key, encrypt, generate_salt, generate_vault_key,
-    unwrap_vault_key, wrap_vault_key, Argon2Config, CryptoError, KEY_LEN,
+    aad_for, decode_recovery, decrypt, derive_password_key, encode_recovery, encrypt,
+    generate_recovery_secret, generate_salt, generate_vault_key, recovery_kek, unwrap_key,
+    wrap_key, Argon2Config, CryptoError, DEVICE_AAD, KEY_LEN, RECOVERY_AAD, WRAP_AAD,
 };
 use lockbox_store::{EncryptedSecretRecord, Store, VaultMetaRecord};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use uuid::Uuid;
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
-const MIN_MASTER_PASSWORD_LEN: usize = 8;
+const MIN_MASTER_PASSWORD_LEN: usize = 15;
 
 #[derive(Debug, Clone)]
 pub struct VaultStatus {
     pub initialized: bool,
     pub unlocked: bool,
+    pub has_recovery: bool,
+    pub has_device_key: bool,
 }
 
 pub struct VaultService {
-    vault_path: PathBuf,
     store: Store,
     session: Option<[u8; KEY_LEN]>,
+    kdf: Argon2Config,
 }
 
 impl VaultService {
     pub fn open(path: impl AsRef<Path>) -> CoreResult<Self> {
-        let vault_path = path.as_ref().to_path_buf();
-        let store = Store::open(&vault_path)?;
+        Self::open_with_kdf(path, Argon2Config::default())
+    }
+
+    pub fn open_with_kdf(path: impl AsRef<Path>, kdf: Argon2Config) -> CoreResult<Self> {
+        let store = Store::open(path.as_ref())?;
         Ok(Self {
-            vault_path,
             store,
             session: None,
+            kdf,
         })
     }
 
-    pub fn vault_path(&self) -> &Path {
-        &self.vault_path
-    }
-
     pub fn status(&self) -> CoreResult<VaultStatus> {
+        let flags = self.store.wrap_flags()?;
         Ok(VaultStatus {
-            initialized: self.store.has_vault_meta()?,
+            initialized: flags.initialized,
             unlocked: self.session.is_some(),
+            has_recovery: flags.has_recovery,
+            has_device_key: flags.has_device,
         })
     }
 
@@ -55,33 +60,24 @@ impl VaultService {
             return Err(CoreError::AlreadyInitialized);
         }
 
-        let config = kdf_config();
+        let config = self.kdf;
         let salt = generate_salt();
-        let mut password_key = derive_password_key(master_password, &salt, config)?;
-        let mut vault_key = generate_vault_key();
-        let wrapped = wrap_vault_key(&password_key, &vault_key);
-        password_key.zeroize();
-        let wrapped_vault_key_pw = match wrapped {
-            Ok(wrapped) => wrapped,
-            Err(err) => {
-                vault_key.zeroize();
-                return Err(err.into());
-            }
-        };
+        let password_key = Zeroizing::new(derive_password_key(master_password, &salt, config)?);
+        let vault_key = Zeroizing::new(generate_vault_key());
+        let wrapped_vault_key_pw = wrap_key(&password_key, &vault_key, WRAP_AAD)?;
         let now = now_iso();
-        if let Err(err) = self.store.insert_vault_meta(&VaultMetaRecord {
+        self.store.insert_vault_meta(&VaultMetaRecord {
             salt: salt.to_vec(),
             argon2_memory_kib: config.memory_kib,
             argon2_iterations: config.iterations,
             argon2_parallelism: config.parallelism,
             wrapped_vault_key_pw,
+            wrapped_vault_key_recovery: None,
+            wrapped_vault_key_device: None,
             created_at: now.clone(),
             updated_at: now,
-        }) {
-            vault_key.zeroize();
-            return Err(err.into());
-        }
-        self.session = Some(vault_key);
+        })?;
+        self.set_session(*vault_key);
         Ok(())
     }
 
@@ -89,35 +85,130 @@ impl VaultService {
         if master_password.is_empty() {
             return Err(CoreError::InvalidInput("master password cannot be empty"));
         }
-        let meta = self
-            .store
-            .load_vault_meta()?
-            .ok_or(CoreError::NotInitialized)?;
-        let config = Argon2Config {
-            memory_kib: meta.argon2_memory_kib,
-            iterations: meta.argon2_iterations,
-            parallelism: meta.argon2_parallelism,
-        };
-        let mut password_key = derive_password_key(master_password, &meta.salt, config)?;
-        let vault_key_result =
-            unwrap_vault_key(&password_key, &meta.wrapped_vault_key_pw).map_err(|err| {
-                if matches!(
-                    err,
-                    CryptoError::DecryptionFailed | CryptoError::InvalidCiphertextFormat
-                ) {
-                    CoreError::InvalidPassword
-                } else {
-                    CoreError::Crypto(err)
-                }
+        let meta = self.require_meta()?;
+        let vault_key = Zeroizing::new(self.unwrap_with_password(master_password, &meta)?);
+        self.set_session(*vault_key);
+        Ok(())
+    }
+
+    pub fn unlock_with_recovery(&mut self, code: &str) -> CoreResult<()> {
+        let secret =
+            Zeroizing::new(decode_recovery(code).map_err(|_| CoreError::InvalidRecoveryCode)?);
+        let meta = self.require_meta()?;
+        let wrap = meta
+            .wrapped_vault_key_recovery
+            .as_deref()
+            .ok_or(CoreError::RecoveryNotConfigured)?;
+        let kek = Zeroizing::new(recovery_kek(&secret));
+        let vault_key = Zeroizing::new(
+            unwrap_key(&kek, wrap, RECOVERY_AAD).map_err(|_| CoreError::InvalidRecoveryCode)?,
+        );
+        self.set_session(*vault_key);
+        Ok(())
+    }
+
+    pub fn unlock_with_device_key(&mut self, device_key: &[u8]) -> CoreResult<()> {
+        let kek = Zeroizing::new(key_from_slice(device_key)?);
+        let meta = self.require_meta()?;
+        let wrap = meta
+            .wrapped_vault_key_device
+            .as_deref()
+            .ok_or(CoreError::DeviceKeyNotConfigured)?;
+        let vault_key = Zeroizing::new(
+            unwrap_key(&kek, wrap, DEVICE_AAD).map_err(|_| CoreError::InvalidPassword)?,
+        );
+        self.set_session(*vault_key);
+        Ok(())
+    }
+
+    pub fn generate_recovery_code(&self) -> CoreResult<String> {
+        let key = self.require_key()?;
+        let secret = Zeroizing::new(generate_recovery_secret());
+        let kek = Zeroizing::new(recovery_kek(&secret));
+        let wrap = wrap_key(&kek, key, RECOVERY_AAD)?;
+        self.store.set_recovery_wrap(Some(&wrap), &now_iso())?;
+        Ok(encode_recovery(&secret))
+    }
+
+    pub fn enroll_device_key(&self, device_key: &[u8]) -> CoreResult<()> {
+        let key = self.require_key()?;
+        let kek = Zeroizing::new(key_from_slice(device_key)?);
+        let wrap = wrap_key(&kek, key, DEVICE_AAD)?;
+        self.store.set_device_wrap(Some(&wrap), &now_iso())?;
+        Ok(())
+    }
+
+    pub fn disable_device_key(&self) -> CoreResult<()> {
+        self.store.set_device_wrap(None, &now_iso())?;
+        Ok(())
+    }
+
+    pub fn change_password(&mut self, current: &str, new: &str) -> CoreResult<()> {
+        let meta = self.require_meta()?;
+        let mut current_key = self.unwrap_with_password(current, &meta)?;
+        current_key.zeroize();
+        self.reset_password(new)
+    }
+
+    pub fn reset_password(&mut self, new_password: &str) -> CoreResult<()> {
+        if new_password.chars().count() < MIN_MASTER_PASSWORD_LEN {
+            return Err(CoreError::WeakPassword);
+        }
+        let old_key = Zeroizing::new(*self.require_key()?);
+        let meta = self.require_meta()?;
+        let new_key = Zeroizing::new(generate_vault_key());
+
+        let mut rotated = Vec::new();
+        for record in self.store.list_secrets()? {
+            rotated.push(EncryptedSecretRecord {
+                encrypted_title: reencrypt(
+                    &old_key,
+                    &new_key,
+                    &record.encrypted_title,
+                    &aad_for(&record.id, "title"),
+                )?,
+                encrypted_project: reencrypt(
+                    &old_key,
+                    &new_key,
+                    &record.encrypted_project,
+                    &aad_for(&record.id, "project"),
+                )?,
+                encrypted_content: reencrypt(
+                    &old_key,
+                    &new_key,
+                    &record.encrypted_content,
+                    &aad_for(&record.id, "content"),
+                )?,
+                ..record
             });
-        password_key.zeroize();
-        self.session = Some(vault_key_result?);
+        }
+
+        let config = self.kdf;
+        let salt = generate_salt();
+        let password_key = Zeroizing::new(derive_password_key(new_password, &salt, config)?);
+        let wrapped_vault_key_pw = wrap_key(&password_key, &new_key, WRAP_AAD)?;
+        self.store.rotate_vault(
+            &VaultMetaRecord {
+                salt: salt.to_vec(),
+                argon2_memory_kib: config.memory_kib,
+                argon2_iterations: config.iterations,
+                argon2_parallelism: config.parallelism,
+                wrapped_vault_key_pw,
+                wrapped_vault_key_recovery: None,
+                wrapped_vault_key_device: None,
+                created_at: meta.created_at,
+                updated_at: now_iso(),
+            },
+            &rotated,
+        )?;
+        self.set_session(*new_key);
         Ok(())
     }
 
     pub fn lock(&mut self) {
         if let Some(key) = self.session.as_mut() {
             key.zeroize();
+            unlock_memory(key.as_ptr(), KEY_LEN);
         }
         self.session = None;
     }
@@ -225,7 +316,7 @@ impl VaultService {
             environment: draft.environment.as_u8(),
             secret_type: draft.secret_type.as_u8(),
             encrypted_content,
-            created_at: existing.created_at.clone(),
+            created_at: existing.created_at,
             updated_at,
         };
         self.store.update_secret(&record)?;
@@ -247,6 +338,43 @@ impl VaultService {
         ))
     }
 
+    fn unwrap_with_password(
+        &self,
+        password: &str,
+        meta: &VaultMetaRecord,
+    ) -> CoreResult<[u8; KEY_LEN]> {
+        let config = Argon2Config {
+            memory_kib: meta.argon2_memory_kib,
+            iterations: meta.argon2_iterations,
+            parallelism: meta.argon2_parallelism,
+        };
+        let password_key = Zeroizing::new(derive_password_key(password, &meta.salt, config)?);
+        unwrap_key(&password_key, &meta.wrapped_vault_key_pw, WRAP_AAD).map_err(|err| {
+            if matches!(
+                err,
+                CryptoError::DecryptionFailed | CryptoError::InvalidCiphertextFormat
+            ) {
+                CoreError::InvalidPassword
+            } else {
+                CoreError::Crypto(err)
+            }
+        })
+    }
+
+    fn require_meta(&self) -> CoreResult<VaultMetaRecord> {
+        self.store
+            .load_vault_meta()?
+            .ok_or(CoreError::NotInitialized)
+    }
+
+    fn set_session(&mut self, key: [u8; KEY_LEN]) {
+        self.lock();
+        self.session = Some(key);
+        if let Some(key) = self.session.as_ref() {
+            lock_memory(key.as_ptr(), KEY_LEN);
+        }
+    }
+
     fn require_key(&self) -> CoreResult<&[u8; KEY_LEN]> {
         self.session.as_ref().ok_or(CoreError::Locked)
     }
@@ -256,6 +384,55 @@ impl Drop for VaultService {
     fn drop(&mut self) {
         self.lock();
     }
+}
+
+#[cfg(unix)]
+fn lock_memory(ptr: *const u8, len: usize) {
+    unsafe {
+        libc::mlock(ptr.cast(), len);
+    }
+}
+
+#[cfg(not(unix))]
+fn lock_memory(_ptr: *const u8, _len: usize) {}
+
+#[cfg(unix)]
+fn unlock_memory(ptr: *const u8, len: usize) {
+    unsafe {
+        libc::munlock(ptr.cast(), len);
+    }
+}
+
+#[cfg(not(unix))]
+fn unlock_memory(_ptr: *const u8, _len: usize) {}
+
+fn key_from_slice(key: &[u8]) -> CoreResult<[u8; KEY_LEN]> {
+    if key.len() != KEY_LEN {
+        return Err(CoreError::InvalidInput("device key must be 32 bytes"));
+    }
+    let mut output = [0_u8; KEY_LEN];
+    output.copy_from_slice(key);
+    Ok(output)
+}
+
+fn reencrypt(
+    old_key: &[u8; KEY_LEN],
+    new_key: &[u8; KEY_LEN],
+    ciphertext: &[u8],
+    aad: &str,
+) -> CoreResult<Vec<u8>> {
+    let plaintext =
+        Zeroizing::new(decrypt(old_key, ciphertext, aad.as_bytes()).map_err(|err| {
+            if matches!(
+                err,
+                CryptoError::DecryptionFailed | CryptoError::InvalidCiphertextFormat
+            ) {
+                CoreError::TamperDetected
+            } else {
+                CoreError::Crypto(err)
+            }
+        })?);
+    Ok(encrypt(new_key, &plaintext, aad.as_bytes())?)
 }
 
 fn decrypt_secret(key: &[u8; KEY_LEN], record: EncryptedSecretRecord) -> CoreResult<Secret> {
@@ -297,18 +474,6 @@ fn now_iso() -> String {
     Utc::now().to_rfc3339()
 }
 
-fn kdf_config() -> Argon2Config {
-    if cfg!(test) {
-        Argon2Config {
-            memory_kib: 8,
-            iterations: 1,
-            parallelism: 1,
-        }
-    } else {
-        Argon2Config::default()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -318,8 +483,28 @@ mod tests {
     fn open_temp() -> (tempfile::TempDir, VaultService) {
         let dir = tempdir().unwrap();
         let path = dir.path().join("vault.db");
-        let service = VaultService::open(path).unwrap();
+        let weak_kdf = Argon2Config {
+            memory_kib: 8,
+            iterations: 1,
+            parallelism: 1,
+        };
+        let service = VaultService::open_with_kdf(path, weak_kdf).unwrap();
         (dir, service)
+    }
+
+    fn sample_draft() -> SecretDraft {
+        SecretDraft {
+            id: None,
+            title: "Stripe".into(),
+            project: "Work".into(),
+            environment: Environment::Production,
+            secret_type: SecretType::ApiKey,
+            fields: vec![SecretField {
+                name: "key".into(),
+                value: "sk_live_123".into(),
+                hidden: true,
+            }],
+        }
     }
 
     #[test]
@@ -336,20 +521,7 @@ mod tests {
         vault.unlock("super-secret-password").unwrap();
         assert!(vault.status().unwrap().unlocked);
 
-        let saved = vault
-            .save_secret(SecretDraft {
-                id: None,
-                title: "Stripe".into(),
-                project: "Work".into(),
-                environment: Environment::Production,
-                secret_type: SecretType::ApiKey,
-                fields: vec![SecretField {
-                    name: "key".into(),
-                    value: "sk_live_123".into(),
-                    hidden: true,
-                }],
-            })
-            .unwrap();
+        let saved = vault.save_secret(sample_draft()).unwrap();
 
         let listed = vault.list_secrets().unwrap();
         assert_eq!(listed.len(), 1);
@@ -362,10 +534,7 @@ mod tests {
             .save_secret(SecretDraft {
                 id: Some(saved.id.clone()),
                 title: "Stripe Live".into(),
-                project: "Work".into(),
-                environment: Environment::Production,
-                secret_type: SecretType::ApiKey,
-                fields: loaded.fields.clone(),
+                ..sample_draft()
             })
             .unwrap();
         assert_eq!(vault.get_secret(&saved.id).unwrap().title, "Stripe Live");
@@ -387,6 +556,99 @@ mod tests {
         assert!(matches!(
             vault.create("short").unwrap_err(),
             CoreError::WeakPassword
+        ));
+    }
+
+    #[test]
+    fn recovery_code_unlocks_vault() {
+        let (_dir, mut vault) = open_temp();
+        vault.create("super-secret-password").unwrap();
+        assert!(!vault.status().unwrap().has_recovery);
+
+        let code = vault.generate_recovery_code().unwrap();
+        assert!(vault.status().unwrap().has_recovery);
+
+        vault.lock();
+        assert!(matches!(
+            vault.unlock_with_recovery("AAAA-BBBB").unwrap_err(),
+            CoreError::InvalidRecoveryCode
+        ));
+        vault.unlock_with_recovery(&code).unwrap();
+        assert!(vault.status().unwrap().unlocked);
+
+        let newer = vault.generate_recovery_code().unwrap();
+        vault.lock();
+        assert!(matches!(
+            vault.unlock_with_recovery(&code).unwrap_err(),
+            CoreError::InvalidRecoveryCode
+        ));
+        vault.unlock_with_recovery(&newer).unwrap();
+    }
+
+    #[test]
+    fn device_key_unlocks_vault() {
+        let (_dir, mut vault) = open_temp();
+        vault.create("super-secret-password").unwrap();
+        let device_key = [7_u8; KEY_LEN];
+
+        vault.enroll_device_key(&device_key).unwrap();
+        assert!(vault.status().unwrap().has_device_key);
+
+        vault.lock();
+        vault.unlock_with_device_key(&[8_u8; KEY_LEN]).unwrap_err();
+        vault.unlock_with_device_key(&device_key).unwrap();
+
+        vault.disable_device_key().unwrap();
+        assert!(!vault.status().unwrap().has_device_key);
+        vault.lock();
+        assert!(matches!(
+            vault.unlock_with_device_key(&device_key).unwrap_err(),
+            CoreError::DeviceKeyNotConfigured
+        ));
+    }
+
+    #[test]
+    fn password_rotation_reencrypts_and_invalidates_other_wraps() {
+        let (_dir, mut vault) = open_temp();
+        vault.create("original-password").unwrap();
+        let saved = vault.save_secret(sample_draft()).unwrap();
+        let recovery = vault.generate_recovery_code().unwrap();
+        vault.enroll_device_key(&[7_u8; KEY_LEN]).unwrap();
+        let before = vault.get_secret(&saved.id).unwrap();
+
+        vault
+            .change_password("wrong-password!", "next-password-long")
+            .unwrap_err();
+        vault
+            .change_password("original-password", "next-password-long")
+            .unwrap();
+
+        let status = vault.status().unwrap();
+        assert!(status.unlocked && !status.has_recovery && !status.has_device_key);
+
+        let after = vault.get_secret(&saved.id).unwrap();
+        assert_eq!(after.fields, before.fields);
+        assert_eq!(after.updated_at, before.updated_at);
+
+        vault.lock();
+        vault.unlock("original-password").unwrap_err();
+        vault.unlock_with_recovery(&recovery).unwrap_err();
+        vault.unlock_with_device_key(&[7_u8; KEY_LEN]).unwrap_err();
+        vault.unlock("next-password-long").unwrap();
+        assert_eq!(
+            vault.get_secret(&saved.id).unwrap().fields[0].value,
+            "sk_live_123"
+        );
+    }
+
+    #[test]
+    fn reset_password_requires_unlock() {
+        let (_dir, mut vault) = open_temp();
+        vault.create("original-password").unwrap();
+        vault.lock();
+        assert!(matches!(
+            vault.reset_password("next-password-long").unwrap_err(),
+            CoreError::Locked
         ));
     }
 }

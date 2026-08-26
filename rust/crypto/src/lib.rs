@@ -1,14 +1,22 @@
 use argon2::{Algorithm, Argon2, Params, Version};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
+use hkdf::Hkdf;
 use rand::rngs::OsRng;
 use rand::RngCore;
+use sha2::Sha256;
 use thiserror::Error;
 
 pub const KEY_LEN: usize = 32;
 pub const NONCE_LEN: usize = 24;
 pub const SALT_LEN: usize = 16;
+pub const RECOVERY_SECRET_LEN: usize = 20;
 pub const WRAP_AAD: &[u8] = b"lockbox-wrap-v1";
+pub const RECOVERY_AAD: &[u8] = b"lockbox-recovery-v1";
+pub const DEVICE_AAD: &[u8] = b"lockbox-device-v1";
+
+const RECOVERY_KEK_DOMAIN: &[u8] = b"lockbox-recovery-key-v1";
+const BASE32_ALPHABET: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 #[derive(Debug, Clone, Copy)]
 pub struct Argon2Config {
@@ -41,6 +49,8 @@ pub enum CryptoError {
     DecryptionFailed,
     #[error("invalid ciphertext format")]
     InvalidCiphertextFormat,
+    #[error("invalid recovery code")]
+    InvalidRecoveryCode,
 }
 
 pub fn generate_salt() -> [u8; SALT_LEN] {
@@ -48,6 +58,10 @@ pub fn generate_salt() -> [u8; SALT_LEN] {
 }
 
 pub fn generate_vault_key() -> [u8; KEY_LEN] {
+    random_array()
+}
+
+pub fn generate_recovery_secret() -> [u8; RECOVERY_SECRET_LEN] {
     random_array()
 }
 
@@ -76,18 +90,78 @@ pub fn derive_password_key(
     Ok(output)
 }
 
-pub fn wrap_vault_key(
-    password_key: &[u8; KEY_LEN],
-    vault_key: &[u8; KEY_LEN],
-) -> Result<Vec<u8>, CryptoError> {
-    encrypt(password_key, vault_key, WRAP_AAD)
+pub fn recovery_kek(secret: &[u8; RECOVERY_SECRET_LEN]) -> [u8; KEY_LEN] {
+    let hkdf = Hkdf::<Sha256>::new(None, secret);
+    let mut output = [0_u8; KEY_LEN];
+    hkdf.expand(RECOVERY_KEK_DOMAIN, &mut output)
+        .expect("32-byte output is within HKDF-SHA256 bounds");
+    output
 }
 
-pub fn unwrap_vault_key(
-    password_key: &[u8; KEY_LEN],
-    wrapped_key: &[u8],
+pub fn encode_recovery(secret: &[u8; RECOVERY_SECRET_LEN]) -> String {
+    let mut chars = Vec::with_capacity(32);
+    for chunk in secret.chunks(5) {
+        let mut buffer = 0_u64;
+        for &byte in chunk {
+            buffer = buffer << 8 | u64::from(byte);
+        }
+        for shift in (0..8).rev() {
+            chars.push(BASE32_ALPHABET[((buffer >> (shift * 5)) & 31) as usize]);
+        }
+    }
+    chars
+        .chunks(4)
+        .map(|group| std::str::from_utf8(group).unwrap())
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
+pub fn decode_recovery(input: &str) -> Result<[u8; RECOVERY_SECRET_LEN], CryptoError> {
+    let mut cleaned = Vec::with_capacity(32);
+    for c in input.chars().filter(|c| !c.is_whitespace() && *c != '-') {
+        if !c.is_ascii() {
+            return Err(CryptoError::InvalidRecoveryCode);
+        }
+        cleaned.push(c.to_ascii_uppercase() as u8);
+    }
+    if cleaned.len() != 32 {
+        return Err(CryptoError::InvalidRecoveryCode);
+    }
+    let mut values = Vec::with_capacity(32);
+    for byte in cleaned {
+        let index = BASE32_ALPHABET
+            .iter()
+            .position(|&a| a == byte)
+            .ok_or(CryptoError::InvalidRecoveryCode)?;
+        values.push(index as u64);
+    }
+    let mut output = [0_u8; RECOVERY_SECRET_LEN];
+    for (block, chunk) in values.chunks(8).enumerate() {
+        let mut buffer = 0_u64;
+        for &value in chunk {
+            buffer = buffer << 5 | value;
+        }
+        for i in 0..5 {
+            output[block * 5 + i] = ((buffer >> ((4 - i) * 8)) & 0xff) as u8;
+        }
+    }
+    Ok(output)
+}
+
+pub fn wrap_key(
+    kek: &[u8; KEY_LEN],
+    key: &[u8; KEY_LEN],
+    aad: &[u8],
+) -> Result<Vec<u8>, CryptoError> {
+    encrypt(kek, key, aad)
+}
+
+pub fn unwrap_key(
+    kek: &[u8; KEY_LEN],
+    wrapped: &[u8],
+    aad: &[u8],
 ) -> Result<[u8; KEY_LEN], CryptoError> {
-    let decrypted = decrypt(password_key, wrapped_key, WRAP_AAD)?;
+    let decrypted = decrypt(kek, wrapped, aad)?;
     if decrypted.len() != KEY_LEN {
         return Err(CryptoError::InvalidCiphertextFormat);
     }
@@ -170,12 +244,86 @@ mod tests {
     }
 
     #[test]
-    fn wrap_unwrap_vault_key() {
+    fn wrap_unwrap_round_trip() {
         let salt = generate_salt();
         let password_key = derive_password_key("master", &salt, test_kdf()).unwrap();
         let vault_key = generate_vault_key();
-        let wrapped = wrap_vault_key(&password_key, &vault_key).unwrap();
-        let unwrapped = unwrap_vault_key(&password_key, &wrapped).unwrap();
+        let wrapped = wrap_key(&password_key, &vault_key, WRAP_AAD).unwrap();
+        let unwrapped = unwrap_key(&password_key, &wrapped, WRAP_AAD).unwrap();
         assert_eq!(vault_key, unwrapped);
+        assert!(unwrap_key(&password_key, &wrapped, RECOVERY_AAD).is_err());
+    }
+
+    #[test]
+    fn recovery_code_round_trip() {
+        let secret = generate_recovery_secret();
+        let code = encode_recovery(&secret);
+        assert_eq!(code.len(), 39);
+        assert_eq!(code.split('-').count(), 8);
+        assert_eq!(decode_recovery(&code).unwrap(), secret);
+        assert_eq!(
+            decode_recovery(&code.to_lowercase().replace('-', " ")).unwrap(),
+            secret
+        );
+    }
+
+    #[test]
+    fn recovery_code_known_vector() {
+        let secret = [0_u8; RECOVERY_SECRET_LEN];
+        assert_eq!(
+            encode_recovery(&secret),
+            "AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA"
+        );
+    }
+
+    #[test]
+    fn decode_recovery_rejects_bad_input() {
+        assert!(decode_recovery("short").is_err());
+        assert!(decode_recovery(&"1".repeat(32)).is_err());
+        assert!(decode_recovery(&"A".repeat(31)).is_err());
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn recovery_encode_decode_round_trips(secret in proptest::array::uniform20(proptest::num::u8::ANY)) {
+            let code = encode_recovery(&secret);
+            proptest::prop_assert_eq!(decode_recovery(&code).unwrap(), secret);
+            let noisy = format!("  {} ", code.to_lowercase().replace('-', " "));
+            proptest::prop_assert_eq!(decode_recovery(&noisy).unwrap(), secret);
+        }
+
+        #[test]
+        fn recovery_decode_rejects_wrong_length(input in "[A-Z2-7]{0,31}") {
+            proptest::prop_assert!(decode_recovery(&input).is_err());
+        }
+
+        #[test]
+        fn recovery_mutated_char_changes_secret(
+            secret in proptest::array::uniform20(proptest::num::u8::ANY),
+            position in 0_usize..32,
+            replacement in 0_usize..32,
+        ) {
+            let code = encode_recovery(&secret).replace('-', "");
+            let mut chars: Vec<u8> = code.into_bytes();
+            let original = chars[position];
+            chars[position] = BASE32_ALPHABET[replacement];
+            let mutated = String::from_utf8(chars).unwrap();
+            let decoded = decode_recovery(&mutated).unwrap();
+            if BASE32_ALPHABET[replacement] == original {
+                proptest::prop_assert_eq!(decoded, secret);
+            } else {
+                proptest::prop_assert_ne!(decoded, secret);
+            }
+        }
+    }
+
+    #[test]
+    fn recovery_kek_is_deterministic() {
+        let secret = generate_recovery_secret();
+        assert_eq!(recovery_kek(&secret), recovery_kek(&secret));
+        assert_ne!(
+            recovery_kek(&secret),
+            recovery_kek(&generate_recovery_secret())
+        );
     }
 }

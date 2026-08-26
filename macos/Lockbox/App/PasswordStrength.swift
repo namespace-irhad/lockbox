@@ -39,11 +39,11 @@ enum PasswordStrength {
             password.contains(where: { !$0.isLetter && !$0.isNumber }),
         ].filter { $0 }.count
         var score = classes
-        if password.count >= 8 { score += 1 }
-        if password.count >= 12 { score += 1 }
-        if password.count >= 16 { score += 1 }
-        if password.count >= 24 { score += 1 }
-        if password.count >= 8 && classes >= 3 { score += 1 }
+        if password.count >= 15 { score += 1 }
+        if password.count >= 20 { score += 1 }
+        if password.count >= 25 { score += 1 }
+        if password.count >= 32 { score += 1 }
+        if password.count >= 15 && classes >= 3 { score += 1 }
         if score >= 7 { return .strong }
         if score >= 5 { return .good }
         if score >= 3 { return .fair }
@@ -64,7 +64,11 @@ struct PasswordStrengthMeter: View {
                         .frame(height: 4)
                 }
             }
-            Text(password.count < 8 ? "Use at least 8 characters." : strength.label)
+            Text(
+                password.count < AppState.minimumPasswordLength
+                    ? "Use at least \(AppState.minimumPasswordLength) characters."
+                    : strength.label
+            )
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

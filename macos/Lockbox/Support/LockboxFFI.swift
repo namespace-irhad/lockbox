@@ -532,14 +532,40 @@ fileprivate struct FfiConverterString: FfiConverter {
     }
 }
 
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterData: FfiConverterRustBuffer {
+    typealias SwiftType = Data
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Data {
+        let len: Int32 = try readInt(&buf)
+        return Data(try readBytes(&buf, count: Int(len)))
+    }
+
+    public static func write(_ value: Data, into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        writeBytes(&buf, value)
+    }
+}
+
 
 
 
 public protocol VaultProtocol: AnyObject, Sendable {
     
+    func changePassword(current: String, new: String) throws 
+    
     func create(password: String) throws 
     
     func deleteSecret(id: String) throws 
+    
+    func disableDeviceKey() throws 
+    
+    func enrollDeviceKey(deviceKey: Data) throws 
+    
+    func generateRecoveryCode() throws  -> String
     
     func getSecret(id: String) throws  -> Secret
     
@@ -547,11 +573,17 @@ public protocol VaultProtocol: AnyObject, Sendable {
     
     func lock() 
     
+    func resetPassword(new: String) throws 
+    
     func saveSecret(draft: SecretDraft) throws  -> Secret
     
     func status() throws  -> VaultStatus
     
     func unlock(password: String) throws 
+    
+    func unlockWithDeviceKey(deviceKey: Data) throws 
+    
+    func unlockWithRecovery(code: String) throws 
     
 }
 open class Vault: VaultProtocol, @unchecked Sendable {
@@ -616,6 +648,16 @@ public static func `open`(path: String)throws  -> Vault  {
     
 
     
+open func changePassword(current: String, new: String)throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_change_password(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(current),
+        FfiConverterString.lower(new),uniffiCallStatus
+    )
+}
+}
+    
 open func create(password: String)throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
         uniffiCallStatus in
     uniffi_lockbox_ffi_fn_method_vault_create(
@@ -632,6 +674,32 @@ open func deleteSecret(id: String)throws   {try rustCallWithError(FfiConverterTy
         FfiConverterString.lower(id),uniffiCallStatus
     )
 }
+}
+    
+open func disableDeviceKey()throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_disable_device_key(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
+}
+    
+open func enrollDeviceKey(deviceKey: Data)throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_enroll_device_key(
+            self.uniffiCloneHandle(),
+        FfiConverterData.lower(deviceKey),uniffiCallStatus
+    )
+}
+}
+    
+open func generateRecoveryCode()throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_generate_recovery_code(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
 }
     
 open func getSecret(id: String)throws  -> Secret  {
@@ -661,6 +729,15 @@ open func lock()  {try! rustCall() {
 }
 }
     
+open func resetPassword(new: String)throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_reset_password(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(new),uniffiCallStatus
+    )
+}
+}
+    
 open func saveSecret(draft: SecretDraft)throws  -> Secret  {
     return try  FfiConverterTypeSecret_lift(try rustCallWithError(FfiConverterTypeVaultError_lift) {
         uniffiCallStatus in
@@ -685,6 +762,24 @@ open func unlock(password: String)throws   {try rustCallWithError(FfiConverterTy
     uniffi_lockbox_ffi_fn_method_vault_unlock(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(password),uniffiCallStatus
+    )
+}
+}
+    
+open func unlockWithDeviceKey(deviceKey: Data)throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_unlock_with_device_key(
+            self.uniffiCloneHandle(),
+        FfiConverterData.lower(deviceKey),uniffiCallStatus
+    )
+}
+}
+    
+open func unlockWithRecovery(code: String)throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_unlock_with_recovery(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(code),uniffiCallStatus
     )
 }
 }
@@ -1020,12 +1115,16 @@ public func FfiConverterTypeSecretSummary_lower(_ value: SecretSummary) -> RustB
 public struct VaultStatus: Equatable, Hashable {
     public let initialized: Bool
     public let unlocked: Bool
+    public let hasRecovery: Bool
+    public let hasDeviceKey: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(initialized: Bool, unlocked: Bool) {
+    public init(initialized: Bool, unlocked: Bool, hasRecovery: Bool, hasDeviceKey: Bool) {
         self.initialized = initialized
         self.unlocked = unlocked
+        self.hasRecovery = hasRecovery
+        self.hasDeviceKey = hasDeviceKey
     }
 
     
@@ -1045,13 +1144,17 @@ public struct FfiConverterTypeVaultStatus: FfiConverterRustBuffer {
         return
             try VaultStatus(
                 initialized: FfiConverterBool.read(from: &buf), 
-                unlocked: FfiConverterBool.read(from: &buf)
+                unlocked: FfiConverterBool.read(from: &buf), 
+                hasRecovery: FfiConverterBool.read(from: &buf), 
+                hasDeviceKey: FfiConverterBool.read(from: &buf)
         )
     }
 
     public static func write(_ value: VaultStatus, into buf: inout [UInt8]) {
         FfiConverterBool.write(value.initialized, into: &buf)
         FfiConverterBool.write(value.unlocked, into: &buf)
+        FfiConverterBool.write(value.hasRecovery, into: &buf)
+        FfiConverterBool.write(value.hasDeviceKey, into: &buf)
     }
 }
 
@@ -1240,6 +1343,9 @@ enum VaultError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
     case NotInitialized
     case Locked
     case InvalidPassword
+    case InvalidRecoveryCode
+    case RecoveryNotConfigured
+    case DeviceKeyNotConfigured
     case SecretNotFound
     case WeakPassword
     case InvalidInput(reason: String
@@ -1280,13 +1386,16 @@ public struct FfiConverterTypeVaultError: FfiConverterRustBuffer {
         case 2: return .NotInitialized
         case 3: return .Locked
         case 4: return .InvalidPassword
-        case 5: return .SecretNotFound
-        case 6: return .WeakPassword
-        case 7: return .InvalidInput(
+        case 5: return .InvalidRecoveryCode
+        case 6: return .RecoveryNotConfigured
+        case 7: return .DeviceKeyNotConfigured
+        case 8: return .SecretNotFound
+        case 9: return .WeakPassword
+        case 10: return .InvalidInput(
             reason: try FfiConverterString.read(from: &buf)
             )
-        case 8: return .TamperDetected
-        case 9: return .Internal(
+        case 11: return .TamperDetected
+        case 12: return .Internal(
             reason: try FfiConverterString.read(from: &buf)
             )
 
@@ -1317,25 +1426,37 @@ public struct FfiConverterTypeVaultError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(4))
         
         
-        case .SecretNotFound:
+        case .InvalidRecoveryCode:
             writeInt(&buf, Int32(5))
         
         
-        case .WeakPassword:
+        case .RecoveryNotConfigured:
             writeInt(&buf, Int32(6))
         
         
-        case let .InvalidInput(reason):
+        case .DeviceKeyNotConfigured:
             writeInt(&buf, Int32(7))
+        
+        
+        case .SecretNotFound:
+            writeInt(&buf, Int32(8))
+        
+        
+        case .WeakPassword:
+            writeInt(&buf, Int32(9))
+        
+        
+        case let .InvalidInput(reason):
+            writeInt(&buf, Int32(10))
             FfiConverterString.write(reason, into: &buf)
             
         
         case .TamperDetected:
-            writeInt(&buf, Int32(8))
+            writeInt(&buf, Int32(11))
         
         
         case let .Internal(reason):
-            writeInt(&buf, Int32(9))
+            writeInt(&buf, Int32(12))
             FfiConverterString.write(reason, into: &buf)
             
         }
@@ -1446,10 +1567,22 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
+    if (uniffi_lockbox_ffi_checksum_method_vault_change_password() != 53689) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_lockbox_ffi_checksum_method_vault_create() != 41892) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_lockbox_ffi_checksum_method_vault_delete_secret() != 59335) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_lockbox_ffi_checksum_method_vault_disable_device_key() != 2897) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_lockbox_ffi_checksum_method_vault_enroll_device_key() != 3516) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_lockbox_ffi_checksum_method_vault_generate_recovery_code() != 36105) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_lockbox_ffi_checksum_method_vault_get_secret() != 29509) {
@@ -1461,6 +1594,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_lockbox_ffi_checksum_method_vault_lock() != 4799) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_lockbox_ffi_checksum_method_vault_reset_password() != 22164) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_lockbox_ffi_checksum_method_vault_save_secret() != 60073) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -1468,6 +1604,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_lockbox_ffi_checksum_method_vault_unlock() != 52671) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_lockbox_ffi_checksum_method_vault_unlock_with_device_key() != 5918) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_lockbox_ffi_checksum_method_vault_unlock_with_recovery() != 41009) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_lockbox_ffi_checksum_constructor_vault_open() != 56715) {

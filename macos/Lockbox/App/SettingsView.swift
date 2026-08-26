@@ -36,8 +36,16 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
     }
 }
 
+enum SettingsAction {
+    case changePassword
+    case regenerateRecovery
+}
+
 struct SettingsView: View {
+    @ObservedObject var appState: AppState
+    var onAction: (SettingsAction) -> Void
     @AppStorage(AppearanceMode.defaultsKey) private var appearanceRaw = AppearanceMode.system.rawValue
+    @AppStorage(AutoLockController.timeoutKey) private var autoLockSeconds = AutoLockController.defaultTimeout
 
     private var appearance: Binding<AppearanceMode> {
         Binding(
@@ -49,16 +57,60 @@ struct SettingsView: View {
         )
     }
 
-    var body: some View {
-        Form {
-            Picker("Appearance", selection: appearance) {
-                ForEach(AppearanceMode.allCases) { mode in
-                    Text(mode.label).tag(mode)
+    private var touchID: Binding<Bool> {
+        Binding(
+            get: { appState.hasDeviceKey && BiometricUnlock.isEnrolled },
+            set: { enabled in
+                if enabled {
+                    appState.enrollBiometrics()
+                } else {
+                    appState.disableBiometrics()
                 }
             }
-            .pickerStyle(.segmented)
+        )
+    }
+
+    var body: some View {
+        Form {
+            Section("Appearance") {
+                Picker("Appearance", selection: appearance) {
+                    ForEach(AppearanceMode.allCases) { mode in
+                        Text(mode.label).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Section("Security") {
+                Picker("Auto-lock after", selection: $autoLockSeconds) {
+                    Text("Never").tag(0)
+                    Text("1 minute").tag(60)
+                    Text("5 minutes").tag(300)
+                    Text("15 minutes").tag(900)
+                    Text("1 hour").tag(3600)
+                }
+                Text("Lockbox always locks when the screen locks or the Mac goes to sleep.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if appState.stage == .unlocked {
+                    if BiometricUnlock.isAvailable {
+                        Toggle("Unlock with Touch ID", isOn: touchID)
+                    }
+                    Button("Change Master Password…") {
+                        onAction(.changePassword)
+                    }
+                    Button(appState.hasRecovery ? "Regenerate Recovery Key…" : "Generate Recovery Key…") {
+                        onAction(.regenerateRecovery)
+                    }
+                } else {
+                    Text("Unlock the vault to change security settings.")
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
-        .padding(20)
-        .frame(width: 340)
+        .formStyle(.grouped)
+        .frame(width: 420)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

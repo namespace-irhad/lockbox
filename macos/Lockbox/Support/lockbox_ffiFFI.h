@@ -258,6 +258,11 @@ void uniffi_lockbox_ffi_fn_free_vault(uint64_t handle, RustCallStatus *_Nonnull 
 uint64_t uniffi_lockbox_ffi_fn_constructor_vault_open(RustBuffer path, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_CHANGE_PASSWORD
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_CHANGE_PASSWORD
+void uniffi_lockbox_ffi_fn_method_vault_change_password(uint64_t ptr, RustBuffer current, RustBuffer new, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_CREATE
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_CREATE
 void uniffi_lockbox_ffi_fn_method_vault_create(uint64_t ptr, RustBuffer password, RustCallStatus *_Nonnull out_status
@@ -266,6 +271,21 @@ void uniffi_lockbox_ffi_fn_method_vault_create(uint64_t ptr, RustBuffer password
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_DELETE_SECRET
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_DELETE_SECRET
 void uniffi_lockbox_ffi_fn_method_vault_delete_secret(uint64_t ptr, RustBuffer id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_DISABLE_DEVICE_KEY
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_DISABLE_DEVICE_KEY
+void uniffi_lockbox_ffi_fn_method_vault_disable_device_key(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_ENROLL_DEVICE_KEY
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_ENROLL_DEVICE_KEY
+void uniffi_lockbox_ffi_fn_method_vault_enroll_device_key(uint64_t ptr, RustBuffer device_key, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_GENERATE_RECOVERY_CODE
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_GENERATE_RECOVERY_CODE
+RustBuffer uniffi_lockbox_ffi_fn_method_vault_generate_recovery_code(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_GET_SECRET
@@ -283,6 +303,11 @@ RustBuffer uniffi_lockbox_ffi_fn_method_vault_list_secrets(uint64_t ptr, RustCal
 void uniffi_lockbox_ffi_fn_method_vault_lock(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_RESET_PASSWORD
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_RESET_PASSWORD
+void uniffi_lockbox_ffi_fn_method_vault_reset_password(uint64_t ptr, RustBuffer new, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_SAVE_SECRET
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_SAVE_SECRET
 RustBuffer uniffi_lockbox_ffi_fn_method_vault_save_secret(uint64_t ptr, RustBuffer draft, RustCallStatus *_Nonnull out_status
@@ -296,6 +321,16 @@ RustBuffer uniffi_lockbox_ffi_fn_method_vault_status(uint64_t ptr, RustCallStatu
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_UNLOCK
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_UNLOCK
 void uniffi_lockbox_ffi_fn_method_vault_unlock(uint64_t ptr, RustBuffer password, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_UNLOCK_WITH_DEVICE_KEY
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_UNLOCK_WITH_DEVICE_KEY
+void uniffi_lockbox_ffi_fn_method_vault_unlock_with_device_key(uint64_t ptr, RustBuffer device_key, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_UNLOCK_WITH_RECOVERY
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_UNLOCK_WITH_RECOVERY
+void uniffi_lockbox_ffi_fn_method_vault_unlock_with_recovery(uint64_t ptr, RustBuffer code, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_LOCKBOX_FFI_RUSTBUFFER_ALLOC
@@ -558,6 +593,12 @@ void ffi_lockbox_ffi_rust_future_free_void(uint64_t handle
 void ffi_lockbox_ffi_rust_future_complete_void(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_CHANGE_PASSWORD
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_CHANGE_PASSWORD
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_change_password(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_CREATE
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_CREATE
 uint16_t uniffi_lockbox_ffi_checksum_method_vault_create(void
@@ -567,6 +608,24 @@ uint16_t uniffi_lockbox_ffi_checksum_method_vault_create(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_DELETE_SECRET
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_DELETE_SECRET
 uint16_t uniffi_lockbox_ffi_checksum_method_vault_delete_secret(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_DISABLE_DEVICE_KEY
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_DISABLE_DEVICE_KEY
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_disable_device_key(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_ENROLL_DEVICE_KEY
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_ENROLL_DEVICE_KEY
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_enroll_device_key(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_GENERATE_RECOVERY_CODE
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_GENERATE_RECOVERY_CODE
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_generate_recovery_code(void
     
 );
 #endif
@@ -588,6 +647,12 @@ uint16_t uniffi_lockbox_ffi_checksum_method_vault_lock(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_RESET_PASSWORD
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_RESET_PASSWORD
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_reset_password(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_SAVE_SECRET
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_SAVE_SECRET
 uint16_t uniffi_lockbox_ffi_checksum_method_vault_save_secret(void
@@ -603,6 +668,18 @@ uint16_t uniffi_lockbox_ffi_checksum_method_vault_status(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_UNLOCK
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_UNLOCK
 uint16_t uniffi_lockbox_ffi_checksum_method_vault_unlock(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_UNLOCK_WITH_DEVICE_KEY
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_UNLOCK_WITH_DEVICE_KEY
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_unlock_with_device_key(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_UNLOCK_WITH_RECOVERY
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_UNLOCK_WITH_RECOVERY
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_unlock_with_recovery(void
     
 );
 #endif

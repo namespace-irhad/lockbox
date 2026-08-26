@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindow: NSWindow?
     private weak var searchItem: NSSearchToolbarItem?
     private var chromeCancellable: AnyCancellable?
+    private let autoLock = AutoLockController()
     private lazy var authController = NSHostingController(rootView: AuthView(appState: appState))
     private lazy var workspaceController = WorkspaceSplitController(appState: appState)
 
@@ -59,6 +60,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appState.onStageChange = { [weak self] stage in
             self?.apply(stage)
         }
+        autoLock.onLockRequested = { [weak self] reason in
+            self?.appState.forceLock(reason: reason)
+        }
         chromeCancellable = appState.objectWillChange.sink { [weak self] _ in
             DispatchQueue.main.async { self?.syncWindowTitle() }
         }
@@ -86,6 +90,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appState.confirmLeaveEditor() ? .terminateNow : .terminateCancel
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        appState.handleTermination()
+    }
+
     private func apply(_ stage: AppState.Stage) {
         guard let window else { return }
         let target: NSViewController = stage == .unlocked ? workspaceController : authController
@@ -98,9 +106,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if window.toolbar == nil {
                 window.toolbar = makeToolbar()
             }
+            autoLock.arm()
         } else {
             searchItem?.searchField.stringValue = ""
             window.toolbar = nil
+            autoLock.disarm()
+            settingsWindow?.close()
         }
         syncWindowTitle()
     }
@@ -116,6 +127,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @IBAction func newSecret(_ sender: Any?) {
         appState.newSecret()
+    }
+
+    @objc func newFromTemplate(_ sender: NSMenuItem) {
+        guard sender.tag >= 0, sender.tag < SecretType.all.count else { return }
+        appState.newSecret(type: SecretType.all[sender.tag])
+    }
+
+    @IBAction func duplicateSecret(_ sender: Any?) {
+        appState.duplicate()
     }
 
     @IBAction func saveSecret(_ sender: Any?) {
@@ -136,8 +156,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @IBAction func openSettings(_ sender: Any?) {
         if settingsWindow == nil {
-            let hosting = NSHostingController(rootView: SettingsView())
-            let window = NSWindow(contentViewController: hosting)
+            let view = SettingsView(appState: appState) { [weak self] action in
+                self?.handleSettingsAction(action)
+            }
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.title = "Settings"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
@@ -146,6 +168,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         settingsWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func handleSettingsAction(_ action: SettingsAction) {
+        settingsWindow?.close()
+        window?.makeKeyAndOrderFront(nil)
+        switch action {
+        case .changePassword:
+            appState.errorMessage = nil
+            appState.activeSheet = .changePassword
+        case .regenerateRecovery:
+            if !appState.hasRecovery || MacAlerts.confirmRegenerateRecovery() {
+                appState.generateRecoveryCode()
+            }
+        }
     }
 
     @objc private func searchChanged(_ sender: Any?) {
@@ -178,6 +214,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let fileItem = NSMenuItem()
         let fileMenu = NSMenu(title: "File")
         fileMenu.addItem(withTitle: "New Secret", action: #selector(newSecret(_:)), keyEquivalent: "n")
+        let templateItem = NSMenuItem(title: "New From Template", action: nil, keyEquivalent: "")
+        templateItem.submenu = makeTemplateMenu()
+        fileMenu.addItem(templateItem)
+        fileMenu.addItem(withTitle: "Duplicate", action: #selector(duplicateSecret(_:)), keyEquivalent: "d")
         fileMenu.addItem(withTitle: "Save", action: #selector(saveSecret(_:)), keyEquivalent: "s")
         fileMenu.addItem(.separator())
         let deleteItem = NSMenuItem(
@@ -227,6 +267,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return menu
     }
 
+    private func makeTemplateMenu() -> NSMenu {
+        let menu = NSMenu()
+        for (index, type) in SecretType.all.enumerated() {
+            let item = NSMenuItem(
+                title: type.singular,
+                action: #selector(newFromTemplate(_:)),
+                keyEquivalent: ""
+            )
+            item.tag = index
+            menu.addItem(item)
+        }
+        return menu
+    }
+
     private func makeToolbar() -> NSToolbar {
         let toolbar = NSToolbar(identifier: "LockboxToolbar")
         toolbar.delegate = self
@@ -252,7 +306,14 @@ extension AppDelegate: NSToolbarDelegate {
     ) -> NSToolbarItem? {
         switch identifier {
         case .newSecret:
-            return makeItem(identifier, symbol: "plus", label: "New Secret", action: #selector(newSecret(_:)))
+            let item = NSMenuToolbarItem(itemIdentifier: identifier)
+            item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: "New Secret")
+            item.label = "New Secret"
+            item.toolTip = "New Secret"
+            item.isBordered = true
+            item.showsIndicator = false
+            item.menu = makeTemplateMenu()
+            return item
         case .lockVault:
             return makeItem(identifier, symbol: "lock.fill", label: "Lock Vault", action: #selector(lockVault(_:)))
         case .settings:
@@ -294,11 +355,11 @@ extension AppDelegate: NSToolbarDelegate {
 extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
-        case #selector(newSecret(_:)), #selector(focusSearch(_:)):
+        case #selector(newSecret(_:)), #selector(newFromTemplate(_:)), #selector(focusSearch(_:)):
             return appState.stage == .unlocked
         case #selector(lockVault(_:)):
             return appState.stage == .unlocked
-        case #selector(saveSecret(_:)), #selector(deleteSecret(_:)):
+        case #selector(saveSecret(_:)), #selector(deleteSecret(_:)), #selector(duplicateSecret(_:)):
             return appState.stage == .unlocked && appState.selectedId != nil
         case #selector(copyAll(_:)):
             return appState.stage == .unlocked && appState.canCopyAll

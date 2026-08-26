@@ -17,6 +17,26 @@ struct SidebarView: View {
                         .tag(AppState.SidebarFilter.type(type))
                 }
             }
+            if !appState.folders.isEmpty {
+                Section("Folders") {
+                    ForEach(appState.folders, id: \.self) { folder in
+                        Label(folder, systemImage: "folder")
+                            .badge(appState.count(for: .folder(folder)))
+                            .tag(AppState.SidebarFilter.folder(folder))
+                            .contextMenu {
+                                Button("Rename…") {
+                                    if let name = MacAlerts.promptText(
+                                        title: "Rename “\(folder)”",
+                                        message: "Secrets in this folder will move to the new name.",
+                                        initial: folder
+                                    ) {
+                                        appState.renameFolder(folder, to: name)
+                                    }
+                                }
+                            }
+                    }
+                }
+            }
         }
         .listStyle(.sidebar)
     }

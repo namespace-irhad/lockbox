@@ -3,7 +3,7 @@ uniffi::setup_scaffolding!("lockbox");
 use lockbox_core::{
     CoreError, Environment as CoreEnvironment, Secret as CoreSecret, SecretDraft as CoreDraft,
     SecretField as CoreField, SecretSummary as CoreSummary, SecretType as CoreType, VaultService,
-    VaultStatus as CoreStatus, DEFAULT_PROJECT,
+    VaultStatus as CoreStatus,
 };
 use parking_lot::Mutex;
 use std::sync::Arc;
@@ -163,6 +163,8 @@ impl From<CoreSecret> for Secret {
 pub struct VaultStatus {
     pub initialized: bool,
     pub unlocked: bool,
+    pub has_recovery: bool,
+    pub has_device_key: bool,
 }
 
 impl From<CoreStatus> for VaultStatus {
@@ -170,6 +172,8 @@ impl From<CoreStatus> for VaultStatus {
         Self {
             initialized: value.initialized,
             unlocked: value.unlocked,
+            has_recovery: value.has_recovery,
+            has_device_key: value.has_device_key,
         }
     }
 }
@@ -184,6 +188,12 @@ pub enum VaultError {
     Locked,
     #[error("invalid master password")]
     InvalidPassword,
+    #[error("invalid recovery code")]
+    InvalidRecoveryCode,
+    #[error("recovery key is not configured")]
+    RecoveryNotConfigured,
+    #[error("device key is not configured")]
+    DeviceKeyNotConfigured,
     #[error("secret not found")]
     SecretNotFound,
     #[error("password is too weak")]
@@ -203,14 +213,23 @@ impl From<CoreError> for VaultError {
             CoreError::NotInitialized => Self::NotInitialized,
             CoreError::Locked => Self::Locked,
             CoreError::InvalidPassword => Self::InvalidPassword,
+            CoreError::InvalidRecoveryCode => Self::InvalidRecoveryCode,
+            CoreError::RecoveryNotConfigured => Self::RecoveryNotConfigured,
+            CoreError::DeviceKeyNotConfigured => Self::DeviceKeyNotConfigured,
             CoreError::SecretNotFound => Self::SecretNotFound,
             CoreError::WeakPassword => Self::WeakPassword,
             CoreError::InvalidInput(reason) => Self::InvalidInput {
                 reason: reason.to_string(),
             },
             CoreError::TamperDetected => Self::TamperDetected,
-            other => Self::Internal {
-                reason: other.to_string(),
+            CoreError::VaultInUse => Self::Internal {
+                reason: "The vault is already open in another Lockbox instance.".to_string(),
+            },
+            CoreError::Crypto(_) => Self::Internal {
+                reason: "An internal cryptography error occurred.".to_string(),
+            },
+            CoreError::Store(_) => Self::Internal {
+                reason: "The vault storage could not be accessed.".to_string(),
             },
         }
     }
@@ -259,6 +278,71 @@ impl Vault {
         self.inner.lock().lock();
     }
 
+    pub fn unlock_with_recovery(&self, mut code: String) -> Result<(), VaultError> {
+        let result = self
+            .inner
+            .lock()
+            .unlock_with_recovery(&code)
+            .map_err(VaultError::from);
+        code.zeroize();
+        result
+    }
+
+    pub fn unlock_with_device_key(&self, mut device_key: Vec<u8>) -> Result<(), VaultError> {
+        let result = self
+            .inner
+            .lock()
+            .unlock_with_device_key(&device_key)
+            .map_err(VaultError::from);
+        device_key.zeroize();
+        result
+    }
+
+    pub fn generate_recovery_code(&self) -> Result<String, VaultError> {
+        self.inner
+            .lock()
+            .generate_recovery_code()
+            .map_err(VaultError::from)
+    }
+
+    pub fn enroll_device_key(&self, mut device_key: Vec<u8>) -> Result<(), VaultError> {
+        let result = self
+            .inner
+            .lock()
+            .enroll_device_key(&device_key)
+            .map_err(VaultError::from);
+        device_key.zeroize();
+        result
+    }
+
+    pub fn disable_device_key(&self) -> Result<(), VaultError> {
+        self.inner
+            .lock()
+            .disable_device_key()
+            .map_err(VaultError::from)
+    }
+
+    pub fn change_password(&self, mut current: String, mut new: String) -> Result<(), VaultError> {
+        let result = self
+            .inner
+            .lock()
+            .change_password(&current, &new)
+            .map_err(VaultError::from);
+        current.zeroize();
+        new.zeroize();
+        result
+    }
+
+    pub fn reset_password(&self, mut new: String) -> Result<(), VaultError> {
+        let result = self
+            .inner
+            .lock()
+            .reset_password(&new)
+            .map_err(VaultError::from);
+        new.zeroize();
+        result
+    }
+
     pub fn list_secrets(&self) -> Result<Vec<SecretSummary>, VaultError> {
         Ok(self
             .inner
@@ -283,11 +367,7 @@ impl Vault {
         let core_draft = CoreDraft {
             id: draft.id,
             title: draft.title,
-            project: if draft.project.trim().is_empty() {
-                DEFAULT_PROJECT.to_string()
-            } else {
-                draft.project
-            },
+            project: draft.project,
             environment: draft.environment.into(),
             secret_type: draft.secret_type.into(),
             fields: draft.fields.into_iter().map(Into::into).collect(),

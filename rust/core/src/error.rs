@@ -12,6 +12,12 @@ pub enum CoreError {
     Locked,
     #[error("invalid master password")]
     InvalidPassword,
+    #[error("invalid recovery code")]
+    InvalidRecoveryCode,
+    #[error("recovery key is not configured")]
+    RecoveryNotConfigured,
+    #[error("device key is not configured")]
+    DeviceKeyNotConfigured,
     #[error("secret not found")]
     SecretNotFound,
     #[error("password is too weak")]
@@ -20,10 +26,21 @@ pub enum CoreError {
     InvalidInput(&'static str),
     #[error("data was tampered with")]
     TamperDetected,
+    #[error("the vault is already open in another Lockbox instance")]
+    VaultInUse,
     #[error(transparent)]
     Crypto(#[from] CryptoError),
     #[error(transparent)]
-    Store(#[from] StoreError),
+    Store(StoreError),
+}
+
+impl From<StoreError> for CoreError {
+    fn from(err: StoreError) -> Self {
+        match err {
+            StoreError::AlreadyOpen => Self::VaultInUse,
+            other => Self::Store(other),
+        }
+    }
 }
 
 pub type CoreResult<T> = Result<T, CoreError>;
