@@ -38,7 +38,7 @@ struct SecretListView: View {
                 List(selection: selection) {
                     ForEach(Array(groups.enumerated()), id: \.element.name) { index, group in
                         folderHeader(name: group.name, count: group.secrets.count)
-                            .padding(.top, index == 0 ? 0 : 8)
+                            .padding(.top, index == 0 ? 0 : 2)
                         if !collapsedFolders.contains(group.name) {
                             ForEach(group.secrets, id: \.id) { secret in
                                 row(secret)
@@ -87,6 +87,7 @@ struct SecretListView: View {
         }
         .buttonStyle(.plain)
         .listRowSeparator(.hidden)
+        .selectionDisabled()
     }
 
     private func row(_ secret: SecretSummary) -> some View {
