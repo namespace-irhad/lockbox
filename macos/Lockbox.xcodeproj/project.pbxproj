@@ -20,6 +20,7 @@
 		A10000000000000000000011 /* MacAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000011 /* MacAlerts.swift */; };
 		A10000000000000000000012 /* PasswordStrength.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* PasswordStrength.swift */; };
 		A10000000000000000000013 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* Assets.xcassets */; };
+		A10000000000000000000028 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000028 /* Localizable.xcstrings */; };
 		A10000000000000000000014 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* SettingsView.swift */; };
 		A10000000000000000000015 /* TOTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* TOTP.swift */; };
 		A10000000000000000000016 /* AutoLockController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* AutoLockController.swift */; };
@@ -33,6 +34,13 @@
 		A1000000000000000000001E /* VaultError+UserMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001E /* VaultError+UserMessage.swift */; };
 		A1000000000000000000001F /* SecretType+Presentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001F /* SecretType+Presentation.swift */; };
 		A10000000000000000000020 /* Environment+Presentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000020 /* Environment+Presentation.swift */; };
+		A10000000000000000000021 /* ClipboardService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000021 /* ClipboardService.swift */; };
+		A10000000000000000000022 /* VaultSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000022 /* VaultSession.swift */; };
+		A10000000000000000000023 /* Draft.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000023 /* Draft.swift */; };
+		A10000000000000000000024 /* EditorStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000024 /* EditorStore.swift */; };
+		A10000000000000000000025 /* SecretLibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000025 /* SecretLibraryStore.swift */; };
+		A10000000000000000000026 /* SecurityStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000026 /* SecurityStore.swift */; };
+		A10000000000000000000027 /* MainWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000027 /* MainWindowController.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -80,6 +88,14 @@
 		B1000000000000000000001E /* VaultError+UserMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VaultError+UserMessage.swift"; sourceTree = "<group>"; };
 		B1000000000000000000001F /* SecretType+Presentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SecretType+Presentation.swift"; sourceTree = "<group>"; };
 		B10000000000000000000020 /* Environment+Presentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Environment+Presentation.swift"; sourceTree = "<group>"; };
+		B10000000000000000000021 /* ClipboardService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ClipboardService.swift"; sourceTree = "<group>"; };
+		B10000000000000000000022 /* VaultSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VaultSession.swift"; sourceTree = "<group>"; };
+		B10000000000000000000023 /* Draft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Draft.swift"; sourceTree = "<group>"; };
+		B10000000000000000000024 /* EditorStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorStore.swift"; sourceTree = "<group>"; };
+		B10000000000000000000025 /* SecretLibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SecretLibraryStore.swift"; sourceTree = "<group>"; };
+		B10000000000000000000026 /* SecurityStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SecurityStore.swift"; sourceTree = "<group>"; };
+		B10000000000000000000027 /* MainWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainWindowController.swift"; sourceTree = "<group>"; };
+		B10000000000000000000028 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXResourcesBuildPhase section */
@@ -88,6 +104,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000013 /* Assets.xcassets in Resources */,
+				A10000000000000000000028 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -122,6 +139,7 @@
 				E1000000000000000000000E /* Common */,
 				E10000000000000000000008 /* Support */,
 				B10000000000000000000013 /* Assets.xcassets */,
+				B10000000000000000000028 /* Localizable.xcstrings */,
 				B1000000000000000000000E /* Info.plist */,
 				B1000000000000000000000F /* Lockbox.entitlements */,
 			);
@@ -131,6 +149,8 @@
 		E10000000000000000000003 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				B10000000000000000000021 /* ClipboardService.swift */,
+				B10000000000000000000022 /* VaultSession.swift */,
 				B10000000000000000000001 /* AppDelegate.swift */,
 				B10000000000000000000002 /* AppState.swift */,
 				B10000000000000000000011 /* MacAlerts.swift */,
@@ -144,6 +164,7 @@
 		E10000000000000000000004 /* Shell */ = {
 			isa = PBXGroup;
 			children = (
+				B10000000000000000000027 /* MainWindowController.swift */,
 				B10000000000000000000004 /* WorkspaceSplitController.swift */,
 			);
 			path = Shell;
@@ -180,6 +201,7 @@
 		E1000000000000000000000A /* List */ = {
 			isa = PBXGroup;
 			children = (
+				B10000000000000000000025 /* SecretLibraryStore.swift */,
 				B10000000000000000000007 /* SecretListView.swift */,
 			);
 			path = List;
@@ -188,6 +210,8 @@
 		E1000000000000000000000B /* Editor */ = {
 			isa = PBXGroup;
 			children = (
+				B10000000000000000000023 /* Draft.swift */,
+				B10000000000000000000024 /* EditorStore.swift */,
 				B10000000000000000000019 /* EditorField.swift */,
 				B1000000000000000000001A /* EnvFormat.swift */,
 				B1000000000000000000001B /* EditorSheets.swift */,
@@ -219,6 +243,7 @@
 		E1000000000000000000000C /* Security */ = {
 			isa = PBXGroup;
 			children = (
+				B10000000000000000000026 /* SecurityStore.swift */,
 				B10000000000000000000016 /* AutoLockController.swift */,
 				B10000000000000000000017 /* BiometricUnlock.swift */,
 				B10000000000000000000018 /* SecuritySheets.swift */,
@@ -280,6 +305,7 @@
 			knownRegions = (
 				en,
 				Base,
+				bs,
 			);
 			mainGroup = E10000000000000000000001;
 			productRefGroup = E10000000000000000000009 /* Products */;
@@ -304,6 +330,13 @@
 				A10000000000000000000016 /* AutoLockController.swift in Sources */,
 				A10000000000000000000017 /* BiometricUnlock.swift in Sources */,
 				A10000000000000000000018 /* SecuritySheets.swift in Sources */,
+				A10000000000000000000021 /* ClipboardService.swift in Sources */,
+				A10000000000000000000022 /* VaultSession.swift in Sources */,
+				A10000000000000000000023 /* Draft.swift in Sources */,
+				A10000000000000000000024 /* EditorStore.swift in Sources */,
+				A10000000000000000000025 /* SecretLibraryStore.swift in Sources */,
+				A10000000000000000000026 /* SecurityStore.swift in Sources */,
+				A10000000000000000000027 /* MainWindowController.swift in Sources */,
 				A10000000000000000000019 /* EditorField.swift in Sources */,
 				A1000000000000000000001A /* EnvFormat.swift in Sources */,
 				A1000000000000000000001B /* EditorSheets.swift in Sources */,

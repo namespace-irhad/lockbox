@@ -1,0 +1,312 @@
+import AppKit
+import Combine
+import SwiftUI
+
+extension NSToolbarItem.Identifier {
+    static let newSecret = NSToolbarItem.Identifier("newSecret")
+    static let lockVault = NSToolbarItem.Identifier("lockVault")
+    static let search = NSToolbarItem.Identifier("search")
+    static let settings = NSToolbarItem.Identifier("settings")
+}
+
+final class MainWindowController: NSWindowController {
+    private let appState: AppState
+    private let autoLock = AutoLockController()
+    private var settingsWindow: NSWindow?
+    private weak var searchItem: NSSearchToolbarItem?
+    private var sheetController: NSViewController?
+    private var cancellables: Set<AnyCancellable> = []
+    private lazy var authController = NSHostingController(
+        rootView: AuthView(appState: appState, security: appState.security)
+    )
+    private lazy var workspaceController = WorkspaceSplitController(appState: appState)
+
+    init(appState: AppState) {
+        self.appState = appState
+        let window = NSWindow(
+            contentRect: NSRect(x: 200, y: 180, width: 1100, height: 680),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Lockbox"
+        window.titleVisibility = .hidden
+        window.minSize = NSSize(width: 820, height: 520)
+        window.isReleasedWhenClosed = false
+        window.toolbarStyle = .unified
+        window.titlebarSeparatorStyle = .automatic
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenPrimary]
+        super.init(window: window)
+
+        autoLock.onLockRequested = { [weak self] reason in
+            self?.appState.forceLock(reason: reason)
+        }
+        appState.security.onStageChange = { [weak self] stage in
+            self?.apply(stage)
+        }
+        appState.editor.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.syncWindowTitle()
+            }
+            .store(in: &cancellables)
+        appState.security.$activeSheet
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] sheet in
+                self?.presentSheet(sheet)
+            }
+            .store(in: &cancellables)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func start() {
+        appState.bootstrap()
+        apply(appState.security.stage)
+        syncWindowTitle()
+        window?.center()
+        window?.setFrameAutosaveName("LockboxMain")
+        showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func bringToFront() {
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func apply(_ stage: VaultStage) {
+        guard let window else { return }
+        dismissSheet()
+        let target: NSViewController = stage == .unlocked ? workspaceController : authController
+        if window.contentViewController !== target {
+            let frame = window.frame
+            window.contentViewController = target
+            window.setFrame(frame, display: true)
+        }
+        if stage == .unlocked {
+            if window.toolbar == nil {
+                window.toolbar = makeToolbar()
+            }
+            autoLock.arm()
+        } else {
+            searchItem?.searchField.stringValue = ""
+            window.toolbar = nil
+            autoLock.disarm()
+            settingsWindow?.close()
+        }
+        syncWindowTitle()
+        presentSheet(appState.security.activeSheet)
+    }
+
+    private func syncWindowTitle() {
+        let name = appState.editor.draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        window?.title = name.isEmpty ? "Lockbox" : name
+    }
+
+    private func presentSheet(_ sheet: SecuritySheet?) {
+        guard let sheet else {
+            dismissSheet()
+            return
+        }
+        if let sheetController {
+            if let hosting = sheetController as? NSHostingController<SecuritySheetView>,
+               hosting.rootView.sheet == sheet
+            {
+                return
+            }
+            dismissSheet()
+        }
+        let hosting = NSHostingController(
+            rootView: SecuritySheetView(
+                sheet: sheet,
+                appState: appState,
+                security: appState.security
+            )
+        )
+        hosting.sizingOptions = .preferredContentSize
+        contentViewController?.presentAsSheet(hosting)
+        sheetController = hosting
+    }
+
+    private func dismissSheet() {
+        guard let sheetController else { return }
+        sheetController.presentingViewController?.dismiss(sheetController)
+        self.sheetController = nil
+    }
+
+    // MARK: - Actions
+
+    @IBAction func lockVault(_ sender: Any?) {
+        appState.lock()
+    }
+
+    @IBAction func newSecret(_ sender: Any?) {
+        appState.newSecret()
+    }
+
+    @objc func newFromTemplate(_ sender: NSMenuItem) {
+        guard sender.tag >= 0, sender.tag < SecretType.all.count else { return }
+        appState.newSecret(type: SecretType.all[sender.tag])
+    }
+
+    @IBAction func duplicateSecret(_ sender: Any?) {
+        appState.duplicate()
+    }
+
+    @IBAction func saveSecret(_ sender: Any?) {
+        appState.saveCurrentDraft()
+    }
+
+    @IBAction func deleteSecret(_ sender: Any?) {
+        appState.deleteSelected()
+    }
+
+    @IBAction func copyAll(_ sender: Any?) {
+        appState.copyAll()
+    }
+
+    @IBAction func focusSearch(_ sender: Any?) {
+        searchItem?.beginSearchInteraction()
+    }
+
+    @IBAction func openSettings(_ sender: Any?) {
+        if settingsWindow == nil {
+            let view = SettingsView(appState: appState, security: appState.security) { [weak self] action in
+                self?.handleSettingsAction(action)
+            }
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            window.title = String(localized: "Settings")
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            settingsWindow = window
+        }
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func searchChanged(_ sender: Any?) {
+        appState.library.searchQuery = (sender as? NSSearchField)?.stringValue ?? ""
+    }
+
+    private func handleSettingsAction(_ action: SettingsAction) {
+        settingsWindow?.close()
+        bringToFront()
+        switch action {
+        case .changePassword:
+            appState.errorMessage = nil
+            appState.security.activeSheet = .changePassword
+        case .regenerateRecovery:
+            if !appState.security.hasRecovery || MacAlerts.confirmRegenerateRecovery() {
+                appState.security.generateRecoveryCode()
+            }
+        }
+    }
+
+    // MARK: - Toolbar
+
+    static func templateMenu() -> NSMenu {
+        let menu = NSMenu()
+        for (index, type) in SecretType.all.enumerated() {
+            let item = NSMenuItem(
+                title: type.singular,
+                action: #selector(newFromTemplate(_:)),
+                keyEquivalent: ""
+            )
+            item.tag = index
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    private func makeToolbar() -> NSToolbar {
+        let toolbar = NSToolbar(identifier: "LockboxToolbar")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        toolbar.allowsUserCustomization = false
+        return toolbar
+    }
+}
+
+extension MainWindowController: NSToolbarDelegate {
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.toggleSidebar, .flexibleSpace, .newSecret, .search, .lockVault, .settings]
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        toolbarDefaultItemIdentifiers(toolbar)
+    }
+
+    func toolbar(
+        _ toolbar: NSToolbar,
+        itemForItemIdentifier identifier: NSToolbarItem.Identifier,
+        willBeInsertedIntoToolbar: Bool
+    ) -> NSToolbarItem? {
+        switch identifier {
+        case .newSecret:
+            let item = NSMenuToolbarItem(itemIdentifier: identifier)
+            item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: String(localized: "New Secret"))
+            item.label = String(localized: "New Secret")
+            item.toolTip = String(localized: "New Secret")
+            item.isBordered = true
+            item.showsIndicator = false
+            item.menu = Self.templateMenu()
+            return item
+        case .lockVault:
+            return makeItem(identifier, symbol: "lock.fill", label: String(localized: "Lock Vault"), action: #selector(lockVault(_:)))
+        case .settings:
+            return makeItem(identifier, symbol: "gearshape", label: String(localized: "Settings"), action: #selector(openSettings(_:)))
+        case .search:
+            let item = NSSearchToolbarItem(itemIdentifier: identifier)
+            item.label = String(localized: "Search")
+            item.preferredWidthForSearchField = 190
+            item.searchField.placeholderString = String(localized: "Search")
+            item.searchField.sendsSearchStringImmediately = true
+            item.searchField.sendsWholeSearchString = false
+            item.searchField.target = self
+            item.searchField.action = #selector(searchChanged(_:))
+            searchItem = item
+            return item
+        default:
+            return nil
+        }
+    }
+
+    private func makeItem(
+        _ identifier: NSToolbarItem.Identifier,
+        symbol: String,
+        label: String,
+        action: Selector
+    ) -> NSToolbarItem {
+        let item = NSToolbarItem(itemIdentifier: identifier)
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+        item.label = label
+        item.paletteLabel = label
+        item.toolTip = label
+        item.isBordered = true
+        item.target = self
+        item.action = action
+        return item
+    }
+}
+
+extension MainWindowController: NSMenuItemValidation {
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.action {
+        case #selector(newSecret(_:)), #selector(newFromTemplate(_:)), #selector(focusSearch(_:)):
+            return appState.security.stage == .unlocked
+        case #selector(lockVault(_:)):
+            return appState.security.stage == .unlocked
+        case #selector(saveSecret(_:)), #selector(deleteSecret(_:)), #selector(duplicateSecret(_:)):
+            return appState.security.stage == .unlocked && appState.library.selectedId != nil
+        case #selector(copyAll(_:)):
+            return appState.security.stage == .unlocked && appState.editor.canCopyAll
+        default:
+            return true
+        }
+    }
+}

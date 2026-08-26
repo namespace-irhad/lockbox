@@ -57,7 +57,7 @@ enum BiometricUnlock {
         let semaphore = DispatchSemaphore(value: 0)
         context.evaluatePolicy(
             .deviceOwnerAuthenticationWithBiometrics,
-            localizedReason: "unlock your Lockbox vault"
+            localizedReason: String(localized: "unlock your Lockbox vault")
         ) { ok, error in
             success = ok
             authError = error

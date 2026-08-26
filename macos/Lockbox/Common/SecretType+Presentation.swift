@@ -3,21 +3,21 @@ import SwiftUI
 extension SecretType {
     var label: String {
         switch self {
-        case .apiKey: return "API keys"
-        case .token: return "Tokens"
-        case .sshKey: return "SSH keys"
-        case .envFile: return "Env files"
-        case .secureItem: return "Secure items"
+        case .apiKey: return String(localized: "API keys")
+        case .token: return String(localized: "Tokens")
+        case .sshKey: return String(localized: "SSH keys")
+        case .envFile: return String(localized: "Env files")
+        case .secureItem: return String(localized: "Secure items")
         }
     }
 
     var singular: String {
         switch self {
-        case .apiKey: return "API key"
-        case .token: return "Token"
-        case .sshKey: return "SSH key"
-        case .envFile: return "Env file"
-        case .secureItem: return "Secure item"
+        case .apiKey: return String(localized: "API key")
+        case .token: return String(localized: "Token")
+        case .sshKey: return String(localized: "SSH key")
+        case .envFile: return String(localized: "Env file")
+        case .secureItem: return String(localized: "Secure item")
         }
     }
 

@@ -13,7 +13,7 @@ struct SecretTextSheet: View {
                 Text("Paste")
                     .font(.headline)
                 Spacer()
-                Button(copied ? "Copied" : "Copy") {
+                Button(copied ? String(localized: "Copied") : String(localized: "Copy")) {
                     onCopy()
                 }
                 .disabled(text.isEmpty)
@@ -64,11 +64,11 @@ struct FieldExpandSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
-                Text(field.name.isEmpty ? "Value" : field.name)
+                Text(field.name.isEmpty ? String(localized: "Value") : field.name)
                     .font(.headline)
                     .lineLimit(1)
                 Spacer()
-                Button(copied ? "Copied" : "Copy") {
+                Button(copied ? String(localized: "Copied") : String(localized: "Copy")) {
                     onCopy()
                 }
                 Button("Done") {

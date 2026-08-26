@@ -3,9 +3,9 @@ import SwiftUI
 extension Environment {
     var label: String {
         switch self {
-        case .development: return "Dev"
-        case .staging: return "Staging"
-        case .production: return "Prod"
+        case .development: return String(localized: "Dev")
+        case .staging: return String(localized: "Staging")
+        case .production: return String(localized: "Prod")
         }
     }
 

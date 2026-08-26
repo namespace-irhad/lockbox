@@ -2,6 +2,9 @@ import SwiftUI
 
 struct SecretEditorView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject var editor: EditorStore
+    @ObservedObject var library: SecretLibraryStore
+    @ObservedObject var clipboard: ClipboardService
     @State private var revealedFieldId: UUID?
     @State private var focusedFieldId: UUID?
     @State private var expandedFieldId: UUID?
@@ -15,25 +18,26 @@ struct SecretEditorView: View {
     @FocusState private var bodyFocused: Bool
 
     private var usesTextEditor: Bool {
-        appState.draftType.usesTextEditor
+        editor.draft.secretType.usesTextEditor
     }
 
     var body: some View {
         Group {
-            if appState.selected != nil {
-                editor
+            if library.selected != nil {
+                editorContent
             } else {
                 emptyState
             }
         }
-        .onChange(of: appState.selected?.id) { _, _ in
+        .onChange(of: library.selected?.id) { _, _ in
             revealedFieldId = nil
             expandedFieldId = nil
             showingPaste = false
             revealTask?.cancel()
             bodyRevealed = false
             bodyRevealTask?.cancel()
-            if appState.draftTitle.hasPrefix("New ") {
+            if editor.focusTitleOnNextLoad {
+                editor.focusTitleOnNextLoad = false
                 DispatchQueue.main.async { titleFocused = true }
             }
         }
@@ -49,28 +53,25 @@ struct SecretEditorView: View {
             set: { if !$0 { expandedFieldId = nil } }
         )) {
             if let id = expandedFieldId,
-               let index = appState.draftFields.firstIndex(where: { $0.id == id })
+               let index = editor.draft.fields.firstIndex(where: { $0.id == id })
             {
                 FieldExpandSheet(
-                    field: $appState.draftFields[index],
-                    copied: appState.copiedFieldId == id,
-                    onCopy: { appState.copyField(appState.draftFields[index]) }
+                    field: $editor.draft.fields[index],
+                    copied: clipboard.copiedFieldId == id,
+                    onCopy: { appState.copyField(editor.draft.fields[index]) }
                 )
             }
         }
         .sheet(isPresented: $showingPaste) {
             SecretTextSheet(
                 text: $pasteText,
-                copied: appState.copiedAll,
+                copied: clipboard.copiedAll,
                 onCopy: { appState.copyPlainText(pasteText) },
                 onApply: {
-                    appState.applyPastedText(pasteText)
+                    editor.applyPastedText(pasteText)
                     showingPaste = false
                 }
             )
-        }
-        .sheet(item: $appState.activeSheet) { sheet in
-            SecuritySheetView(sheet: sheet, appState: appState)
         }
         .onDisappear {
             revealTask?.cancel()
@@ -96,7 +97,7 @@ struct SecretEditorView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var editor: some View {
+    private var editorContent: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 16) {
                 if let errorMessage = appState.errorMessage {
@@ -136,18 +137,18 @@ struct SecretEditorView: View {
     private var header: some View {
         HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(appState.draftType.tint.gradient)
+                .fill(editor.draft.secretType.tint.gradient)
                 .frame(width: 38, height: 38)
                 .overlay(
-                    Image(systemName: appState.draftType.symbol)
+                    Image(systemName: editor.draft.secretType.symbol)
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(.white)
                 )
-            TextField("Name", text: $appState.draftTitle)
+            TextField("Name", text: $editor.draft.title)
                 .textFieldStyle(.plain)
                 .font(.title2.weight(.semibold))
                 .focused($titleFocused)
-            if appState.isDraftDirty {
+            if editor.isDirty {
                 Text("Edited")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.orange)
@@ -158,11 +159,11 @@ struct SecretEditorView: View {
 
             Spacer(minLength: 12)
 
-            Button(appState.copiedAll ? "Copied" : "Copy All") {
+            Button(clipboard.copiedAll ? String(localized: "Copied") : String(localized: "Copy All")) {
                 appState.copyAll()
             }
             .buttonStyle(.bordered)
-            .disabled(!appState.canCopyAll)
+            .disabled(!editor.canCopyAll)
             .help("Copy the whole secret")
 
             Button(role: .destructive, action: appState.deleteSelected) {
@@ -172,12 +173,12 @@ struct SecretEditorView: View {
             .foregroundStyle(.secondary)
             .help("Delete Secret")
 
-            if appState.isDraftDirty {
+            if editor.isDirty {
                 Button("Save") {
                     appState.saveCurrentDraft()
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(appState.draftTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+                .disabled(editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
     }
@@ -185,7 +186,7 @@ struct SecretEditorView: View {
     private var metadata: some View {
         HStack(alignment: .top, spacing: 20) {
             metaColumn("Type") {
-                Picker("Type", selection: $appState.draftType) {
+                Picker("Type", selection: $editor.draft.secretType) {
                     ForEach(SecretType.all, id: \.self) { type in
                         Text(type.singular).tag(type)
                     }
@@ -195,7 +196,7 @@ struct SecretEditorView: View {
                 .fixedSize()
             }
             metaColumn("Environment") {
-                Picker("Environment", selection: $appState.draftEnvironment) {
+                Picker("Environment", selection: $editor.draft.environment) {
                     Text("Dev").tag(Environment.development)
                     Text("Staging").tag(Environment.staging)
                     Text("Prod").tag(Environment.production)
@@ -205,18 +206,41 @@ struct SecretEditorView: View {
                 .frame(width: 210)
             }
             metaColumn("Folder") {
-                AdornedField {
-                    TextField("Personal", text: $appState.draftProject)
-                } trailing: {
-                    EmptyView()
+                HStack(spacing: 2) {
+                    Picker("Folder", selection: $editor.draft.project) {
+                        ForEach(folderOptions, id: \.self) { folder in
+                            Text(folder).tag(folder)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .fixedSize()
+                    FieldIconButton(systemName: "plus", help: "New Folder…") {
+                        if let name = MacAlerts.promptText(
+                            title: String(localized: "New Folder"),
+                            message: String(localized: "Name the folder."),
+                            initial: ""
+                        ) {
+                            library.addFolder(name)
+                            editor.draft.project = name
+                        }
+                    }
                 }
-                .frame(width: 170)
             }
             Spacer()
         }
     }
 
-    private func metaColumn(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+    private var folderOptions: [String] {
+        var options = library.folders
+        if !options.contains(editor.draft.project) {
+            options.append(editor.draft.project)
+            options.sort { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        }
+        return options
+    }
+
+    private func metaColumn(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
                 .font(.caption)
@@ -227,7 +251,7 @@ struct SecretEditorView: View {
 
     private var timestamps: some View {
         Group {
-            if let selected = appState.selected {
+            if let selected = library.selected {
                 Text("Created \(DisplayDate.format(selected.createdAt))  ·  Updated \(DisplayDate.format(selected.updatedAt))")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
@@ -237,24 +261,24 @@ struct SecretEditorView: View {
 
     private var bodyBinding: Binding<String> {
         Binding(
-            get: { appState.draftBody },
-            set: { appState.draftBody = $0 }
+            get: { editor.draft.body },
+            set: { editor.draft.body = $0 }
         )
     }
 
     private var bodyMasked: Bool {
-        appState.draftBodyHidden && !bodyRevealed && !appState.draftBody.isEmpty
+        editor.draft.bodyHidden && !bodyRevealed && !editor.draft.body.isEmpty
     }
 
     private var maskedBody: String {
-        appState.draftBody
+        editor.draft.body
             .split(separator: "\n", omittingEmptySubsequences: false)
             .map { SecretMask.line(String($0)) }
             .joined(separator: "\n")
     }
 
     private func copyBody() {
-        appState.copyTransient(appState.draftBody)
+        appState.copyTransient(editor.draft.body)
         bodyCopied = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             bodyCopied = false
@@ -262,7 +286,7 @@ struct SecretEditorView: View {
     }
 
     private func sectionHeader(
-        _ title: String,
+        _ title: LocalizedStringKey,
         @ViewBuilder icons: () -> some View
     ) -> some View {
         HStack(spacing: 2) {
@@ -277,14 +301,14 @@ struct SecretEditorView: View {
 
     private var bodyEditor: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeader(appState.draftType == .sshKey ? "Private Key" : "Content") {
+            sectionHeader(editor.draft.secretType == .sshKey ? "Private Key" : "Content") {
                 FieldIconButton(
-                    systemName: appState.draftBodyHidden ? "lock.fill" : "lock.open",
-                    help: appState.draftBodyHidden ? "Hidden by default" : "Visible by default"
+                    systemName: editor.draft.bodyHidden ? "lock.fill" : "lock.open",
+                    help: editor.draft.bodyHidden ? "Hidden by default" : "Visible by default"
                 ) {
-                    appState.draftBodyHidden.toggle()
+                    editor.draft.bodyHidden.toggle()
                 }
-                if appState.draftBodyHidden {
+                if editor.draft.bodyHidden {
                     FieldIconButton(
                         systemName: bodyRevealed ? "eye.slash" : "eye",
                         help: bodyRevealed ? "Hide" : "Show",
@@ -330,8 +354,8 @@ struct SecretEditorView: View {
                             .scrollContentBackground(.hidden)
                             .padding(8)
                             .focused($bodyFocused)
-                        if appState.draftBody.isEmpty {
-                            Text(appState.draftType == .sshKey ? "Paste a private key…" : "Paste a .env file…")
+                        if editor.draft.body.isEmpty {
+                            Text(editor.draft.secretType == .sshKey ? String(localized: "Paste a private key…") : String(localized: "Paste a .env file…"))
                                 .font(.system(.body, design: .monospaced))
                                 .foregroundStyle(.tertiary)
                                 .padding(.horizontal, 13)
@@ -380,24 +404,24 @@ struct SecretEditorView: View {
         VStack(alignment: .leading, spacing: 10) {
             sectionHeader("Fields") {
                 FieldIconButton(systemName: "doc.on.clipboard", help: "Paste values…") {
-                    let hasValues = appState.draftFields.contains { !$0.value.isEmpty }
-                    pasteText = hasValues ? EnvFormat.encode(appState.draftFields) : ""
+                    let hasValues = editor.draft.fields.contains { !$0.value.isEmpty }
+                    pasteText = hasValues ? EnvFormat.encode(editor.draft.fields) : ""
                     showingPaste = true
                 }
             }
 
             VStack(spacing: 8) {
-                ForEach($appState.draftFields) { $field in
+                ForEach($editor.draft.fields) { $field in
                     VStack(spacing: 4) {
                         SecretFieldRow(
                             field: $field,
                             revealed: revealedFieldId == field.id,
-                            copied: appState.copiedFieldId == field.id,
+                            copied: clipboard.copiedFieldId == field.id,
                             onToggleReveal: { toggleReveal(field.id) },
                             onCopy: { appState.copyField(field) },
                             onExpand: { expandedFieldId = field.id },
                             onRemove: {
-                                appState.draftFields.removeAll { $0.id == field.id }
+                                editor.draft.fields.removeAll { $0.id == field.id }
                             },
                             onFocusChange: { focused in
                                 handleFieldFocus(field.id, focused: focused)
@@ -413,7 +437,7 @@ struct SecretEditorView: View {
             }
 
             Button {
-                appState.draftFields.append(EditorField(name: "", value: "", hidden: true))
+                editor.draft.fields.append(EditorField(name: "", value: "", hidden: true))
             } label: {
                 Label("Add Field", systemImage: "plus")
             }

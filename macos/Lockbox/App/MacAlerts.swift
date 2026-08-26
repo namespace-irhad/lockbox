@@ -17,13 +17,13 @@ enum MacAlerts {
 
     static func unsaved(name: String) -> UnsavedChoice {
         let alert = NSAlert()
-        let title = name.isEmpty ? "this secret" : name
-        alert.messageText = "Save changes to “\(title)”?"
-        alert.informativeText = "Your edits will be lost if you don’t save them."
+        let title = name.isEmpty ? String(localized: "this secret") : name
+        alert.messageText = String(localized: "Save changes to “\(title)”?")
+        alert.informativeText = String(localized: "Your edits will be lost if you don’t save them.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Save")
-        alert.addButton(withTitle: "Don’t Save")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Save"))
+        alert.addButton(withTitle: String(localized: "Don’t Save"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         switch present(alert) {
         case .alertFirstButtonReturn:
             return .save
@@ -42,8 +42,8 @@ enum MacAlerts {
         field.stringValue = initial
         alert.accessoryView = field
         alert.window.initialFirstResponder = field
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "OK"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         guard present(alert) == .alertFirstButtonReturn else { return nil }
         let value = field.stringValue.trimmingCharacters(in: .whitespaces)
         return value.isEmpty ? nil : value
@@ -51,21 +51,21 @@ enum MacAlerts {
 
     static func confirmDelete(name: String) -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Delete “\(name)”?"
-        alert.informativeText = "This cannot be undone."
+        alert.messageText = String(localized: "Delete “\(name)”?")
+        alert.informativeText = String(localized: "This cannot be undone.")
         alert.alertStyle = .warning
-        let delete = alert.addButton(withTitle: "Delete")
+        let delete = alert.addButton(withTitle: String(localized: "Delete"))
         delete.hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Cancel"))
         return present(alert) == .alertFirstButtonReturn
     }
 
     static func confirmRecoverySetup() -> Bool? {
         let alert = NSAlert()
-        alert.messageText = "Set up a recovery key?"
-        alert.informativeText = "Without one, a forgotten master password means this vault is gone for good. You can also do this later in Settings."
-        alert.addButton(withTitle: "Set Up")
-        alert.addButton(withTitle: "Later")
+        alert.messageText = String(localized: "Set up a recovery key?")
+        alert.informativeText = String(localized: "Without one, a forgotten master password means this vault is gone for good. You can also do this later in Settings.")
+        alert.addButton(withTitle: String(localized: "Set Up"))
+        alert.addButton(withTitle: String(localized: "Later"))
         switch present(alert) {
         case .alertFirstButtonReturn:
             return true
@@ -78,11 +78,11 @@ enum MacAlerts {
 
     static func confirmRegenerateRecovery() -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Generate a new recovery key?"
-        alert.informativeText = "Your current recovery key stops working immediately."
+        alert.messageText = String(localized: "Generate a new recovery key?")
+        alert.informativeText = String(localized: "Your current recovery key stops working immediately.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Generate")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Generate"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         return present(alert) == .alertFirstButtonReturn
     }
 }

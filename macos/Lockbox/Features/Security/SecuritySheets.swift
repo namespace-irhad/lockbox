@@ -20,17 +20,18 @@ enum SecuritySheet: Identifiable, Equatable {
 struct SecuritySheetView: View {
     let sheet: SecuritySheet
     @ObservedObject var appState: AppState
+    @ObservedObject var security: SecurityStore
 
     var body: some View {
         switch sheet {
         case .recoveryKey(let code):
-            RecoveryKeySheet(code: code, appState: appState)
+            RecoveryKeySheet(code: code, appState: appState, security: security)
         case .recoveryUnlock:
-            RecoveryUnlockSheet(appState: appState)
+            RecoveryUnlockSheet(appState: appState, security: security)
         case .changePassword:
-            PasswordSheet(appState: appState, mode: .change)
+            PasswordSheet(appState: appState, security: security, mode: .change)
         case .resetPassword:
-            PasswordSheet(appState: appState, mode: .reset)
+            PasswordSheet(appState: appState, security: security, mode: .reset)
         }
     }
 }
@@ -38,6 +39,7 @@ struct SecuritySheetView: View {
 private struct RecoveryKeySheet: View {
     let code: String
     @ObservedObject var appState: AppState
+    @ObservedObject var security: SecurityStore
     @State private var stored = false
     @State private var copied = false
 
@@ -64,10 +66,12 @@ private struct RecoveryKeySheet: View {
                 )
 
             HStack(spacing: 10) {
-                Button(copied ? "Copied" : "Copy") {
+                Button(copied ? String(localized: "Copied") : String(localized: "Copy")) {
                     appState.copyTransient(code)
                     copied = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {
+                        copied = false
+                    }
                 }
                 Button("Save to File…") {
                     saveToFile()
@@ -80,7 +84,7 @@ private struct RecoveryKeySheet: View {
             HStack {
                 Spacer()
                 Button("Done") {
-                    appState.activeSheet = nil
+                    security.activeSheet = nil
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(!stored)
@@ -88,7 +92,6 @@ private struct RecoveryKeySheet: View {
         }
         .padding(24)
         .frame(width: 500)
-        .interactiveDismissDisabled()
     }
 
     private func saveToFile() {
@@ -101,6 +104,7 @@ private struct RecoveryKeySheet: View {
 
 private struct RecoveryUnlockSheet: View {
     @ObservedObject var appState: AppState
+    @ObservedObject var security: SecurityStore
     @State private var code = ""
 
     private var cleanedCount: Int {
@@ -137,7 +141,7 @@ private struct RecoveryUnlockSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel") {
-                    appState.activeSheet = nil
+                    security.activeSheet = nil
                 }
                 .keyboardShortcut(.cancelAction)
                 Button {
@@ -161,7 +165,7 @@ private struct RecoveryUnlockSheet: View {
 
     private func submit() {
         guard cleanedCount == 32, !appState.isBusy else { return }
-        appState.unlockWithRecovery(code)
+        security.unlockWithRecovery(code)
     }
 }
 
@@ -172,6 +176,7 @@ private struct PasswordSheet: View {
     }
 
     @ObservedObject var appState: AppState
+    @ObservedObject var security: SecurityStore
     let mode: Mode
     @State private var current = ""
     @State private var newPassword = ""
@@ -185,14 +190,16 @@ private struct PasswordSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label(
-                mode == .change ? "Change Master Password" : "Set a New Master Password",
+                mode == .change
+                    ? String(localized: "Change Master Password")
+                    : String(localized: "Set a New Master Password"),
                 systemImage: "lock.rotation"
             )
             .font(.headline)
             Text(
                 mode == .change
-                    ? "Every secret is re-encrypted with a fresh key. Your old recovery key stops working and a new one is issued."
-                    : "You unlocked with your recovery key, so a new master password is required. A new recovery key is issued too."
+                    ? String(localized: "Every secret is re-encrypted with a fresh key. Your old recovery key stops working and a new one is issued.")
+                    : String(localized: "You unlocked with your recovery key, so a new master password is required. A new recovery key is issued too.")
             )
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -227,7 +234,7 @@ private struct PasswordSheet: View {
                 Spacer()
                 if mode == .change {
                     Button("Cancel") {
-                        appState.activeSheet = nil
+                        security.activeSheet = nil
                     }
                     .keyboardShortcut(.cancelAction)
                 }
@@ -238,7 +245,7 @@ private struct PasswordSheet: View {
                         if appState.isBusy {
                             ProgressView().controlSize(.small)
                         }
-                        Text(mode == .change ? "Change Password" : "Set Password")
+                        Text(mode == .change ? String(localized: "Change Password") : String(localized: "Set Password"))
                     }
                 }
                 .buttonStyle(.borderedProminent)
@@ -248,15 +255,14 @@ private struct PasswordSheet: View {
         }
         .padding(24)
         .frame(width: 440)
-        .interactiveDismissDisabled(mode == .reset)
     }
 
     private func submit() {
         guard isValid, !appState.isBusy else { return }
         if mode == .change {
-            appState.changePassword(current: current, new: newPassword)
+            security.changePassword(current: current, new: newPassword)
         } else {
-            appState.resetPassword(newPassword)
+            security.resetPassword(newPassword)
         }
     }
 }

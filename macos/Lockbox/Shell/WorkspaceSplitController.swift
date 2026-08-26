@@ -7,7 +7,7 @@ final class WorkspaceSplitController: NSSplitViewController {
 
         let sidebar = NSSplitViewItem(
             sidebarWithViewController: NSHostingController(
-                rootView: SidebarView(appState: appState)
+                rootView: SidebarView(library: appState.library)
             )
         )
         sidebar.minimumThickness = 160
@@ -16,7 +16,7 @@ final class WorkspaceSplitController: NSSplitViewController {
 
         let list = NSSplitViewItem(
             contentListWithViewController: NSHostingController(
-                rootView: SecretListView(appState: appState)
+                rootView: SecretListView(appState: appState, library: appState.library)
             )
         )
         list.minimumThickness = 220
@@ -24,7 +24,12 @@ final class WorkspaceSplitController: NSSplitViewController {
 
         let editor = NSSplitViewItem(
             viewController: NSHostingController(
-                rootView: SecretEditorView(appState: appState)
+                rootView: SecretEditorView(
+                    appState: appState,
+                    editor: appState.editor,
+                    library: appState.library,
+                    clipboard: appState.clipboard
+                )
             )
         )
         editor.minimumThickness = 360

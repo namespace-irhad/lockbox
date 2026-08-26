@@ -5,10 +5,10 @@ enum PasswordStrength {
 
     var label: String {
         switch self {
-        case .weak: return "Weak"
-        case .fair: return "Fair"
-        case .good: return "Good"
-        case .strong: return "Strong"
+        case .weak: return String(localized: "Weak")
+        case .fair: return String(localized: "Fair")
+        case .good: return String(localized: "Good")
+        case .strong: return String(localized: "Strong")
         }
     }
 
@@ -66,7 +66,7 @@ struct PasswordStrengthMeter: View {
             }
             Text(
                 password.count < AppState.minimumPasswordLength
-                    ? "Use at least \(AppState.minimumPasswordLength) characters."
+                    ? String(localized: "Use at least \(AppState.minimumPasswordLength) characters.")
                     : strength.label
             )
                 .font(.caption)

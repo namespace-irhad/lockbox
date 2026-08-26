@@ -2,12 +2,13 @@ import SwiftUI
 
 struct AuthView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject var security: SecurityStore
     @State private var password = ""
     @State private var confirm = ""
     @FocusState private var passwordFocused: Bool
     @State private var submitted = false
 
-    private var isSetup: Bool { appState.stage == .setup }
+    private var isSetup: Bool { security.stage == .setup }
 
     private var canSubmit: Bool {
         if appState.isBusy || password.isEmpty { return false }
@@ -18,7 +19,7 @@ struct AuthView: View {
     }
 
     private var biometricsReady: Bool {
-        !isSetup && appState.hasDeviceKey && BiometricUnlock.isEnrolled
+        !isSetup && security.hasDeviceKey && BiometricUnlock.isEnrolled
     }
 
     var body: some View {
@@ -30,12 +31,12 @@ struct AuthView: View {
                 .frame(width: 84, height: 84)
 
             VStack(spacing: 6) {
-                Text(isSetup ? "Create your vault" : "Unlock Lockbox")
+                Text(isSetup ? String(localized: "Create your vault") : String(localized: "Unlock Lockbox"))
                     .font(.title2.weight(.semibold))
                 Text(
                     isSetup
-                        ? "Pick a master password. It is never stored."
-                        : "Enter your master password to continue."
+                        ? String(localized: "Pick a master password. It is never stored.")
+                        : String(localized: "Enter your master password to continue.")
                 )
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -91,7 +92,7 @@ struct AuthView: View {
 
             if biometricsReady {
                 Button {
-                    appState.unlockWithBiometrics()
+                    security.unlockWithBiometrics()
                 } label: {
                     Label("Unlock with Touch ID", systemImage: "touchid")
                 }
@@ -102,7 +103,7 @@ struct AuthView: View {
             if !isSetup {
                 Button("Forgot password? Use recovery key") {
                     appState.errorMessage = nil
-                    appState.activeSheet = .recoveryUnlock
+                    security.activeSheet = .recoveryUnlock
                 }
                 .buttonStyle(.borderless)
                 .font(.callout)
@@ -115,14 +116,11 @@ struct AuthView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(32)
         .background(Color(nsColor: .windowBackgroundColor))
-        .sheet(item: $appState.activeSheet) { sheet in
-            SecuritySheetView(sheet: sheet, appState: appState)
-        }
         .onAppear {
             passwordFocused = true
-            if biometricsReady, !appState.hasAutoPrompted {
-                appState.hasAutoPrompted = true
-                appState.unlockWithBiometrics()
+            if biometricsReady, !security.hasAutoPrompted {
+                security.hasAutoPrompted = true
+                security.unlockWithBiometrics()
             }
         }
         .onChange(of: appState.isBusy) { _, busy in
@@ -139,18 +137,18 @@ struct AuthView: View {
 
     private var buttonTitle: String {
         if appState.isBusy {
-            return isSetup ? "Creating…" : "Unlocking…"
+            return isSetup ? String(localized: "Creating…") : String(localized: "Unlocking…")
         }
-        return isSetup ? "Create Vault" : "Unlock"
+        return isSetup ? String(localized: "Create Vault") : String(localized: "Unlock")
     }
 
     private func submit() {
         guard canSubmit else { return }
         submitted = true
         if isSetup {
-            appState.createVault(password: password, confirm: confirm)
+            security.createVault(password: password, confirm: confirm)
         } else {
-            appState.unlock(password: password)
+            security.unlock(password: password)
         }
     }
 }

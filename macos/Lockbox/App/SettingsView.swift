@@ -12,9 +12,9 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .system: return "System"
-        case .light: return "Light"
-        case .dark: return "Dark"
+        case .system: return String(localized: "System")
+        case .light: return String(localized: "Light")
+        case .dark: return String(localized: "Dark")
         }
     }
 
@@ -43,6 +43,7 @@ enum SettingsAction {
 
 struct SettingsView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject var security: SecurityStore
     var onAction: (SettingsAction) -> Void
     @AppStorage(AppearanceMode.defaultsKey) private var appearanceRaw = AppearanceMode.system.rawValue
     @AppStorage(AutoLockController.timeoutKey) private var autoLockSeconds = AutoLockController.defaultTimeout
@@ -59,12 +60,12 @@ struct SettingsView: View {
 
     private var touchID: Binding<Bool> {
         Binding(
-            get: { appState.hasDeviceKey && BiometricUnlock.isEnrolled },
+            get: { security.hasDeviceKey && BiometricUnlock.isEnrolled },
             set: { enabled in
                 if enabled {
-                    appState.enrollBiometrics()
+                    security.enrollBiometrics()
                 } else {
-                    appState.disableBiometrics()
+                    security.disableBiometrics()
                 }
             }
         )
@@ -93,14 +94,14 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                if appState.stage == .unlocked {
+                if security.stage == .unlocked {
                     if BiometricUnlock.isAvailable {
                         Toggle("Unlock with Touch ID", isOn: touchID)
                     }
                     Button("Change Master Password…") {
                         onAction(.changePassword)
                     }
-                    Button(appState.hasRecovery ? "Regenerate Recovery Key…" : "Generate Recovery Key…") {
+                    Button(security.hasRecovery ? String(localized: "Regenerate Recovery Key…") : String(localized: "Generate Recovery Key…")) {
                         onAction(.regenerateRecovery)
                     }
                 } else {

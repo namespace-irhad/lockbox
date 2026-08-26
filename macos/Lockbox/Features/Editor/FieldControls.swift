@@ -24,7 +24,7 @@ struct TOTPCodeRow: View {
                 Text("\(remaining)s")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(remaining <= 5 ? .red : .secondary)
-                Button(copied ? "Copied" : "Copy Code") {
+                Button(copied ? String(localized: "Copied") : String(localized: "Copy Code")) {
                     onCopy(code)
                     copied = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
@@ -172,7 +172,7 @@ struct AdornedField<Field: View, Trailing: View>: View {
 
 struct FieldIconButton: View {
     let systemName: String
-    let help: String
+    let help: LocalizedStringKey
     let action: () -> Void
     @State private var hovering = false
 
