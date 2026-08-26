@@ -91,7 +91,7 @@ private struct RecoveryKeySheet: View {
             }
         }
         .padding(24)
-        .frame(width: 500)
+        .frame(width: 480)
     }
 
     private func saveToFile() {
@@ -160,7 +160,7 @@ private struct RecoveryUnlockSheet: View {
             }
         }
         .padding(24)
-        .frame(width: 460)
+        .frame(width: 480)
     }
 
     private func submit() {
@@ -254,7 +254,7 @@ private struct PasswordSheet: View {
             }
         }
         .padding(24)
-        .frame(width: 440)
+        .frame(width: 480)
     }
 
     private func submit() {

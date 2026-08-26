@@ -3,7 +3,7 @@ use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
 use hkdf::Hkdf;
 use rand::rngs::OsRng;
-use rand::RngCore;
+use rand::{Rng, RngCore};
 use sha2::Sha256;
 use thiserror::Error;
 
@@ -146,6 +146,42 @@ pub fn decode_recovery(input: &str) -> Result<[u8; RECOVERY_SECRET_LEN], CryptoE
         }
     }
     Ok(output)
+}
+
+pub fn generate_password(length: u32, upper: bool, digits: bool, symbols: bool) -> String {
+    const LOWER: &[u8] = b"abcdefghijklmnopqrstuvwxyz";
+    const UPPER: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const DIGITS: &[u8] = b"0123456789";
+    const SYMBOLS: &[u8] = b"!@#$%^&*()_+-=[]{}|;:,.<>?";
+
+    let length = length.clamp(8, 128) as usize;
+    let mut pool = LOWER.to_vec();
+    let mut required: Vec<&[u8]> = vec![LOWER];
+    if upper {
+        pool.extend_from_slice(UPPER);
+        required.push(UPPER);
+    }
+    if digits {
+        pool.extend_from_slice(DIGITS);
+        required.push(DIGITS);
+    }
+    if symbols {
+        pool.extend_from_slice(SYMBOLS);
+        required.push(SYMBOLS);
+    }
+
+    let mut rng = OsRng;
+    loop {
+        let candidate: Vec<u8> = (0..length)
+            .map(|_| pool[rng.gen_range(0..pool.len())])
+            .collect();
+        if required
+            .iter()
+            .all(|set| candidate.iter().any(|c| set.contains(c)))
+        {
+            return String::from_utf8(candidate).expect("pool is ascii");
+        }
+    }
 }
 
 pub fn wrap_key(
@@ -315,6 +351,23 @@ mod tests {
                 proptest::prop_assert_ne!(decoded, secret);
             }
         }
+    }
+
+    #[test]
+    fn generated_passwords_meet_requirements() {
+        let password = generate_password(24, true, true, true);
+        assert_eq!(password.len(), 24);
+        assert!(password.chars().any(|c| c.is_ascii_lowercase()));
+        assert!(password.chars().any(|c| c.is_ascii_uppercase()));
+        assert!(password.chars().any(|c| c.is_ascii_digit()));
+        assert!(password.chars().any(|c| !c.is_ascii_alphanumeric()));
+        assert_ne!(password, generate_password(24, true, true, true));
+
+        let lower_only = generate_password(16, false, false, false);
+        assert!(lower_only.chars().all(|c| c.is_ascii_lowercase()));
+
+        assert_eq!(generate_password(2, false, false, false).len(), 8);
+        assert_eq!(generate_password(500, false, false, false).len(), 128);
     }
 
     #[test]

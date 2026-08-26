@@ -100,6 +100,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keyEquivalent: "s"
         )
         fileMenu.addItem(.separator())
+        fileMenu.addItem(
+            withTitle: String(localized: "Back Up Vault…"),
+            action: #selector(MainWindowController.backupVault(_:)),
+            keyEquivalent: ""
+        )
+        fileMenu.addItem(
+            withTitle: String(localized: "Restore from Backup…"),
+            action: #selector(MainWindowController.restoreVault(_:)),
+            keyEquivalent: ""
+        )
+        fileMenu.addItem(.separator())
         let deleteItem = NSMenuItem(
             title: String(localized: "Delete Secret…"),
             action: #selector(MainWindowController.deleteSecret(_:)),

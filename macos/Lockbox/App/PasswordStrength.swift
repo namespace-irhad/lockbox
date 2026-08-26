@@ -72,6 +72,6 @@ struct PasswordStrengthMeter: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        .frame(width: 280, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

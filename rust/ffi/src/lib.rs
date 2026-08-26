@@ -1,5 +1,10 @@
 uniffi::setup_scaffolding!("lockbox");
 
+#[uniffi::export]
+pub fn generate_password(length: u32, upper: bool, digits: bool, symbols: bool) -> String {
+    lockbox_crypto::generate_password(length, upper, digits, symbols)
+}
+
 use lockbox_core::{
     CoreError, Environment as CoreEnvironment, Secret as CoreSecret, SecretDraft as CoreDraft,
     SecretField as CoreField, SecretSummary as CoreSummary, SecretType as CoreType, VaultService,
@@ -296,6 +301,13 @@ impl Vault {
             .map_err(VaultError::from);
         device_key.zeroize();
         result
+    }
+
+    pub fn export_backup(&self, destination: String) -> Result<(), VaultError> {
+        self.inner
+            .lock()
+            .export_backup(&destination)
+            .map_err(VaultError::from)
     }
 
     pub fn generate_recovery_code(&self) -> Result<String, VaultError> {

@@ -671,6 +671,7 @@ name = "lockbox_ffi"
 version = "0.1.0"
 dependencies = [
  "lockbox_core",
+ "lockbox_crypto",
  "parking_lot",
  "thiserror",
  "uniffi",

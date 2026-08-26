@@ -49,6 +49,24 @@ enum MacAlerts {
         return value.isEmpty ? nil : value
     }
 
+    static func info(title: String, message: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: String(localized: "OK"))
+        _ = present(alert)
+    }
+
+    static func confirmRestore() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Restore from this backup?")
+        alert.informativeText = String(localized: "Your current vault is kept beside the restored one as a safety copy. The restored vault unlocks with its own master password or recovery key.")
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: String(localized: "Restore"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        return present(alert) == .alertFirstButtonReturn
+    }
+
     static func confirmDelete(name: String) -> Bool {
         let alert = NSAlert()
         alert.messageText = String(localized: "Delete “\(name)”?")

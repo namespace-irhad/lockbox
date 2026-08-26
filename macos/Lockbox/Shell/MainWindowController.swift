@@ -173,6 +173,26 @@ final class MainWindowController: NSWindowController {
         searchItem?.beginSearchInteraction()
     }
 
+    @IBAction func backupVault(_ sender: Any?) {
+        let panel = NSSavePanel()
+        let stamp = ISO8601DateFormatter.string(
+            from: Date(),
+            timeZone: .current,
+            formatOptions: [.withFullDate]
+        )
+        panel.nameFieldStringValue = "Lockbox-Backup-\(stamp).lockboxbackup"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        appState.exportBackup(to: url)
+    }
+
+    @IBAction func restoreVault(_ sender: Any?) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        appState.restoreBackup(from: url)
+    }
+
     @IBAction func openSettings(_ sender: Any?) {
         if settingsWindow == nil {
             let view = SettingsView(appState: appState, security: appState.security) { [weak self] action in
@@ -301,8 +321,17 @@ extension MainWindowController: NSMenuItemValidation {
             return appState.security.stage == .unlocked
         case #selector(lockVault(_:)):
             return appState.security.stage == .unlocked
-        case #selector(saveSecret(_:)), #selector(deleteSecret(_:)), #selector(duplicateSecret(_:)):
+        case #selector(saveSecret(_:)):
+            return appState.security.stage == .unlocked
+                && appState.library.selectedId != nil
+                && appState.editor.isDirty
+                && !appState.editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty
+        case #selector(deleteSecret(_:)), #selector(duplicateSecret(_:)):
             return appState.security.stage == .unlocked && appState.library.selectedId != nil
+        case #selector(backupVault(_:)):
+            return appState.security.stage == .unlocked
+        case #selector(restoreVault(_:)):
+            return appState.security.stage != .unlocked && !appState.isBusy
         case #selector(copyAll(_:)):
             return appState.security.stage == .unlocked && appState.editor.canCopyAll
         default:

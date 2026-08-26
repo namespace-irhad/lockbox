@@ -41,6 +41,20 @@
 		A10000000000000000000025 /* SecretLibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000025 /* SecretLibraryStore.swift */; };
 		A10000000000000000000026 /* SecurityStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000026 /* SecurityStore.swift */; };
 		A10000000000000000000027 /* MainWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000027 /* MainWindowController.swift */; };
+		A10000000000000000000029 /* EnvFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001A /* EnvFormat.swift */; };
+		A1000000000000000000002A /* EditorField.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000019 /* EditorField.swift */; };
+		A1000000000000000000002B /* Draft.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000023 /* Draft.swift */; };
+		A1000000000000000000002C /* TOTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* TOTP.swift */; };
+		A1000000000000000000002D /* PasswordStrength.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* PasswordStrength.swift */; };
+		A1000000000000000000002E /* DisplayDate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001D /* DisplayDate.swift */; };
+		A1000000000000000000002F /* LockboxFFI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000009 /* LockboxFFI.swift */; };
+		A10000000000000000000030 /* liblockbox_ffi.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000A /* liblockbox_ffi.dylib */; };
+		A10000000000000000000031 /* EnvFormatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000029 /* EnvFormatTests.swift */; };
+		A10000000000000000000032 /* TOTPTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002A /* TOTPTests.swift */; };
+		A10000000000000000000033 /* PasswordStrengthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002B /* PasswordStrengthTests.swift */; };
+		A10000000000000000000034 /* DraftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002C /* DraftTests.swift */; };
+		A10000000000000000000035 /* DisplayDateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002D /* DisplayDateTests.swift */; };
+		A10000000000000000000036 /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002E /* TestSupport.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -96,6 +110,13 @@
 		B10000000000000000000026 /* SecurityStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SecurityStore.swift"; sourceTree = "<group>"; };
 		B10000000000000000000027 /* MainWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainWindowController.swift"; sourceTree = "<group>"; };
 		B10000000000000000000028 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		B10000000000000000000029 /* EnvFormatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EnvFormatTests.swift"; sourceTree = "<group>"; };
+		B1000000000000000000002A /* TOTPTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TOTPTests.swift"; sourceTree = "<group>"; };
+		B1000000000000000000002B /* PasswordStrengthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PasswordStrengthTests.swift"; sourceTree = "<group>"; };
+		B1000000000000000000002C /* DraftTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DraftTests.swift"; sourceTree = "<group>"; };
+		B1000000000000000000002D /* DisplayDateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DisplayDateTests.swift"; sourceTree = "<group>"; };
+		B1000000000000000000002E /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TestSupport.swift"; sourceTree = "<group>"; };
+		B1000000000000000000002F /* LockboxTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LockboxTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXResourcesBuildPhase section */
@@ -119,6 +140,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D10000000000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000030 /* liblockbox_ffi.dylib in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -126,6 +155,7 @@
 			isa = PBXGroup;
 			children = (
 				E10000000000000000000002 /* Lockbox */,
+				E1000000000000000000000F /* LockboxTests */,
 				E10000000000000000000009 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -236,6 +266,7 @@
 			isa = PBXGroup;
 			children = (
 				B10000000000000000000010 /* Lockbox.app */,
+				B1000000000000000000002F /* LockboxTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -262,6 +293,19 @@
 			path = Common;
 			sourceTree = "<group>";
 		};
+		E1000000000000000000000F /* LockboxTests */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000029 /* EnvFormatTests.swift */,
+				B1000000000000000000002A /* TOTPTests.swift */,
+				B1000000000000000000002B /* PasswordStrengthTests.swift */,
+				B1000000000000000000002C /* DraftTests.swift */,
+				B1000000000000000000002D /* DisplayDateTests.swift */,
+				B1000000000000000000002E /* TestSupport.swift */,
+			);
+			path = LockboxTests;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -283,6 +327,22 @@
 			productReference = B10000000000000000000010 /* Lockbox.app */;
 			productType = "com.apple.product-type.application";
 		};
+		F10000000000000000000005 /* LockboxTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F10000000000000000000007 /* Build configuration list for PBXNativeTarget "LockboxTests" */;
+			buildPhases = (
+				F10000000000000000000006 /* Sources */,
+				D10000000000000000000002 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LockboxTests;
+			productName = LockboxTests;
+			productReference = B1000000000000000000002F /* LockboxTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -294,6 +354,9 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					F10000000000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					F10000000000000000000005 = {
 						CreatedOnToolsVersion = 16.0;
 					};
 				};
@@ -313,6 +376,7 @@
 			projectRoot = "";
 			targets = (
 				F10000000000000000000001 /* Lockbox */,
+				F10000000000000000000005 /* LockboxTests */,
 			);
 		};
 /* End PBXProject section */
@@ -352,6 +416,26 @@
 				A10000000000000000000009 /* LockboxFFI.swift in Sources */,
 				A10000000000000000000011 /* MacAlerts.swift in Sources */,
 				A10000000000000000000012 /* PasswordStrength.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F10000000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000029 /* EnvFormat.swift in Sources */,
+				A1000000000000000000002A /* EditorField.swift in Sources */,
+				A1000000000000000000002B /* Draft.swift in Sources */,
+				A1000000000000000000002C /* TOTP.swift in Sources */,
+				A1000000000000000000002D /* PasswordStrength.swift in Sources */,
+				A1000000000000000000002E /* DisplayDate.swift in Sources */,
+				A1000000000000000000002F /* LockboxFFI.swift in Sources */,
+				A10000000000000000000031 /* EnvFormatTests.swift in Sources */,
+				A10000000000000000000032 /* TOTPTests.swift in Sources */,
+				A10000000000000000000033 /* PasswordStrengthTests.swift in Sources */,
+				A10000000000000000000034 /* DraftTests.swift in Sources */,
+				A10000000000000000000035 /* DisplayDateTests.swift in Sources */,
+				A10000000000000000000036 /* TestSupport.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -452,6 +536,60 @@
 			};
 			name = Release;
 		};
+		F20000000000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_TESTING_SEARCH_PATHS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/Lockbox/Support";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@loader_path/../Frameworks",
+					"$(SRCROOT)/Lockbox/Support",
+				);
+				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/Lockbox/Support";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = "-llockbox_ffi";
+				PRODUCT_BUNDLE_IDENTIFIER = app.lockbox.macos.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "Lockbox/Support/Bridging-Header.h";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		F20000000000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_TESTING_SEARCH_PATHS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/Lockbox/Support";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@loader_path/../Frameworks",
+					"$(SRCROOT)/Lockbox/Support",
+				);
+				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/Lockbox/Support";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				OTHER_LDFLAGS = "-llockbox_ffi";
+				PRODUCT_BUNDLE_IDENTIFIER = app.lockbox.macos.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "Lockbox/Support/Bridging-Header.h";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -469,6 +607,15 @@
 			buildConfigurations = (
 				F20000000000000000000003 /* Debug */,
 				F20000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F10000000000000000000007 /* Build configuration list for PBXNativeTarget "LockboxTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F20000000000000000000005 /* Debug */,
+				F20000000000000000000006 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

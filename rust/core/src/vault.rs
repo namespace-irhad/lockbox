@@ -205,6 +205,12 @@ impl VaultService {
         Ok(())
     }
 
+    pub fn export_backup(&self, destination: &str) -> CoreResult<()> {
+        self.require_key()?;
+        self.store.backup_to(Path::new(destination))?;
+        Ok(())
+    }
+
     pub fn lock(&mut self) {
         if let Some(key) = self.session.as_mut() {
             key.zeroize();
@@ -639,6 +645,43 @@ mod tests {
             vault.get_secret(&saved.id).unwrap().fields[0].value,
             "sk_live_123"
         );
+    }
+
+    #[test]
+    fn backup_exports_portable_vault() {
+        let (dir, mut vault) = open_temp();
+        vault.create("original-password").unwrap();
+        let saved = vault.save_secret(sample_draft()).unwrap();
+        let recovery = vault.generate_recovery_code().unwrap();
+        vault.enroll_device_key(&[7_u8; KEY_LEN]).unwrap();
+
+        let backup_path = dir.path().join("backup.lockboxbackup");
+        vault.export_backup(backup_path.to_str().unwrap()).unwrap();
+
+        let weak_kdf = Argon2Config {
+            memory_kib: 8,
+            iterations: 1,
+            parallelism: 1,
+        };
+        let mut restored = VaultService::open_with_kdf(&backup_path, weak_kdf).unwrap();
+        let status = restored.status().unwrap();
+        assert!(status.initialized && status.has_recovery && !status.has_device_key);
+
+        restored.unlock("original-password").unwrap();
+        assert_eq!(
+            restored.get_secret(&saved.id).unwrap().fields[0].value,
+            "sk_live_123"
+        );
+        restored.lock();
+        restored.unlock_with_recovery(&recovery).unwrap();
+
+        vault.lock();
+        assert!(matches!(
+            vault
+                .export_backup(dir.path().join("x.db").to_str().unwrap())
+                .unwrap_err(),
+            CoreError::Locked
+        ));
     }
 
     #[test]

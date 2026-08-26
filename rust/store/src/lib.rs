@@ -338,6 +338,20 @@ impl Store {
         Ok(())
     }
 
+    pub fn backup_to(&self, destination: &Path) -> StoreResult<()> {
+        precreate_restricted(destination)?;
+        let mut target = Connection::open(destination)?;
+        let backup = rusqlite::backup::Backup::new(&self.conn, &mut target)?;
+        backup.run_to_completion(64, Duration::from_millis(50), None)?;
+        drop(backup);
+        target.execute(
+            "UPDATE vault_meta SET wrapped_vault_key_device = NULL WHERE id = 1",
+            [],
+        )?;
+        target.pragma_update(None, "wal_checkpoint", "TRUNCATE")?;
+        Ok(())
+    }
+
     pub fn insert_secret(&self, record: &EncryptedSecretRecord) -> StoreResult<()> {
         self.conn.execute(
             "

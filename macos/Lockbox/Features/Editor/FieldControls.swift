@@ -27,7 +27,7 @@ struct TOTPCodeRow: View {
                 Button(copied ? String(localized: "Copied") : String(localized: "Copy Code")) {
                     onCopy(code)
                     copied = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {
                         copied = false
                     }
                 }
@@ -52,8 +52,10 @@ struct SecretFieldRow: View {
     let onCopy: () -> Void
     let onExpand: () -> Void
     let onRemove: () -> Void
+    let onCopyText: (String) -> Void
     let onFocusChange: (Bool) -> Void
     @State private var hovering = false
+    @State private var showingGenerator = false
     @FocusState private var valueFocused: Bool
 
     private var masked: Bool {
@@ -100,6 +102,20 @@ struct SecretFieldRow: View {
                 }
                 .font(.system(.body, design: .monospaced))
             } trailing: {
+                if field.hidden {
+                    FieldIconButton(systemName: "wand.and.stars", help: "Generate Password") {
+                        showingGenerator = true
+                    }
+                    .popover(isPresented: $showingGenerator, arrowEdge: .bottom) {
+                        PasswordGeneratorPopover(
+                            onUse: { generated in
+                                field.value = generated
+                                showingGenerator = false
+                            },
+                            onCopy: onCopyText
+                        )
+                    }
+                }
                 FieldIconButton(
                     systemName: field.hidden ? "lock.fill" : "lock.open",
                     help: field.hidden ? "Hidden by default" : "Visible by default"
@@ -134,6 +150,124 @@ struct SecretFieldRow: View {
         .onChange(of: valueFocused) { _, focused in
             onFocusChange(focused)
         }
+    }
+}
+
+struct PasswordGeneratorPopover: View {
+    let onUse: (String) -> Void
+    let onCopy: (String) -> Void
+    @State private var copied = false
+    @AppStorage("generatorLength") private var length = 24
+    @AppStorage("generatorUpper") private var upper = true
+    @AppStorage("generatorDigits") private var digits = true
+    @AppStorage("generatorSymbols") private var symbols = true
+    @State private var password = ""
+
+    private var poolSize: Int {
+        26 + (upper ? 26 : 0) + (digits ? 10 : 0) + (symbols ? 26 : 0)
+    }
+
+    private var entropyBits: Int {
+        Int(Double(length) * log2(Double(poolSize)))
+    }
+
+    private var entropyTint: Color {
+        if entropyBits < 64 { return .red }
+        if entropyBits < 96 { return .orange }
+        return .green
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 6) {
+                Text(password)
+                    .font(.system(.body, design: .monospaced))
+                    .textSelection(.enabled)
+                    .lineLimit(3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                FieldIconButton(
+                    systemName: copied ? "checkmark" : "square.on.square",
+                    help: "Copy"
+                ) {
+                    onCopy(password)
+                    copied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {
+                        copied = false
+                    }
+                }
+                FieldIconButton(
+                    systemName: "arrow.clockwise",
+                    help: "Regenerate",
+                    action: regenerate
+                )
+            }
+            .padding(.leading, 10)
+            .padding(.trailing, 4)
+            .padding(.vertical, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color(nsColor: .textBackgroundColor))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
+            )
+
+            VStack(alignment: .leading, spacing: 4) {
+                ProgressView(value: min(Double(entropyBits) / 128, 1))
+                    .tint(entropyTint)
+                Text("About \(entropyBits) bits of entropy")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 8) {
+                Text("Length")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Slider(value: lengthBinding, in: 8...64, step: 1)
+                Text("\(length)")
+                    .font(.caption.monospacedDigit())
+                    .frame(width: 24, alignment: .trailing)
+            }
+
+            HStack(spacing: 14) {
+                Toggle("A–Z", isOn: $upper)
+                Toggle("0–9", isOn: $digits)
+                Toggle("!#$", isOn: $symbols)
+                Spacer()
+                Button("Use Password") {
+                    onUse(password)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+            }
+            .toggleStyle(.checkbox)
+            .font(.callout)
+        }
+        .padding(14)
+        .frame(width: 340)
+        .onAppear(perform: regenerate)
+        .onChange(of: length) { _, _ in regenerate() }
+        .onChange(of: upper) { _, _ in regenerate() }
+        .onChange(of: digits) { _, _ in regenerate() }
+        .onChange(of: symbols) { _, _ in regenerate() }
+    }
+
+    private var lengthBinding: Binding<Double> {
+        Binding(
+            get: { Double(length) },
+            set: { length = Int($0) }
+        )
+    }
+
+    private func regenerate() {
+        password = generatePassword(
+            length: UInt32(clamping: length),
+            upper: upper,
+            digits: digits,
+            symbols: symbols
+        )
     }
 }
 

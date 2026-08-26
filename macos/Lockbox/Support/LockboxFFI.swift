@@ -465,6 +465,22 @@ fileprivate final class UniffiHandleMap<T>: @unchecked Sendable {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
+    typealias FfiType = UInt32
+    typealias SwiftType = UInt32
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt32 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterBool : FfiConverter {
     typealias FfiType = Int8
     typealias SwiftType = Bool
@@ -564,6 +580,8 @@ public protocol VaultProtocol: AnyObject, Sendable {
     func disableDeviceKey() throws 
     
     func enrollDeviceKey(deviceKey: Data) throws 
+    
+    func exportBackup(destination: String) throws 
     
     func generateRecoveryCode() throws  -> String
     
@@ -689,6 +707,15 @@ open func enrollDeviceKey(deviceKey: Data)throws   {try rustCallWithError(FfiCon
     uniffi_lockbox_ffi_fn_method_vault_enroll_device_key(
             self.uniffiCloneHandle(),
         FfiConverterData.lower(deviceKey),uniffiCallStatus
+    )
+}
+}
+    
+open func exportBackup(destination: String)throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_export_backup(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(destination),uniffiCallStatus
     )
 }
 }
@@ -1551,6 +1578,17 @@ fileprivate struct FfiConverterSequenceTypeSecretSummary: FfiConverterRustBuffer
         return seq
     }
 }
+public func generatePassword(length: UInt32, upper: Bool, digits: Bool, symbols: Bool) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_func_generate_password(
+        FfiConverterUInt32.lower(length),
+        FfiConverterBool.lower(upper),
+        FfiConverterBool.lower(digits),
+        FfiConverterBool.lower(symbols),uniffiCallStatus
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -1567,6 +1605,9 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
+    if (uniffi_lockbox_ffi_checksum_func_generate_password() != 60940) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_lockbox_ffi_checksum_method_vault_change_password() != 53689) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -1580,6 +1621,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_lockbox_ffi_checksum_method_vault_enroll_device_key() != 3516) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_lockbox_ffi_checksum_method_vault_export_backup() != 63018) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_lockbox_ffi_checksum_method_vault_generate_recovery_code() != 36105) {

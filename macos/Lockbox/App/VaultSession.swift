@@ -12,6 +12,10 @@ final class VaultSession {
         vault = try Vault.open(path: path)
     }
 
+    func close() {
+        vault = nil
+    }
+
     func require() throws -> Vault {
         guard let vault else {
             throw VaultError.Internal(reason: String(localized: "Vault is not open."))

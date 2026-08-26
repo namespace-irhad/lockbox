@@ -8,6 +8,8 @@ struct AuthView: View {
     @FocusState private var passwordFocused: Bool
     @State private var submitted = false
 
+    private let fieldWidth: CGFloat = 300
+
     private var isSetup: Bool { security.stage == .setup }
 
     private var canSubmit: Bool {
@@ -23,98 +25,73 @@ struct AuthView: View {
     }
 
     var body: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: 0) {
             Spacer()
 
-            Image(nsImage: NSApp.applicationIconImage)
-                .resizable()
-                .frame(width: 84, height: 84)
+            VStack(spacing: 14) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .frame(width: 64, height: 64)
 
-            VStack(spacing: 6) {
                 Text(isSetup ? String(localized: "Create your vault") : String(localized: "Unlock Lockbox"))
-                    .font(.title2.weight(.semibold))
-                Text(
-                    isSetup
-                        ? String(localized: "Pick a master password. It is never stored.")
-                        : String(localized: "Enter your master password to continue.")
-                )
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 320)
-            }
-
-            VStack(spacing: 10) {
-                SecureField("Master password", text: $password)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 280)
-                    .focused($passwordFocused)
-                    .onSubmit(submit)
-                    .disabled(appState.isBusy)
+                    .font(.title3.weight(.semibold))
 
                 if isSetup {
+                    Text("Pick a master password. It is never stored.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: fieldWidth)
+                        .padding(.bottom, 2)
+                }
+
+                passwordField
+
+                if isSetup {
+                    confirmField
                     PasswordStrengthMeter(password: password)
-                    SecureField("Confirm password", text: $confirm)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 280)
-                        .onSubmit(submit)
-                        .disabled(appState.isBusy)
+                        .frame(width: fieldWidth)
                     if !confirm.isEmpty, confirm != password {
                         Text("Passwords do not match.")
                             .font(.caption)
                             .foregroundStyle(.red)
-                            .frame(width: 280, alignment: .leading)
+                            .frame(width: fieldWidth, alignment: .leading)
                     }
-                }
-            }
-
-            if let errorMessage = appState.errorMessage {
-                Text(errorMessage)
-                    .foregroundStyle(.red)
-                    .font(.callout)
-            }
-
-            Button {
-                submit()
-            } label: {
-                HStack(spacing: 8) {
-                    if appState.isBusy {
-                        ProgressView()
-                            .controlSize(.small)
+                    Button {
+                        submit()
+                    } label: {
+                        HStack(spacing: 8) {
+                            if appState.isBusy {
+                                ProgressView()
+                                    .controlSize(.small)
+                            }
+                            Text(appState.isBusy ? String(localized: "Creating…") : String(localized: "Create Vault"))
+                        }
+                        .frame(minWidth: 110)
                     }
-                    Text(buttonTitle)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!canSubmit)
+                    .padding(.top, 6)
                 }
-                .frame(minWidth: 110)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .keyboardShortcut(.defaultAction)
-            .disabled(!canSubmit)
 
-            if biometricsReady {
-                Button {
-                    security.unlockWithBiometrics()
-                } label: {
-                    Label("Unlock with Touch ID", systemImage: "touchid")
+                if let errorMessage = appState.errorMessage {
+                    Text(errorMessage)
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: fieldWidth + 40)
                 }
-                .buttonStyle(.bordered)
-                .disabled(appState.isBusy)
-            }
-
-            if !isSetup {
-                Button("Forgot password? Use recovery key") {
-                    appState.errorMessage = nil
-                    security.activeSheet = .recoveryUnlock
-                }
-                .buttonStyle(.borderless)
-                .font(.callout)
-                .foregroundStyle(.secondary)
             }
 
             Spacer()
-            Spacer()
+
+            footer
+                .padding(.bottom, 20)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(32)
+        .padding(.horizontal, 32)
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
             passwordFocused = true
@@ -135,11 +112,106 @@ struct AuthView: View {
         }
     }
 
-    private var buttonTitle: String {
-        if appState.isBusy {
-            return isSetup ? String(localized: "Creating…") : String(localized: "Unlocking…")
+    private var passwordField: some View {
+        HStack(spacing: 2) {
+            SecureField("Master password", text: $password)
+                .textFieldStyle(.plain)
+                .focused($passwordFocused)
+                .onSubmit(submit)
+                .disabled(appState.isBusy)
+                .padding(.leading, 12)
+
+            if appState.isBusy {
+                ProgressView()
+                    .controlSize(.small)
+                    .padding(.trailing, 10)
+            } else {
+                if biometricsReady {
+                    Button {
+                        security.unlockWithBiometrics()
+                    } label: {
+                        Image(systemName: "touchid")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(.pink)
+                            .frame(width: 28, height: 28)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Unlock with Touch ID")
+                }
+                if !isSetup {
+                    Button(action: submit) {
+                        Image(systemName: "arrow.right.circle.fill")
+                            .font(.system(size: 21))
+                            .foregroundStyle(
+                                canSubmit
+                                    ? Color.accentColor
+                                    : Color(nsColor: .tertiaryLabelColor)
+                            )
+                            .frame(width: 28, height: 28)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canSubmit)
+                    .padding(.trailing, 4)
+                }
+            }
         }
-        return isSetup ? String(localized: "Create Vault") : String(localized: "Unlock")
+        .frame(width: fieldWidth, height: 38)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Color(nsColor: .textBackgroundColor))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(
+                    passwordFocused
+                        ? Color.accentColor.opacity(0.7)
+                        : Color(nsColor: .separatorColor).opacity(0.65),
+                    lineWidth: passwordFocused ? 1.5 : 1
+                )
+        )
+    }
+
+    private var confirmField: some View {
+        SecureField("Confirm password", text: $confirm)
+            .textFieldStyle(.plain)
+            .onSubmit(submit)
+            .disabled(appState.isBusy)
+            .padding(.horizontal, 12)
+            .frame(width: fieldWidth, height: 38)
+            .background(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(Color(nsColor: .textBackgroundColor))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
+            )
+    }
+
+    private var footer: some View {
+        HStack(spacing: 10) {
+            if !isSetup {
+                Button("Forgot password? Use recovery key") {
+                    appState.errorMessage = nil
+                    security.activeSheet = .recoveryUnlock
+                }
+                Text("·")
+                    .foregroundStyle(.tertiary)
+            }
+            Button("Restore from Backup…") {
+                NSApp.sendAction(
+                    #selector(MainWindowController.restoreVault(_:)),
+                    to: nil,
+                    from: nil
+                )
+            }
+            .disabled(appState.isBusy)
+        }
+        .buttonStyle(.plain)
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
 
     private func submit() {

@@ -89,6 +89,17 @@
         }
       }
     },
+    "About %lld bits of entropy": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otprilike %lld bita entropije"
+          }
+        }
+      }
+    },
     "About Lockbox": {
       "extractionState": "manual",
       "localizations": {
@@ -162,6 +173,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Automatsko zaključavanje nakon"
+          }
+        }
+      }
+    },
+    "Back Up Vault…": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Napravi sigurnosnu kopiju…"
+          }
+        }
+      }
+    },
+    "Backup Failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sigurnosna kopija nije uspjela"
+          }
+        }
+      }
+    },
+    "Backup Saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sigurnosna kopija sačuvana"
           }
         }
       }
@@ -705,6 +749,17 @@
         }
       }
     },
+    "Generate Password": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generiši lozinku"
+          }
+        }
+      }
+    },
     "Generate Recovery Key…": {
       "extractionState": "manual",
       "localizations": {
@@ -800,6 +855,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kasnije"
+          }
+        }
+      }
+    },
+    "Length": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dužina"
           }
         }
       }
@@ -1156,6 +1222,17 @@
         }
       }
     },
+    "Regenerate": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponovo generiši"
+          }
+        }
+      }
+    },
     "Regenerate Recovery Key…": {
       "extractionState": "manual",
       "localizations": {
@@ -1207,6 +1284,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preimenuj…"
+          }
+        }
+      }
+    },
+    "Restore": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vrati"
+          }
+        }
+      }
+    },
+    "Restore from Backup…": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vrati iz sigurnosne kopije…"
+          }
+        }
+      }
+    },
+    "Restore from this backup?": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vratiti iz ove sigurnosne kopije?"
           }
         }
       }
@@ -1453,6 +1563,17 @@
         }
       }
     },
+    "That file is not a Lockbox vault backup.": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taj fajl nije Lockbox sigurnosna kopija trezora."
+          }
+        }
+      }
+    },
     "That recovery key is not valid.": {
       "extractionState": "manual",
       "localizations": {
@@ -1471,6 +1592,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ta tajna više ne postoji."
+          }
+        }
+      }
+    },
+    "The encrypted backup unlocks with your current master password or recovery key. Store it on another disk or drive.": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Šifrirana sigurnosna kopija otključava se trenutnom glavnom lozinkom ili ključem za oporavak. Pohrani je na drugi disk ili drive."
           }
         }
       }
@@ -1706,6 +1838,17 @@
         }
       }
     },
+    "Use Password": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koristi lozinku"
+          }
+        }
+      }
+    },
     "Use at least %lld characters.": {
       "extractionState": "manual",
       "localizations": {
@@ -1823,6 +1966,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trenutni ključ za oporavak odmah prestaje važiti."
+          }
+        }
+      }
+    },
+    "Your current vault is kept beside the restored one as a safety copy. The restored vault unlocks with its own master password or recovery key.": {
+      "extractionState": "manual",
+      "localizations": {
+        "bs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trenutni trezor ostaje sačuvan pored vraćenog kao sigurnosna kopija. Vraćeni trezor otključava se svojom glavnom lozinkom ili ključem za oporavak."
           }
         }
       }

@@ -6,6 +6,7 @@ struct SecretEditorView: View {
     @ObservedObject var library: SecretLibraryStore
     @ObservedObject var clipboard: ClipboardService
     @State private var revealedFieldId: UUID?
+    @State private var trashHovering = false
     @State private var focusedFieldId: UUID?
     @State private var expandedFieldId: UUID?
     @State private var showingPaste = false
@@ -170,16 +171,18 @@ struct SecretEditorView: View {
                 Image(systemName: "trash")
             }
             .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(trashHovering ? .red : .secondary)
+            .onHover { trashHovering = $0 }
             .help("Delete Secret")
 
-            if editor.isDirty {
-                Button("Save") {
-                    appState.saveCurrentDraft()
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
+            Button("Save") {
+                appState.saveCurrentDraft()
             }
+            .buttonStyle(.borderedProminent)
+            .disabled(
+                !editor.isDirty
+                    || editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty
+            )
         }
     }
 
@@ -423,6 +426,7 @@ struct SecretEditorView: View {
                             onRemove: {
                                 editor.draft.fields.removeAll { $0.id == field.id }
                             },
+                            onCopyText: { appState.copyTransient($0) },
                             onFocusChange: { focused in
                                 handleFieldFocus(field.id, focused: focused)
                             }

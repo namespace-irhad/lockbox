@@ -10,6 +10,7 @@ name = "lockbox_ffi"
 crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
+lockbox_crypto = { path = "../crypto" }
 lockbox_core = { path = "../core" }
 parking_lot.workspace = true
 thiserror.workspace = true

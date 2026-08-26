@@ -9,24 +9,8 @@ struct SecretTextSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Text("Paste")
-                    .font(.headline)
-                Spacer()
-                Button(copied ? String(localized: "Copied") : String(localized: "Copy")) {
-                    onCopy()
-                }
-                .disabled(text.isEmpty)
-                Button("Cancel") {
-                    dismiss()
-                }
-                .keyboardShortcut(.cancelAction)
-                Button("Apply") {
-                    onApply()
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
+            Text("Paste")
+                .font(.headline)
             ZStack(alignment: .topLeading) {
                 TextEditor(text: $text)
                     .font(.system(.body, design: .monospaced))
@@ -49,8 +33,26 @@ struct SecretTextSheet: View {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
             )
+
+            HStack(spacing: 12) {
+                Button(copied ? String(localized: "Copied") : String(localized: "Copy")) {
+                    onCopy()
+                }
+                .disabled(text.isEmpty)
+                Spacer()
+                Button("Cancel") {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+                Button("Apply") {
+                    onApply()
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
         }
-        .padding(20)
+        .padding(24)
         .frame(minWidth: 620, minHeight: 420)
     }
 }
@@ -63,19 +65,9 @@ struct FieldExpandSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Text(field.name.isEmpty ? String(localized: "Value") : field.name)
-                    .font(.headline)
-                    .lineLimit(1)
-                Spacer()
-                Button(copied ? String(localized: "Copied") : String(localized: "Copy")) {
-                    onCopy()
-                }
-                Button("Done") {
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
-            }
+            Text(field.name.isEmpty ? String(localized: "Value") : field.name)
+                .font(.headline)
+                .lineLimit(1)
             TextEditor(text: $field.value)
                 .font(.system(.body, design: .monospaced))
                 .scrollContentBackground(.hidden)
@@ -89,8 +81,20 @@ struct FieldExpandSheet: View {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 1)
                 )
+
+            HStack(spacing: 12) {
+                Button(copied ? String(localized: "Copied") : String(localized: "Copy")) {
+                    onCopy()
+                }
+                Spacer()
+                Button("Done") {
+                    dismiss()
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+            }
         }
-        .padding(20)
+        .padding(24)
         .frame(minWidth: 560, minHeight: 380)
     }
 }

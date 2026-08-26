@@ -10,6 +10,7 @@ final class AppState: ObservableObject {
 
     let clipboard = ClipboardService()
     let session = VaultSession()
+    private(set) var vaultPath = ""
     private(set) var security: SecurityStore!
     private(set) var library: SecretLibraryStore!
     private(set) var editor: EditorStore!
@@ -36,7 +37,8 @@ final class AppState: ObservableObject {
                 in: .userDomainMask
             )[0].appendingPathComponent("Lockbox", isDirectory: true)
             try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
-            try session.open(path: support.appendingPathComponent("vault.db").path)
+            vaultPath = support.appendingPathComponent("vault.db").path
+            try session.open(path: vaultPath)
             try security.refreshStage()
         } catch {
             errorMessage = VaultSession.message(for: error)
@@ -160,6 +162,80 @@ final class AppState: ObservableObject {
 
     func handleTermination() {
         clipboard.clearIfOurs()
+    }
+
+    func exportBackup(to url: URL) {
+        session.perform {
+            try self.session.require().exportBackup(destination: url.path)
+        }
+        if let errorMessage {
+            MacAlerts.info(
+                title: String(localized: "Backup Failed"),
+                message: errorMessage
+            )
+        } else {
+            MacAlerts.info(
+                title: String(localized: "Backup Saved"),
+                message: String(localized: "The encrypted backup unlocks with your current master password or recovery key. Store it on another disk or drive.")
+            )
+        }
+    }
+
+    func restoreBackup(from url: URL) {
+        guard security.stage != .unlocked, !isBusy else { return }
+        do {
+            try validateBackup(at: url)
+        } catch {
+            errorMessage = String(localized: "That file is not a Lockbox vault backup.")
+            return
+        }
+        guard MacAlerts.confirmRestore() else { return }
+        let fm = FileManager.default
+        let stamp = Int(Date().timeIntervalSince1970 * 1000)
+        var movedSuffixes: [String] = []
+        do {
+            session.close()
+            for suffix in ["", "-wal", "-shm"] {
+                let current = vaultPath + suffix
+                if fm.fileExists(atPath: current) {
+                    try fm.moveItem(
+                        atPath: current,
+                        toPath: vaultPath + ".pre-restore-\(stamp)" + suffix
+                    )
+                    movedSuffixes.append(suffix)
+                }
+            }
+            try fm.copyItem(atPath: url.path, toPath: vaultPath)
+            try session.open(path: vaultPath)
+            try security.refreshStage()
+            errorMessage = nil
+        } catch {
+            errorMessage = VaultSession.message(for: error)
+            try? fm.removeItem(atPath: vaultPath)
+            for suffix in movedSuffixes {
+                try? fm.moveItem(
+                    atPath: vaultPath + ".pre-restore-\(stamp)" + suffix,
+                    toPath: vaultPath + suffix
+                )
+            }
+            try? session.open(path: vaultPath)
+            try? security.refreshStage()
+        }
+    }
+
+    private func validateBackup(at url: URL) throws {
+        defer {
+            let base = url.path
+            let lockPath = (base as NSString).deletingPathExtension + ".db.lock"
+            for artifact in [base + "-wal", base + "-shm", lockPath] {
+                try? FileManager.default.removeItem(atPath: artifact)
+            }
+        }
+        let probe = try Vault.open(path: url.path)
+        let status = try probe.status()
+        guard status.initialized else {
+            throw VaultError.NotInitialized
+        }
     }
 
     func copyField(_ field: EditorField) {
