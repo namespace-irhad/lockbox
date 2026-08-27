@@ -106,19 +106,11 @@ struct SecretEditorView: View {
             )
         }
         .sheet(item: $largeTypeField) { field in
-            LargeTypeSheet(
-                name: field.name.isEmpty ? String(localized: "Value") : field.name,
-                value: field.value,
-                onDismiss: { largeTypeField = nil }
-            )
+            LargeTypeSheet(name: field.displayName, value: field.value)
         }
         .sheet(isPresented: $editor.showingHistory) {
             if let id = library.selected?.id {
-                HistorySheet(
-                    appState: appState,
-                    secretId: id,
-                    onClose: { editor.showingHistory = false }
-                )
+                HistorySheet(appState: appState, secretId: id)
             }
         }
         .onDisappear {
@@ -140,34 +132,33 @@ struct SecretEditorView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
             .contextMenu {
-                Button("New Secret") {
-                    appState.newSecret()
-                }
-                Menu("New From Template") {
-                    ForEach(SecretType.all, id: \.self) { type in
-                        Button(type.singular) {
-                            appState.newSecret(type: type)
-                        }
-                    }
-                }
+                NewSecretMenuItems(appState: appState)
             }
     }
 
     private var editorContent: some View {
         VStack(alignment: .leading, spacing: 0) {
             if isTrashed {
-                trashBanner
+                banner(
+                    symbol: "trash",
+                    text: "This secret is in the Trash.",
+                    actionTitle: "Restore",
+                    action: { appState.restoreFromTrash() }
+                )
             } else if isArchived {
-                archiveBanner
+                banner(
+                    symbol: "archivebox",
+                    text: "This secret is archived.",
+                    actionTitle: "Unarchive",
+                    action: { appState.unarchiveSecret() }
+                )
             }
             VStack(alignment: .leading, spacing: 16) {
                 if let errorMessage = appState.errorMessage {
                     ErrorText(message: errorMessage)
                 }
                 header
-                metadata
-                    .disabled(isTrashed)
-                linkRow
+                EditorMetadataSection(editor: editor, library: library)
                     .disabled(isTrashed)
             }
             .padding(.horizontal, 24)
@@ -210,34 +201,20 @@ struct SecretEditorView: View {
         }
     }
 
-    private var archiveBanner: some View {
+    private func banner(
+        symbol: String,
+        text: LocalizedStringKey,
+        actionTitle: LocalizedStringKey,
+        action: @escaping () -> Void
+    ) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: "archivebox")
+            Image(systemName: symbol)
                 .foregroundStyle(.secondary)
-            Text("This secret is archived.")
+            Text(text)
                 .font(.callout)
             Spacer()
-            Button("Unarchive") {
-                appState.unarchiveSecret()
-            }
-            .controlSize(.small)
-        }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 10)
-        .background(Color(nsColor: .quaternarySystemFill))
-    }
-
-    private var trashBanner: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "trash")
-                .foregroundStyle(.secondary)
-            Text("This secret is in the Trash.")
-                .font(.callout)
-            Spacer()
-            Button("Restore") {
-                appState.restoreFromTrash()
-            }
-            .controlSize(.small)
+            Button(actionTitle, action: action)
+                .controlSize(.small)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 10)
@@ -300,138 +277,9 @@ struct SecretEditorView: View {
         }
     }
 
-    private var metadata: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 16) {
-                typeColumn
-                environmentColumn
-                folderColumn
-            }
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 16) {
-                    typeColumn
-                    environmentColumn
-                }
-                folderColumn
-            }
-        }
-    }
-
-    private var typeColumn: some View {
-        metaColumn("Type") {
-            Picker("Type", selection: $editor.draft.secretType) {
-                ForEach(SecretType.all, id: \.self) { type in
-                    Text(type.singular).tag(type)
-                }
-            }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .fixedSize()
-        }
-    }
-
-    private var environmentColumn: some View {
-        metaColumn("Environment") {
-            Picker("Environment", selection: $editor.draft.environment) {
-                Text("Dev").tag(Environment.development)
-                Text("Staging").tag(Environment.staging)
-                Text("Prod").tag(Environment.production)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 180)
-        }
-    }
-
-    private var folderColumn: some View {
-        metaColumn("Folder") {
-            HStack(spacing: 2) {
-                Picker("Folder", selection: $editor.draft.project) {
-                    ForEach(folderOptions, id: \.self) { folder in
-                        Text(folder).tag(folder)
-                    }
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .fixedSize()
-                FieldIconButton(systemName: "plus", help: "New Folder…") {
-                    if let name = MacAlerts.promptText(
-                        title: String(localized: "New Folder"),
-                        message: String(localized: "Name the folder."),
-                        initial: ""
-                    ) {
-                        library.addFolder(name)
-                        editor.draft.project = name
-                    }
-                }
-            }
-        }
-    }
-
-    private var linkRow: some View {
-        HStack(alignment: .top, spacing: 16) {
-            metaColumn("URL") {
-                HStack(spacing: 2) {
-                    AdornedField {
-                        TextField("https://…", text: $editor.draft.url)
-                            .font(.system(.callout, design: .monospaced))
-                    } trailing: {
-                        EmptyView()
-                    }
-                    .frame(width: 260)
-                    if let target = openableURL {
-                        FieldIconButton(systemName: "arrow.up.right.square", help: "Open URL") {
-                            NSWorkspace.shared.open(target)
-                        }
-                    }
-                }
-            }
-            metaColumn("Expires") {
-                Menu {
-                    Button("Never") { setExpiry(days: nil) }
-                    Divider()
-                    Button("In 30 days") { setExpiry(days: 30) }
-                    Button("In 60 days") { setExpiry(days: 60) }
-                    Button("In 90 days") { setExpiry(days: 90) }
-                    Button("In 1 year") { setExpiry(days: 365) }
-                } label: {
-                    Text(expiryLabel)
-                }
-                .fixedSize()
-            }
-        }
-    }
-
-    private var openableURL: URL? {
-        let raw = editor.draft.url.trimmingCharacters(in: .whitespaces)
-        guard !raw.isEmpty else { return nil }
-        let candidate = raw.contains("://") ? raw : "https://" + raw
-        guard let url = URL(string: candidate), url.host() != nil else { return nil }
-        return url
-    }
-
-    private var expiryLabel: String {
-        guard let expires = editor.draft.expiresAt else {
-            return String(localized: "Never")
-        }
-        return DisplayDate.parse(expires).map { date in
-            date.formatted(date: .abbreviated, time: .omitted)
-        } ?? expires
-    }
-
-    private func setExpiry(days: Int?) {
-        guard let days else {
-            editor.draft.expiresAt = nil
-            return
-        }
-        editor.draft.expiresAt = ISO8601DateFormatter().string(
-            from: Date().addingTimeInterval(Double(days) * 86_400)
-        )
-    }
-
     private var notesSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeader("Notes") {
+            sectionHeader(String(localized: "Notes")) {
                 EmptyView()
             }
             ZStack(alignment: .topLeading) {
@@ -449,25 +297,6 @@ struct SecretEditorView: View {
             }
             .frame(minHeight: 64, maxHeight: 120)
             .bezel()
-        }
-    }
-
-    private var folderOptions: [String] {
-        var options = library.folders
-        if !options.contains(editor.draft.project) {
-            options.append(editor.draft.project)
-            options.sort { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
-        }
-        return options
-    }
-
-    private func metaColumn(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .tracking(0.4)
-                .foregroundStyle(.secondary)
-            content()
         }
     }
 
@@ -494,12 +323,7 @@ struct SecretEditorView: View {
     }
 
     private func copyBody() {
-        appState.copyTransient(
-            editor.draft.body,
-            label: editor.draft.secretType == .sshKey
-                ? String(localized: "Private Key")
-                : String(localized: "Content")
-        )
+        appState.copyTransient(editor.draft.body, label: editor.draft.secretType.bodyLabel)
         bodyCopied = true
         DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {
             bodyCopied = false
@@ -507,7 +331,7 @@ struct SecretEditorView: View {
     }
 
     private func sectionHeader(
-        _ title: LocalizedStringKey,
+        _ title: String,
         @ViewBuilder icons: () -> some View
     ) -> some View {
         HStack(spacing: 2) {
@@ -523,7 +347,7 @@ struct SecretEditorView: View {
 
     private var bodyEditor: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeader(editor.draft.secretType == .sshKey ? "Private Key" : "Content") {
+            sectionHeader(editor.draft.secretType.bodyLabel) {
                 FieldIconButton(
                     systemName: editor.draft.bodyHidden ? "lock.fill" : "lock.open",
                     help: editor.draft.bodyHidden ? "Hidden by default" : "Visible by default"
@@ -572,9 +396,7 @@ struct SecretEditorView: View {
                 } else {
                     MonospacedTextEditor(
                         text: $editor.draft.body,
-                        placeholder: editor.draft.secretType == .sshKey
-                            ? String(localized: "Paste a private key…")
-                            : String(localized: "Paste a .env file…"),
+                        placeholder: editor.draft.secretType.bodyPlaceholder,
                         focus: $bodyFocused
                     )
                     .transition(.opacity)
@@ -609,7 +431,7 @@ struct SecretEditorView: View {
 
     private var fieldsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("Fields") {
+            sectionHeader(String(localized: "Fields")) {
                 FieldIconButton(systemName: "doc.on.clipboard", help: "Paste values…") {
                     let hasValues = editor.draft.fields.contains { !$0.value.isEmpty }
                     pasteText = hasValues ? EnvFormat.encode(editor.draft.fields) : ""

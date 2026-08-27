@@ -1,10 +1,5 @@
 uniffi::setup_scaffolding!("lockbox");
 
-#[uniffi::export]
-pub fn generate_password(length: u32, upper: bool, digits: bool, symbols: bool) -> String {
-    lockbox_crypto::generate_password(length, upper, digits, symbols)
-}
-
 use lockbox_core::{
     CoreError, Environment as CoreEnvironment, Secret as CoreSecret, SecretDraft as CoreDraft,
     SecretField as CoreField, SecretSummary as CoreSummary, SecretType as CoreType,
@@ -14,6 +9,11 @@ use parking_lot::Mutex;
 use std::sync::Arc;
 use thiserror::Error;
 use zeroize::Zeroizing;
+
+#[uniffi::export]
+pub fn generate_password(length: u32, upper: bool, digits: bool, symbols: bool) -> String {
+    lockbox_crypto::generate_password(length, upper, digits, symbols)
+}
 
 #[derive(Debug, Clone, uniffi::Enum)]
 pub enum SecretType {
@@ -297,30 +297,24 @@ pub struct Vault {
 impl Vault {
     #[uniffi::constructor]
     pub fn open(path: String) -> Result<Arc<Self>, VaultError> {
-        let service = VaultService::open(path).map_err(VaultError::from)?;
+        let service = VaultService::open(path)?;
         Ok(Arc::new(Self {
             inner: Mutex::new(service),
         }))
     }
 
     pub fn status(&self) -> Result<VaultStatus, VaultError> {
-        Ok(self.inner.lock().status().map_err(VaultError::from)?.into())
+        Ok(self.inner.lock().status()?.into())
     }
 
     pub fn create(&self, password: String) -> Result<(), VaultError> {
         let password = Zeroizing::new(password);
-        self.inner
-            .lock()
-            .create(&password)
-            .map_err(VaultError::from)
+        Ok(self.inner.lock().create(&password)?)
     }
 
     pub fn unlock(&self, password: String) -> Result<(), VaultError> {
         let password = Zeroizing::new(password);
-        self.inner
-            .lock()
-            .unlock(&password)
-            .map_err(VaultError::from)
+        Ok(self.inner.lock().unlock(&password)?)
     }
 
     pub fn lock(&self) {
@@ -329,84 +323,54 @@ impl Vault {
 
     pub fn unlock_with_recovery(&self, code: String) -> Result<(), VaultError> {
         let code = Zeroizing::new(code);
-        self.inner
-            .lock()
-            .unlock_with_recovery(&code)
-            .map_err(VaultError::from)
+        Ok(self.inner.lock().unlock_with_recovery(&code)?)
     }
 
     pub fn unlock_with_device_key(&self, device_key: Vec<u8>) -> Result<(), VaultError> {
         let device_key = Zeroizing::new(device_key);
-        self.inner
-            .lock()
-            .unlock_with_device_key(&device_key)
-            .map_err(VaultError::from)
+        Ok(self.inner.lock().unlock_with_device_key(&device_key)?)
     }
 
     pub fn export_backup(&self, destination: String) -> Result<(), VaultError> {
-        self.inner
-            .lock()
-            .export_backup(&destination)
-            .map_err(VaultError::from)
+        Ok(self.inner.lock().export_backup(&destination)?)
     }
 
     pub fn generate_recovery_code(&self) -> Result<String, VaultError> {
-        self.inner
-            .lock()
-            .generate_recovery_code()
-            .map_err(VaultError::from)
+        Ok(self.inner.lock().generate_recovery_code()?)
     }
 
     pub fn enroll_device_key(&self, device_key: Vec<u8>) -> Result<(), VaultError> {
         let device_key = Zeroizing::new(device_key);
-        self.inner
-            .lock()
-            .enroll_device_key(&device_key)
-            .map_err(VaultError::from)
+        Ok(self.inner.lock().enroll_device_key(&device_key)?)
     }
 
     pub fn disable_device_key(&self) -> Result<(), VaultError> {
-        self.inner
-            .lock()
-            .disable_device_key()
-            .map_err(VaultError::from)
+        Ok(self.inner.lock().disable_device_key()?)
     }
 
     pub fn change_password(&self, current: String, new: String) -> Result<(), VaultError> {
         let current = Zeroizing::new(current);
         let new = Zeroizing::new(new);
-        self.inner
-            .lock()
-            .change_password(&current, &new)
-            .map_err(VaultError::from)
+        Ok(self.inner.lock().change_password(&current, &new)?)
     }
 
     pub fn reset_password(&self, new: String) -> Result<(), VaultError> {
         let new = Zeroizing::new(new);
-        self.inner
-            .lock()
-            .reset_password(&new)
-            .map_err(VaultError::from)
+        Ok(self.inner.lock().reset_password(&new)?)
     }
 
     pub fn list_secrets(&self) -> Result<Vec<SecretSummary>, VaultError> {
         Ok(self
             .inner
             .lock()
-            .list_secrets()
-            .map_err(VaultError::from)?
+            .list_secrets()?
             .into_iter()
             .map(Into::into)
             .collect())
     }
 
     pub fn get_secret(&self, id: String) -> Result<Secret, VaultError> {
-        Ok(self
-            .inner
-            .lock()
-            .get_secret(&id)
-            .map_err(VaultError::from)?
-            .into())
+        Ok(self.inner.lock().get_secret(&id)?.into())
     }
 
     pub fn save_secret(&self, draft: SecretDraft) -> Result<Secret, VaultError> {
@@ -421,92 +385,64 @@ impl Vault {
             url: draft.url,
             expires_at: draft.expires_at,
         };
-        Ok(self
-            .inner
-            .lock()
-            .save_secret(core_draft)
-            .map_err(VaultError::from)?
-            .into())
+        Ok(self.inner.lock().save_secret(core_draft)?.into())
     }
 
     pub fn delete_secret(&self, id: String) -> Result<(), VaultError> {
-        self.inner
-            .lock()
-            .delete_secret(&id)
-            .map_err(VaultError::from)
+        Ok(self.inner.lock().delete_secret(&id)?)
     }
 
     pub fn list_trash(&self) -> Result<Vec<SecretSummary>, VaultError> {
         Ok(self
             .inner
             .lock()
-            .list_trash()
-            .map_err(VaultError::from)?
+            .list_trash()?
             .into_iter()
             .map(Into::into)
             .collect())
     }
 
     pub fn restore_secret(&self, id: String) -> Result<(), VaultError> {
-        self.inner
-            .lock()
-            .restore_secret(&id)
-            .map_err(VaultError::from)
+        Ok(self.inner.lock().restore_secret(&id)?)
     }
 
     pub fn list_archive(&self) -> Result<Vec<SecretSummary>, VaultError> {
         Ok(self
             .inner
             .lock()
-            .list_archive()
-            .map_err(VaultError::from)?
+            .list_archive()?
             .into_iter()
             .map(Into::into)
             .collect())
     }
 
     pub fn archive_secret(&self, id: String) -> Result<(), VaultError> {
-        self.inner
-            .lock()
-            .archive_secret(&id)
-            .map_err(VaultError::from)
+        Ok(self.inner.lock().archive_secret(&id)?)
     }
 
     pub fn unarchive_secret(&self, id: String) -> Result<(), VaultError> {
-        self.inner
-            .lock()
-            .unarchive_secret(&id)
-            .map_err(VaultError::from)
+        Ok(self.inner.lock().unarchive_secret(&id)?)
     }
 
     pub fn delete_forever(&self, id: String) -> Result<(), VaultError> {
-        self.inner
-            .lock()
-            .delete_forever(&id)
-            .map_err(VaultError::from)
+        Ok(self.inner.lock().delete_forever(&id)?)
     }
 
     pub fn empty_trash(&self) -> Result<u32, VaultError> {
-        self.inner.lock().empty_trash().map_err(VaultError::from)
+        Ok(self.inner.lock().empty_trash()?)
     }
 
     pub fn list_versions(&self, id: String) -> Result<Vec<SecretVersion>, VaultError> {
         Ok(self
             .inner
             .lock()
-            .list_versions(&id)
-            .map_err(VaultError::from)?
+            .list_versions(&id)?
             .into_iter()
             .map(Into::into)
             .collect())
     }
 
     pub fn restore_version(&self, id: String, version: u32) -> Result<Secret, VaultError> {
-        Ok(self
-            .inner
-            .lock()
-            .restore_version(&id, version)
-            .map_err(VaultError::from)?
-            .into())
+        Ok(self.inner.lock().restore_version(&id, version)?.into())
     }
 }

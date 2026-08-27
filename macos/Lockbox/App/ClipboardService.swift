@@ -50,24 +50,16 @@ final class ClipboardService: ObservableObject {
             copiedAll = true
         }
         let seconds = Self.clearSeconds
-        clearTimer?.invalidate()
-        flashTimer?.invalidate()
         if seconds > 0 {
-            clearTimer = Timer.scheduledTimer(
-                withTimeInterval: TimeInterval(seconds),
-                repeats: false
-            ) { [weak self] _ in
-                DispatchQueue.main.async { self?.clearIfOurs() }
+            schedule(&clearTimer, after: TimeInterval(seconds)) { [weak self] in
+                self?.clearIfOurs()
             }
+        } else {
+            clearTimer?.invalidate()
         }
-        flashTimer = Timer.scheduledTimer(
-            withTimeInterval: Self.flashSeconds,
-            repeats: false
-        ) { [weak self] _ in
-            DispatchQueue.main.async {
-                self?.copiedFieldId = nil
-                self?.copiedAll = false
-            }
+        schedule(&flashTimer, after: Self.flashSeconds) { [weak self] in
+            self?.copiedFieldId = nil
+            self?.copiedAll = false
         }
         showToast(Toast(label: label, clearSeconds: seconds))
     }
@@ -84,12 +76,19 @@ final class ClipboardService: ObservableObject {
 
     private func showToast(_ value: Toast) {
         toast = value
-        toastTimer?.invalidate()
-        toastTimer = Timer.scheduledTimer(
-            withTimeInterval: Self.toastSeconds,
-            repeats: false
-        ) { [weak self] _ in
-            DispatchQueue.main.async { self?.toast = nil }
+        schedule(&toastTimer, after: Self.toastSeconds) { [weak self] in
+            self?.toast = nil
+        }
+    }
+
+    private func schedule(
+        _ timer: inout Timer?,
+        after seconds: TimeInterval,
+        _ body: @escaping () -> Void
+    ) {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { _ in
+            DispatchQueue.main.async(execute: body)
         }
     }
 }

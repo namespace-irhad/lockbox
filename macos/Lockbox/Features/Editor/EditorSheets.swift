@@ -46,7 +46,7 @@ struct SecretTextSheet: View {
 struct HistorySheet: View {
     let appState: AppState
     let secretId: String
-    let onClose: () -> Void
+    @SwiftUI.Environment(\.dismiss) private var dismiss
     @State private var versions: [SecretVersion] = []
     @State private var loaded = false
 
@@ -56,8 +56,10 @@ struct HistorySheet: View {
                 Text("History")
                     .font(.headline)
                 Spacer()
-                Button("Close", action: onClose)
-                    .keyboardShortcut(.cancelAction)
+                Button("Close") {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
             }
             .padding(20)
 
@@ -130,7 +132,7 @@ struct FieldExpandSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(field.name.isEmpty ? String(localized: "Value") : field.name)
+            Text(field.displayName)
                 .font(.headline)
                 .lineLimit(1)
             MonospacedTextEditor(text: $field.value)

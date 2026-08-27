@@ -51,7 +51,7 @@ final class SecurityStore: ObservableObject {
 
     func createVault(password: String, confirm: String) {
         guard password.count >= AppState.minimumPasswordLength else {
-            appState.errorMessage = String(localized: "Use at least \(AppState.minimumPasswordLength) characters.")
+            appState.errorMessage = AppState.minimumPasswordMessage
             return
         }
         guard password == confirm else {

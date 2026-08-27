@@ -4,7 +4,7 @@ import SwiftUI
 final class StatusItemController: NSObject, NSMenuDelegate {
     static let enabledKey = "menuBarEnabled"
 
-    private final class FieldRef: NSObject {
+    private struct FieldRef {
         enum Kind {
             case field(Int)
             case totp(Int)
@@ -13,11 +13,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
         let secretId: String
         let kind: Kind
-
-        init(secretId: String, kind: Kind) {
-            self.secretId = secretId
-            self.kind = kind
-        }
     }
 
     private let appState: AppState
@@ -134,42 +129,42 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         }
         let fields = secret.fields.map(EditorField.init)
         for (index, field) in fields.enumerated() {
-            let name = field.name.isEmpty ? String(localized: "Value") : field.name
-            menu.addItem(copyItem(
-                title: name,
+            menu.addItem(makeItem(
+                field.displayName,
                 symbol: "square.on.square",
-                ref: FieldRef(secretId: summary.id, kind: .field(index))
+                action: #selector(copyField(_:)),
+                represented: FieldRef(secretId: summary.id, kind: .field(index))
             ))
             if TOTP.config(for: field) != nil {
-                menu.addItem(copyItem(
-                    title: String(localized: "Copy Code"),
+                menu.addItem(makeItem(
+                    String(localized: "Copy Code"),
                     symbol: "clock",
-                    ref: FieldRef(secretId: summary.id, kind: .totp(index))
+                    action: #selector(copyField(_:)),
+                    represented: FieldRef(secretId: summary.id, kind: .totp(index))
                 ))
             }
         }
         if fields.count > 1 {
             menu.addItem(.separator())
-            menu.addItem(copyItem(
-                title: String(localized: "Copy All"),
+            menu.addItem(makeItem(
+                String(localized: "Copy All"),
                 symbol: "doc.on.doc",
-                ref: FieldRef(secretId: summary.id, kind: .all)
+                action: #selector(copyField(_:)),
+                represented: FieldRef(secretId: summary.id, kind: .all)
             ))
         }
         return menu
     }
 
-    private func copyItem(title: String, symbol: String, ref: FieldRef) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: #selector(copyField(_:)), keyEquivalent: "")
-        item.target = self
-        item.representedObject = ref
-        item.image = symbolImage(symbol)
-        return item
-    }
-
-    private func makeItem(_ title: String, symbol: String, action: Selector) -> NSMenuItem {
+    private func makeItem(
+        _ title: String,
+        symbol: String,
+        action: Selector,
+        represented: FieldRef? = nil
+    ) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
         item.target = self
+        item.representedObject = represented
         item.image = symbolImage(symbol)
         return item
     }
@@ -193,11 +188,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         switch ref.kind {
         case .field(let index):
             guard fields.indices.contains(index) else { return }
-            let name = fields[index].name.trimmingCharacters(in: .whitespaces)
-            appState.copyTransient(
-                fields[index].value,
-                label: name.isEmpty ? String(localized: "Value") : name
-            )
+            appState.copyTransient(fields[index].value, label: fields[index].displayName)
         case .totp(let index):
             guard fields.indices.contains(index),
                   let config = TOTP.config(for: fields[index])

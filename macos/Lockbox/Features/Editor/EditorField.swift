@@ -22,5 +22,10 @@ extension EditorField {
     var secretField: SecretField {
         SecretField(name: name, value: value, hidden: hidden)
     }
+
+    var displayName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? String(localized: "Value") : trimmed
+    }
 }
 

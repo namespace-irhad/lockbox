@@ -21,6 +21,18 @@ extension SecretType {
         }
     }
 
+    var bodyLabel: String {
+        self == .sshKey
+            ? String(localized: "Private Key")
+            : String(localized: "Content")
+    }
+
+    var bodyPlaceholder: String {
+        self == .sshKey
+            ? String(localized: "Paste a private key…")
+            : String(localized: "Paste a .env file…")
+    }
+
     static let all: [SecretType] = [
         .apiKey, .token, .sshKey, .envFile, .secureItem,
     ]

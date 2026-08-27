@@ -98,34 +98,51 @@ struct EmphasisStyle: ShapeStyle {
     }
 }
 
+private func tileFill(type: SecretType, inverted: Bool) -> AnyShapeStyle {
+    inverted
+        ? AnyShapeStyle(Color.clear)
+        : AnyShapeStyle(EmphasisStyle(
+            standard: type.tint.opacity(0.16),
+            emphasized: Color.clear
+        ))
+}
+
+private func tileForeground(type: SecretType, inverted: Bool) -> AnyShapeStyle {
+    inverted
+        ? AnyShapeStyle(Color.white)
+        : AnyShapeStyle(EmphasisStyle(
+            standard: type.tint,
+            emphasized: Color.white
+        ))
+}
+
+private struct TileShell<Content: View>: View {
+    let type: SecretType
+    let side: CGFloat
+    let inverted: Bool
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: side * 0.22, style: .continuous)
+            .fill(tileFill(type: type, inverted: inverted))
+            .frame(width: side, height: side)
+            .overlay(
+                content()
+                    .foregroundStyle(tileForeground(type: type, inverted: inverted))
+            )
+    }
+}
+
 struct SecretTypeTile: View {
     let type: SecretType
     let side: CGFloat
     var inverted = false
 
     var body: some View {
-        RoundedRectangle(cornerRadius: side * 0.22, style: .continuous)
-            .fill(
-                inverted
-                    ? AnyShapeStyle(Color.clear)
-                    : AnyShapeStyle(EmphasisStyle(
-                        standard: type.tint.opacity(0.16),
-                        emphasized: Color.clear
-                    ))
-            )
-            .frame(width: side, height: side)
-            .overlay(
-                Image(systemName: type.symbol)
-                    .font(.system(size: side * 0.42, weight: .semibold))
-                    .foregroundStyle(
-                        inverted
-                            ? AnyShapeStyle(Color.white)
-                            : AnyShapeStyle(EmphasisStyle(
-                                standard: type.tint,
-                                emphasized: Color.white
-                            ))
-                    )
-            )
+        TileShell(type: type, side: side, inverted: inverted) {
+            Image(systemName: type.symbol)
+                .font(.system(size: side * 0.42, weight: .semibold))
+        }
     }
 }
 
@@ -148,28 +165,27 @@ struct MonogramTile: View {
         if initials.isEmpty {
             SecretTypeTile(type: type, side: side, inverted: inverted)
         } else {
-            RoundedRectangle(cornerRadius: side * 0.22, style: .continuous)
-                .fill(
-                    inverted
-                        ? AnyShapeStyle(Color.clear)
-                        : AnyShapeStyle(EmphasisStyle(
-                            standard: type.tint.opacity(0.16),
-                            emphasized: Color.clear
-                        ))
-                )
-                .frame(width: side, height: side)
-                .overlay(
-                    Text(initials)
-                        .font(.system(size: side * 0.36, weight: .semibold, design: .rounded))
-                        .foregroundStyle(
-                            inverted
-                                ? AnyShapeStyle(Color.white)
-                                : AnyShapeStyle(EmphasisStyle(
-                                    standard: type.tint,
-                                    emphasized: Color.white
-                                ))
-                        )
-                )
+            TileShell(type: type, side: side, inverted: inverted) {
+                Text(initials)
+                    .font(.system(size: side * 0.36, weight: .semibold, design: .rounded))
+            }
+        }
+    }
+}
+
+struct NewSecretMenuItems: View {
+    let appState: AppState
+
+    var body: some View {
+        Button("New Secret") {
+            appState.newSecret()
+        }
+        Menu("New From Template") {
+            ForEach(SecretType.all, id: \.self) { type in
+                Button(type.singular) {
+                    appState.newSecret(type: type)
+                }
+            }
         }
     }
 }
@@ -180,7 +196,6 @@ struct EmptyStateView: View {
     let message: LocalizedStringKey
     var iconSize: CGFloat = 28
     var buttonTitle: LocalizedStringKey?
-    var prominentButton = true
     var action: (() -> Void)?
 
     var body: some View {
@@ -195,17 +210,10 @@ struct EmptyStateView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
             if let buttonTitle, let action {
-                Group {
-                    if prominentButton {
-                        Button(buttonTitle, action: action)
-                            .buttonStyle(.borderedProminent)
-                    } else {
-                        Button(buttonTitle, action: action)
-                            .buttonStyle(.bordered)
-                    }
-                }
-                .controlSize(.small)
-                .padding(.top, 4)
+                Button(buttonTitle, action: action)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

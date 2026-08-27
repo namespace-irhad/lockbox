@@ -38,6 +38,7 @@ impl From<StoreError> for CoreError {
     fn from(err: StoreError) -> Self {
         match err {
             StoreError::AlreadyOpen => Self::VaultInUse,
+            StoreError::SecretNotFound => Self::SecretNotFound,
             other => Self::Store(other),
         }
     }

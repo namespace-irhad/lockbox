@@ -60,6 +60,7 @@
 		A10000000000000000000039 /* StatusItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000032 /* StatusItemController.swift */; };
 		A1000000000000000000003A /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000033 /* Theme.swift */; };
 		A1000000000000000000003B /* LargeTypeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000034 /* LargeTypeView.swift */; };
+		A1000000000000000000003C /* EditorMetadataSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000035 /* EditorMetadataSection.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -127,6 +128,7 @@
 		B10000000000000000000032 /* StatusItemController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusItemController.swift; sourceTree = "<group>"; };
 		B10000000000000000000033 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		B10000000000000000000034 /* LargeTypeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LargeTypeView.swift; sourceTree = "<group>"; };
+		B10000000000000000000035 /* EditorMetadataSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorMetadataSection.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXResourcesBuildPhase section */
@@ -259,6 +261,7 @@
 				B1000000000000000000001B /* EditorSheets.swift */,
 				B1000000000000000000001C /* FieldControls.swift */,
 				B10000000000000000000008 /* SecretEditorView.swift */,
+				B10000000000000000000035 /* EditorMetadataSection.swift */,
 			);
 			path = Editor;
 			sourceTree = "<group>";
@@ -412,6 +415,7 @@
 				A10000000000000000000037 /* SharedUI.swift in Sources */,
 				A1000000000000000000003A /* Theme.swift in Sources */,
 				A1000000000000000000003B /* LargeTypeView.swift in Sources */,
+				A1000000000000000000003C /* EditorMetadataSection.swift in Sources */,
 				A10000000000000000000038 /* QuickOpenView.swift in Sources */,
 				A10000000000000000000039 /* StatusItemController.swift in Sources */,
 				A10000000000000000000021 /* ClipboardService.swift in Sources */,

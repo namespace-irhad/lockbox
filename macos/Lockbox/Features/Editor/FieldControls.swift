@@ -3,7 +3,6 @@ import SwiftUI
 struct TOTPCodeRow: View {
     let config: TOTPConfig
     let onCopy: (String, Bool) -> Void
-    @State private var copied = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -33,19 +32,12 @@ struct TOTPCodeRow: View {
                     .foregroundStyle(remaining <= 7 ? tint : .secondary)
                     .contentTransition(.numericText(countsDown: true))
                     .animation(.snappy, value: remaining)
-                FieldIconButton(
-                    systemName: copied ? "checkmark" : "square.on.square",
-                    help: "Copy Code"
-                ) {
+                CopyFlashButton(help: "Copy Code") {
                     let graceNext = remaining < 5
                     let fresh = graceNext
                         ? TOTP.code(config, at: context.date.addingTimeInterval(Double(config.period)))
                         : code
                     onCopy(fresh, graceNext)
-                    copied = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {
-                        copied = false
-                    }
                 }
                 Spacer()
             }
@@ -240,7 +232,6 @@ private struct InlineStrengthBar: View {
 struct PasswordGeneratorPopover: View {
     let onUse: (String) -> Void
     let onCopy: (String) -> Void
-    @State private var copied = false
     @AppStorage("generatorLength") private var length = 24
     @AppStorage("generatorUpper") private var upper = true
     @AppStorage("generatorDigits") private var digits = true
@@ -271,15 +262,8 @@ struct PasswordGeneratorPopover: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentTransition(.opacity)
                     .animation(.spring(duration: 0.35, bounce: 0.15), value: password)
-                FieldIconButton(
-                    systemName: copied ? "checkmark" : "square.on.square",
-                    help: "Copy"
-                ) {
+                CopyFlashButton(help: "Copy") {
                     onCopy(password)
-                    copied = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {
-                        copied = false
-                    }
                 }
                 FieldIconButton(
                     systemName: "arrow.clockwise",
@@ -375,6 +359,25 @@ struct AdornedField<Field: View, Trailing: View>: View {
                 .padding(.trailing, 4)
         }
         .bezel(cornerRadius: 6)
+    }
+}
+
+struct CopyFlashButton: View {
+    let help: LocalizedStringKey
+    let action: () -> Void
+    @State private var copied = false
+
+    var body: some View {
+        FieldIconButton(
+            systemName: copied ? "checkmark" : "square.on.square",
+            help: help
+        ) {
+            action()
+            copied = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {
+                copied = false
+            }
+        }
     }
 }
 

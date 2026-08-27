@@ -175,9 +175,13 @@ final class MainWindowController: NSWindowController {
     }
 
     private func dismissSheet() {
-        guard let sheetController else { return }
-        sheetController.presentingViewController?.dismiss(sheetController)
-        self.sheetController = nil
+        dismiss(&sheetController)
+    }
+
+    private func dismiss(_ controller: inout NSViewController?) {
+        guard let target = controller else { return }
+        target.presentingViewController?.dismiss(target)
+        controller = nil
     }
 
     // MARK: - Actions
@@ -260,9 +264,7 @@ final class MainWindowController: NSWindowController {
     }
 
     private func dismissPalette() {
-        guard let paletteController else { return }
-        paletteController.presentingViewController?.dismiss(paletteController)
-        self.paletteController = nil
+        dismiss(&paletteController)
     }
 
     @IBAction func backupVault(_ sender: Any?) {
@@ -287,42 +289,46 @@ final class MainWindowController: NSWindowController {
 
     @IBAction func openSettings(_ sender: Any?) {
         if settingsWindow == nil {
-            let tabs = NSTabViewController()
-            tabs.tabStyle = .toolbar
+            settingsWindow = makeSettingsWindow()
+        }
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
 
-            let general = NSTabViewItem(
-                viewController: NSHostingController(rootView: GeneralSettingsView())
-            )
-            general.label = String(localized: "General")
-            general.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
-            tabs.addTabViewItem(general)
+    private func makeSettingsWindow() -> NSWindow {
+        let tabs = NSTabViewController()
+        tabs.tabStyle = .toolbar
 
-            let securityView = SecuritySettingsView(
+        func tab(_ label: String, symbol: String, root: some View) -> NSTabViewItem {
+            let item = NSTabViewItem(viewController: NSHostingController(rootView: root))
+            item.label = label
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            return item
+        }
+
+        tabs.addTabViewItem(tab(
+            String(localized: "General"),
+            symbol: "gearshape",
+            root: GeneralSettingsView()
+        ))
+        tabs.addTabViewItem(tab(
+            String(localized: "Security"),
+            symbol: "lock.shield",
+            root: SecuritySettingsView(
                 appState: appState,
                 security: appState.security
             ) { [weak self] action in
                 self?.handleSettingsAction(action)
             }
-            let security = NSTabViewItem(
-                viewController: NSHostingController(rootView: securityView)
-            )
-            security.label = String(localized: "Security")
-            security.image = NSImage(
-                systemSymbolName: "lock.shield",
-                accessibilityDescription: nil
-            )
-            tabs.addTabViewItem(security)
+        ))
 
-            let window = NSWindow(contentViewController: tabs)
-            window.title = String(localized: "Settings")
-            window.styleMask = [.titled, .closable]
-            window.toolbarStyle = .preference
-            window.isReleasedWhenClosed = false
-            window.center()
-            settingsWindow = window
-        }
-        settingsWindow?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        let window = NSWindow(contentViewController: tabs)
+        window.title = String(localized: "Settings")
+        window.styleMask = [.titled, .closable]
+        window.toolbarStyle = .preference
+        window.isReleasedWhenClosed = false
+        window.center()
+        return window
     }
 
     @objc private func searchChanged(_ sender: Any?) {
@@ -456,42 +462,39 @@ extension MainWindowController: NSSearchFieldDelegate {
 
 extension MainWindowController: NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        let unlocked = appState.security.stage == .unlocked
+        let hasSelection = appState.library.selectedId != nil
         switch menuItem.action {
-        case #selector(newSecret(_:)), #selector(newFromTemplate(_:)), #selector(focusSearch(_:)):
-            return appState.security.stage == .unlocked
+        case #selector(newSecret(_:)), #selector(newFromTemplate(_:)), #selector(focusSearch(_:)),
+             #selector(lockVault(_:)), #selector(backupVault(_:)):
+            return unlocked
         case #selector(quickOpen(_:)):
-            return appState.security.stage == .unlocked && appState.security.activeSheet == nil
-        case #selector(lockVault(_:)):
-            return appState.security.stage == .unlocked
+            return unlocked && appState.security.activeSheet == nil
         case #selector(saveSecret(_:)):
-            return appState.security.stage == .unlocked
-                && appState.library.selectedId != nil
+            return unlocked
+                && hasSelection
                 && appState.editor.isDirty
                 && !appState.editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty
         case #selector(deleteSecret(_:)):
             menuItem.title = appState.library.selected?.deletedAt != nil
                 ? String(localized: "Delete Forever…")
                 : String(localized: "Move to Trash")
-            return appState.security.stage == .unlocked && appState.library.selectedId != nil
+            return unlocked && hasSelection
         case #selector(duplicateSecret(_:)):
-            return appState.security.stage == .unlocked && appState.library.selectedId != nil
+            return unlocked && hasSelection
         case #selector(showHistory(_:)):
-            return appState.security.stage == .unlocked
-                && appState.library.selectedId != nil
+            return unlocked
+                && hasSelection
                 && appState.library.selected?.deletedAt == nil
                 && canCopyFromList
-        case #selector(backupVault(_:)):
-            return appState.security.stage == .unlocked
         case #selector(restoreVault(_:)):
-            return appState.security.stage != .unlocked && !appState.isBusy
+            return !unlocked && !appState.isBusy
         case #selector(copyAll(_:)):
-            return appState.security.stage == .unlocked && appState.editor.canCopyAll
+            return unlocked && appState.editor.canCopyAll
         case #selector(copy(_:)):
-            return appState.security.stage == .unlocked && appState.library.selectedId != nil
-                && canCopyFromList
+            return unlocked && hasSelection && canCopyFromList
         case #selector(copyTOTP(_:)):
-            return appState.security.stage == .unlocked && appState.selectedTOTPConfig != nil
-                && canCopyFromList
+            return unlocked && appState.selectedTOTPConfig != nil && canCopyFromList
         default:
             return true
         }

@@ -5,6 +5,10 @@ import SwiftUI
 final class AppState: ObservableObject {
     static let minimumPasswordLength = 15
 
+    static var minimumPasswordMessage: String {
+        String(localized: "Use at least \(minimumPasswordLength) characters.")
+    }
+
     @Published var isBusy = false
     @Published var errorMessage: String?
 
@@ -109,11 +113,13 @@ final class AppState: ObservableObject {
     func deleteSelected() {
         guard let selected = library.selected else { return }
         let id = selected.id
+        if selected.deletedAt != nil, !MacAlerts.confirmDeleteForever(name: selected.title) {
+            return
+        }
         session.perform {
             if selected.deletedAt == nil {
                 try self.session.require().deleteSecret(id: id)
             } else {
-                guard MacAlerts.confirmDeleteForever(name: selected.title) else { return }
                 try self.session.require().deleteForever(id: id)
             }
             self.library.clearSelection()
@@ -121,38 +127,37 @@ final class AppState: ObservableObject {
         }
     }
 
-    func archiveSecret(id: String? = nil) {
+    private func mutateSecret(
+        _ id: String?,
+        confirmLeave: Bool,
+        _ op: @escaping (Vault, String) throws -> Void
+    ) {
         guard let targetId = id ?? library.selectedId else { return }
-        guard confirmLeaveEditor() else { return }
+        if confirmLeave, !confirmLeaveEditor() { return }
         session.perform {
-            try self.session.require().archiveSecret(id: targetId)
+            try op(self.session.require(), targetId)
             try self.library.reload()
             if targetId == self.library.selectedId {
                 self.library.applySelect(targetId)
             }
+        }
+    }
+
+    func archiveSecret(id: String? = nil) {
+        mutateSecret(id, confirmLeave: true) { vault, targetId in
+            try vault.archiveSecret(id: targetId)
         }
     }
 
     func unarchiveSecret(id: String? = nil) {
-        guard let targetId = id ?? library.selectedId else { return }
-        guard confirmLeaveEditor() else { return }
-        session.perform {
-            try self.session.require().unarchiveSecret(id: targetId)
-            try self.library.reload()
-            if targetId == self.library.selectedId {
-                self.library.applySelect(targetId)
-            }
+        mutateSecret(id, confirmLeave: true) { vault, targetId in
+            try vault.unarchiveSecret(id: targetId)
         }
     }
 
     func restoreFromTrash(id: String? = nil) {
-        guard let targetId = id ?? library.selectedId else { return }
-        session.perform {
-            try self.session.require().restoreSecret(id: targetId)
-            try self.library.reload()
-            if targetId == self.library.selectedId {
-                self.library.applySelect(targetId)
-            }
+        mutateSecret(id, confirmLeave: false) { vault, targetId in
+            try vault.restoreSecret(id: targetId)
         }
     }
 
@@ -314,12 +319,7 @@ final class AppState: ObservableObject {
     }
 
     func copyField(_ field: EditorField) {
-        let name = field.name.trimmingCharacters(in: .whitespaces)
-        clipboard.copy(
-            field.value,
-            mark: .field(field.id),
-            label: name.isEmpty ? String(localized: "Value") : name
-        )
+        clipboard.copy(field.value, mark: .field(field.id), label: field.displayName)
     }
 
     func copyPlainText(_ text: String, label: String? = nil) {
@@ -360,10 +360,7 @@ final class AppState: ObservableObject {
         let draft = editor.draft
         if draft.secretType.usesTextEditor {
             guard !draft.body.isEmpty else { return }
-            let label = draft.secretType == .sshKey
-                ? String(localized: "Private Key")
-                : String(localized: "Content")
-            clipboard.copy(draft.body, mark: .none, label: label)
+            clipboard.copy(draft.body, mark: .none, label: draft.secretType.bodyLabel)
             return
         }
         guard let field = draft.fields.first(where: { !$0.value.isEmpty }) else { return }

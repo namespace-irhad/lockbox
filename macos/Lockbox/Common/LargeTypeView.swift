@@ -24,7 +24,7 @@ enum SecretGlyphs {
 struct LargeTypeSheet: View {
     let name: String
     let value: String
-    let onDismiss: () -> Void
+    @SwiftUI.Environment(\.dismiss) private var dismiss
     @State private var showingQR = false
 
     private var characters: [Character] {
@@ -45,8 +45,10 @@ struct LargeTypeSheet: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
-                Button("Close", action: onDismiss)
-                    .keyboardShortcut(.cancelAction)
+                Button("Close") {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
             }
 
             if showingQR {

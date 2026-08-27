@@ -57,36 +57,47 @@ enum MacAlerts {
         _ = present(alert)
     }
 
-    static func confirmRestore() -> Bool {
+    private static func confirm(
+        title: String,
+        message: String,
+        action: String,
+        destructive: Bool
+    ) -> Bool {
         let alert = NSAlert()
-        alert.messageText = String(localized: "Restore from this backup?")
-        alert.informativeText = String(localized: "Your current vault is kept beside the restored one as a safety copy. The restored vault unlocks with its own master password or recovery key.")
+        alert.messageText = title
+        alert.informativeText = message
         alert.alertStyle = .warning
-        alert.addButton(withTitle: String(localized: "Restore"))
+        let confirmButton = alert.addButton(withTitle: action)
+        confirmButton.hasDestructiveAction = destructive
         alert.addButton(withTitle: String(localized: "Cancel"))
         return present(alert) == .alertFirstButtonReturn
+    }
+
+    static func confirmRestore() -> Bool {
+        confirm(
+            title: String(localized: "Restore from this backup?"),
+            message: String(localized: "Your current vault is kept beside the restored one as a safety copy. The restored vault unlocks with its own master password or recovery key."),
+            action: String(localized: "Restore"),
+            destructive: false
+        )
     }
 
     static func confirmDeleteForever(name: String) -> Bool {
-        let alert = NSAlert()
-        alert.messageText = String(localized: "Delete “\(name)” forever?")
-        alert.informativeText = String(localized: "This cannot be undone.")
-        alert.alertStyle = .warning
-        let delete = alert.addButton(withTitle: String(localized: "Delete Forever"))
-        delete.hasDestructiveAction = true
-        alert.addButton(withTitle: String(localized: "Cancel"))
-        return present(alert) == .alertFirstButtonReturn
+        confirm(
+            title: String(localized: "Delete “\(name)” forever?"),
+            message: String(localized: "This cannot be undone."),
+            action: String(localized: "Delete Forever"),
+            destructive: true
+        )
     }
 
     static func confirmEmptyTrash(count: Int) -> Bool {
-        let alert = NSAlert()
-        alert.messageText = String(localized: "Empty the Trash?")
-        alert.informativeText = String(localized: "This permanently deletes \(count) secret(s). This cannot be undone.")
-        alert.alertStyle = .warning
-        let delete = alert.addButton(withTitle: String(localized: "Empty Trash"))
-        delete.hasDestructiveAction = true
-        alert.addButton(withTitle: String(localized: "Cancel"))
-        return present(alert) == .alertFirstButtonReturn
+        confirm(
+            title: String(localized: "Empty the Trash?"),
+            message: String(localized: "This permanently deletes \(count) secret(s). This cannot be undone."),
+            action: String(localized: "Empty Trash"),
+            destructive: true
+        )
     }
 
     static func confirmRecoverySetup() -> Bool? {
@@ -106,12 +117,11 @@ enum MacAlerts {
     }
 
     static func confirmRegenerateRecovery() -> Bool {
-        let alert = NSAlert()
-        alert.messageText = String(localized: "Generate a new recovery key?")
-        alert.informativeText = String(localized: "Your current recovery key stops working immediately.")
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: String(localized: "Generate"))
-        alert.addButton(withTitle: String(localized: "Cancel"))
-        return present(alert) == .alertFirstButtonReturn
+        confirm(
+            title: String(localized: "Generate a new recovery key?"),
+            message: String(localized: "Your current recovery key stops working immediately."),
+            action: String(localized: "Generate"),
+            destructive: false
+        )
     }
 }

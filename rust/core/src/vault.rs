@@ -32,6 +32,14 @@ pub struct VaultService {
     kdf: Argon2Config,
 }
 
+struct Decrypted {
+    title: Zeroizing<String>,
+    project: Zeroizing<String>,
+    content: Zeroizing<String>,
+    notes: Zeroizing<String>,
+    url: Zeroizing<String>,
+}
+
 impl VaultService {
     pub fn open(path: impl AsRef<Path>) -> CoreResult<Self> {
         Self::open_with_kdf(path, Argon2Config::default())
@@ -91,8 +99,7 @@ impl VaultService {
         }
         let meta = self.require_meta()?;
         let vault_key = Zeroizing::new(self.unwrap_with_password(master_password, &meta)?);
-        self.set_session(*vault_key);
-        let _ = self.purge_expired_trash();
+        self.start_session(*vault_key);
         Ok(())
     }
 
@@ -108,8 +115,7 @@ impl VaultService {
         let vault_key = Zeroizing::new(
             unwrap_key(&kek, wrap, RECOVERY_AAD).map_err(|_| CoreError::InvalidRecoveryCode)?,
         );
-        self.set_session(*vault_key);
-        let _ = self.purge_expired_trash();
+        self.start_session(*vault_key);
         Ok(())
     }
 
@@ -123,8 +129,7 @@ impl VaultService {
         let vault_key = Zeroizing::new(
             unwrap_key(&kek, wrap, DEVICE_AAD).map_err(|_| CoreError::InvalidPassword)?,
         );
-        self.set_session(*vault_key);
-        let _ = self.purge_expired_trash();
+        self.start_session(*vault_key);
         Ok(())
     }
 
@@ -152,8 +157,7 @@ impl VaultService {
 
     pub fn change_password(&mut self, current: &str, new: &str) -> CoreResult<()> {
         let meta = self.require_meta()?;
-        let mut current_key = self.unwrap_with_password(current, &meta)?;
-        current_key.zeroize();
+        let _ = Zeroizing::new(self.unwrap_with_password(current, &meta)?);
         self.reset_password(new)
     }
 
@@ -164,78 +168,39 @@ impl VaultService {
         let old_key = Zeroizing::new(*self.require_key()?);
         let meta = self.require_meta()?;
         let new_key = Zeroizing::new(generate_vault_key());
+        let re = |ciphertext: &[u8], aad: &str| reencrypt(&old_key, &new_key, ciphertext, aad);
+        let re_opt = |ciphertext: &Option<Vec<u8>>, aad: &str| {
+            reencrypt_opt(&old_key, &new_key, ciphertext, aad)
+        };
 
         let mut rotated = Vec::new();
         for record in self.store.list_all_secrets()? {
+            let id = &record.id;
             rotated.push(EncryptedSecretRecord {
-                encrypted_title: reencrypt(
-                    &old_key,
-                    &new_key,
-                    &record.encrypted_title,
-                    &aad_for(&record.id, "title"),
-                )?,
-                encrypted_project: reencrypt(
-                    &old_key,
-                    &new_key,
-                    &record.encrypted_project,
-                    &aad_for(&record.id, "project"),
-                )?,
-                encrypted_content: reencrypt(
-                    &old_key,
-                    &new_key,
-                    &record.encrypted_content,
-                    &aad_for(&record.id, "content"),
-                )?,
-                encrypted_notes: reencrypt_opt(
-                    &old_key,
-                    &new_key,
-                    &record.encrypted_notes,
-                    &aad_for(&record.id, "notes"),
-                )?,
-                encrypted_url: reencrypt_opt(
-                    &old_key,
-                    &new_key,
-                    &record.encrypted_url,
-                    &aad_for(&record.id, "url"),
-                )?,
+                encrypted_title: re(&record.encrypted_title, &aad_for(id, "title"))?,
+                encrypted_project: re(&record.encrypted_project, &aad_for(id, "project"))?,
+                encrypted_content: re(&record.encrypted_content, &aad_for(id, "content"))?,
+                encrypted_notes: re_opt(&record.encrypted_notes, &aad_for(id, "notes"))?,
+                encrypted_url: re_opt(&record.encrypted_url, &aad_for(id, "url"))?,
                 ..record
             });
         }
         let mut rotated_versions = Vec::new();
         for record in self.store.list_all_versions()? {
-            let id = record.secret_id.clone();
+            let id = &record.secret_id;
             let n = record.version;
             rotated_versions.push(EncryptedVersionRecord {
-                encrypted_title: reencrypt(
-                    &old_key,
-                    &new_key,
-                    &record.encrypted_title,
-                    &aad_for_version(&id, n, "title"),
-                )?,
-                encrypted_project: reencrypt(
-                    &old_key,
-                    &new_key,
+                encrypted_title: re(&record.encrypted_title, &aad_for_version(id, n, "title"))?,
+                encrypted_project: re(
                     &record.encrypted_project,
-                    &aad_for_version(&id, n, "project"),
+                    &aad_for_version(id, n, "project"),
                 )?,
-                encrypted_content: reencrypt(
-                    &old_key,
-                    &new_key,
+                encrypted_content: re(
                     &record.encrypted_content,
-                    &aad_for_version(&id, n, "content"),
+                    &aad_for_version(id, n, "content"),
                 )?,
-                encrypted_notes: reencrypt_opt(
-                    &old_key,
-                    &new_key,
-                    &record.encrypted_notes,
-                    &aad_for_version(&id, n, "notes"),
-                )?,
-                encrypted_url: reencrypt_opt(
-                    &old_key,
-                    &new_key,
-                    &record.encrypted_url,
-                    &aad_for_version(&id, n, "url"),
-                )?,
+                encrypted_notes: re_opt(&record.encrypted_notes, &aad_for_version(id, n, "notes"))?,
+                encrypted_url: re_opt(&record.encrypted_url, &aad_for_version(id, n, "url"))?,
                 ..record
             });
         }
@@ -364,7 +329,7 @@ impl VaultService {
 
     pub fn delete_forever(&self, id: &str) -> CoreResult<()> {
         self.require_key()?;
-        self.store.delete_secret(id)?;
+        self.store.purge_secret(id)?;
         Ok(())
     }
 
@@ -453,6 +418,7 @@ impl VaultService {
         let id = Uuid::new_v4().to_string();
         let now = now_iso();
         let content = encode_fields(&draft.fields)?;
+        let key = self.require_key()?;
         let (encrypted_title, encrypted_project, encrypted_content) =
             self.encrypt_fields(&id, title, project, &content)?;
         let record = EncryptedSecretRecord {
@@ -462,8 +428,8 @@ impl VaultService {
             environment: draft.environment.as_u8(),
             secret_type: draft.secret_type.as_u8(),
             encrypted_content,
-            encrypted_notes: self.encrypt_opt(&id, "notes", &draft.notes)?,
-            encrypted_url: self.encrypt_opt(&id, "url", &draft.url)?,
+            encrypted_notes: encrypt_opt(key, &draft.notes, &aad_for(&id, "notes"))?,
+            encrypted_url: encrypt_opt(key, &draft.url, &aad_for(&id, "url"))?,
             expires_at: draft.expires_at.clone(),
             created_at: now.clone(),
             updated_at: now.clone(),
@@ -503,45 +469,16 @@ impl VaultService {
             return Err(CoreError::InvalidInput("secret is in the trash"));
         }
         let key = self.require_key()?;
-        let old_title = Zeroizing::new(decrypt_utf8(key, &existing.encrypted_title, id, "title")?);
-        let old_project = Zeroizing::new(decrypt_utf8(
-            key,
-            &existing.encrypted_project,
-            id,
-            "project",
-        )?);
-        let old_content = Zeroizing::new(decrypt_utf8(
-            key,
-            &existing.encrypted_content,
-            id,
-            "content",
-        )?);
-        let old_notes = Zeroizing::new(decrypt_opt(
-            key,
-            &existing.encrypted_notes,
-            &aad_for(id, "notes"),
-        )?);
-        let old_url = Zeroizing::new(decrypt_opt(
-            key,
-            &existing.encrypted_url,
-            &aad_for(id, "url"),
-        )?);
+        let prior = self.decrypt_existing(&existing)?;
         let content = encode_fields(&draft.fields)?;
-        let changed = *old_title != title
-            || *old_content != content
-            || *old_notes != draft.notes
-            || *old_url != draft.url
+        let changed = *prior.title != title
+            || *prior.content != content
+            || *prior.notes != draft.notes
+            || *prior.url != draft.url
             || existing.environment != draft.environment.as_u8()
             || existing.secret_type != draft.secret_type.as_u8();
         if changed {
-            self.archive_version(
-                &existing,
-                &old_title,
-                &old_project,
-                &old_content,
-                &old_notes,
-                &old_url,
-            )?;
+            self.archive_version(&existing, &prior)?;
         }
         let (encrypted_title, encrypted_project, encrypted_content) =
             self.encrypt_fields(id, title, project, &content)?;
@@ -553,8 +490,8 @@ impl VaultService {
             environment: draft.environment.as_u8(),
             secret_type: draft.secret_type.as_u8(),
             encrypted_content,
-            encrypted_notes: self.encrypt_opt(id, "notes", &draft.notes)?,
-            encrypted_url: self.encrypt_opt(id, "url", &draft.url)?,
+            encrypted_notes: encrypt_opt(key, &draft.notes, &aad_for(id, "notes"))?,
+            encrypted_url: encrypt_opt(key, &draft.url, &aad_for(id, "url"))?,
             expires_at: draft.expires_at.clone(),
             created_at: existing.created_at,
             updated_at,
@@ -565,66 +502,66 @@ impl VaultService {
         decrypt_secret(self.require_key()?, record)
     }
 
+    fn decrypt_existing(&self, existing: &EncryptedSecretRecord) -> CoreResult<Decrypted> {
+        let key = self.require_key()?;
+        let id = &existing.id;
+        Ok(Decrypted {
+            title: Zeroizing::new(decrypt_utf8(key, &existing.encrypted_title, id, "title")?),
+            project: Zeroizing::new(decrypt_utf8(
+                key,
+                &existing.encrypted_project,
+                id,
+                "project",
+            )?),
+            content: Zeroizing::new(decrypt_utf8(
+                key,
+                &existing.encrypted_content,
+                id,
+                "content",
+            )?),
+            notes: Zeroizing::new(decrypt_opt(
+                key,
+                &existing.encrypted_notes,
+                &aad_for(id, "notes"),
+            )?),
+            url: Zeroizing::new(decrypt_opt(
+                key,
+                &existing.encrypted_url,
+                &aad_for(id, "url"),
+            )?),
+        })
+    }
+
     fn archive_version(
         &self,
         existing: &EncryptedSecretRecord,
-        title: &str,
-        project: &str,
-        content: &str,
-        notes: &str,
-        url: &str,
+        prior: &Decrypted,
     ) -> CoreResult<()> {
         let key = self.require_key()?;
         let id = &existing.id;
         let n = self.store.next_version(id)?;
-        let encrypt_version_opt = |field: &str, value: &str| -> CoreResult<Option<Vec<u8>>> {
-            if value.is_empty() {
-                return Ok(None);
-            }
-            Ok(Some(encrypt(
-                key,
-                value.as_bytes(),
-                aad_for_version(id, n, field).as_bytes(),
-            )?))
-        };
         let record = EncryptedVersionRecord {
             secret_id: id.clone(),
             version: n,
-            encrypted_title: encrypt(
+            encrypted_title: encrypt_utf8(key, &prior.title, &aad_for_version(id, n, "title"))?,
+            encrypted_project: encrypt_utf8(
                 key,
-                title.as_bytes(),
-                aad_for_version(id, n, "title").as_bytes(),
-            )?,
-            encrypted_project: encrypt(
-                key,
-                project.as_bytes(),
-                aad_for_version(id, n, "project").as_bytes(),
+                &prior.project,
+                &aad_for_version(id, n, "project"),
             )?,
             environment: existing.environment,
             secret_type: existing.secret_type,
-            encrypted_content: encrypt(
+            encrypted_content: encrypt_utf8(
                 key,
-                content.as_bytes(),
-                aad_for_version(id, n, "content").as_bytes(),
+                &prior.content,
+                &aad_for_version(id, n, "content"),
             )?,
-            encrypted_notes: encrypt_version_opt("notes", notes)?,
-            encrypted_url: encrypt_version_opt("url", url)?,
+            encrypted_notes: encrypt_opt(key, &prior.notes, &aad_for_version(id, n, "notes"))?,
+            encrypted_url: encrypt_opt(key, &prior.url, &aad_for_version(id, n, "url"))?,
             saved_at: existing.updated_at.clone(),
         };
         self.store.insert_version(&record, VERSION_CAP)?;
         Ok(())
-    }
-
-    fn encrypt_opt(&self, id: &str, field: &str, value: &str) -> CoreResult<Option<Vec<u8>>> {
-        if value.is_empty() {
-            return Ok(None);
-        }
-        let key = self.require_key()?;
-        Ok(Some(encrypt(
-            key,
-            value.as_bytes(),
-            aad_for(id, field).as_bytes(),
-        )?))
     }
 
     fn encrypt_fields(
@@ -636,9 +573,9 @@ impl VaultService {
     ) -> CoreResult<(Vec<u8>, Vec<u8>, Vec<u8>)> {
         let key = self.require_key()?;
         Ok((
-            encrypt(key, title.as_bytes(), aad_for(id, "title").as_bytes())?,
-            encrypt(key, project.as_bytes(), aad_for(id, "project").as_bytes())?,
-            encrypt(key, content.as_bytes(), aad_for(id, "content").as_bytes())?,
+            encrypt_utf8(key, title, &aad_for(id, "title"))?,
+            encrypt_utf8(key, project, &aad_for(id, "project"))?,
+            encrypt_utf8(key, content, &aad_for(id, "content"))?,
         ))
     }
 
@@ -669,6 +606,11 @@ impl VaultService {
         if let Some(key) = self.session.as_ref() {
             lock_memory(key.as_ptr(), KEY_LEN);
         }
+    }
+
+    fn start_session(&mut self, key: [u8; KEY_LEN]) {
+        self.set_session(key);
+        let _ = self.purge_expired_trash();
     }
 
     fn require_key(&self) -> CoreResult<&[u8; KEY_LEN]> {
@@ -747,6 +689,17 @@ fn decrypt_secret(key: &[u8; KEY_LEN], record: EncryptedSecretRecord) -> CoreRes
     })
 }
 
+fn encrypt_utf8(key: &[u8; KEY_LEN], value: &str, aad: &str) -> CoreResult<Vec<u8>> {
+    Ok(encrypt(key, value.as_bytes(), aad.as_bytes())?)
+}
+
+fn encrypt_opt(key: &[u8; KEY_LEN], value: &str, aad: &str) -> CoreResult<Option<Vec<u8>>> {
+    if value.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(encrypt_utf8(key, value, aad)?))
+}
+
 fn decrypt_opt(key: &[u8; KEY_LEN], ciphertext: &Option<Vec<u8>>, aad: &str) -> CoreResult<String> {
     match ciphertext {
         Some(bytes) => decrypt_utf8_aad(key, bytes, aad),
@@ -802,15 +755,18 @@ mod tests {
     use crate::SecretField;
     use tempfile::tempdir;
 
-    fn open_temp() -> (tempfile::TempDir, VaultService) {
-        let dir = tempdir().unwrap();
-        let path = dir.path().join("vault.db");
-        let weak_kdf = Argon2Config {
+    fn weak_kdf() -> Argon2Config {
+        Argon2Config {
             memory_kib: 8,
             iterations: 1,
             parallelism: 1,
-        };
-        let service = VaultService::open_with_kdf(path, weak_kdf).unwrap();
+        }
+    }
+
+    fn open_temp() -> (tempfile::TempDir, VaultService) {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("vault.db");
+        let service = VaultService::open_with_kdf(path, weak_kdf()).unwrap();
         (dir, service)
     }
 
@@ -1178,12 +1134,7 @@ mod tests {
         let backup_path = dir.path().join("backup.lockboxbackup");
         vault.export_backup(backup_path.to_str().unwrap()).unwrap();
 
-        let weak_kdf = Argon2Config {
-            memory_kib: 8,
-            iterations: 1,
-            parallelism: 1,
-        };
-        let mut restored = VaultService::open_with_kdf(&backup_path, weak_kdf).unwrap();
+        let mut restored = VaultService::open_with_kdf(&backup_path, weak_kdf()).unwrap();
         let status = restored.status().unwrap();
         assert!(status.initialized && status.has_recovery && !status.has_device_key);
 

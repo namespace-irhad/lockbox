@@ -1,5 +1,5 @@
 use rusqlite::config::DbConfig;
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -65,8 +65,6 @@ pub enum StoreError {
     Io(#[from] std::io::Error),
     #[error("the vault is already open in another Lockbox instance")]
     AlreadyOpen,
-    #[error("vault meta record already exists")]
-    VaultMetaExists,
     #[error("vault meta record missing")]
     VaultMetaMissing,
     #[error("secret not found")]
@@ -218,19 +216,20 @@ impl Store {
             WHERE id = 1
             ",
         )?;
-        let mut rows = stmt.query([])?;
-        match rows.next()? {
-            Some(row) => Ok(WrapFlags {
-                initialized: true,
-                has_recovery: row.get(0)?,
-                has_device: row.get(1)?,
-            }),
-            None => Ok(WrapFlags {
-                initialized: false,
-                has_recovery: false,
-                has_device: false,
-            }),
-        }
+        let flags = stmt
+            .query_row([], |row| {
+                Ok(WrapFlags {
+                    initialized: true,
+                    has_recovery: row.get(0)?,
+                    has_device: row.get(1)?,
+                })
+            })
+            .optional()?;
+        Ok(flags.unwrap_or(WrapFlags {
+            initialized: false,
+            has_recovery: false,
+            has_device: false,
+        }))
     }
 
     pub fn has_vault_meta(&self) -> StoreResult<bool> {
@@ -254,27 +253,24 @@ impl Store {
             WHERE id = 1
             ",
         )?;
-        let mut rows = stmt.query([])?;
-        match rows.next()? {
-            Some(row) => Ok(Some(VaultMetaRecord {
-                salt: row.get(0)?,
-                argon2_memory_kib: row.get(1)?,
-                argon2_iterations: row.get(2)?,
-                argon2_parallelism: row.get(3)?,
-                wrapped_vault_key_pw: row.get(4)?,
-                wrapped_vault_key_recovery: row.get(5)?,
-                wrapped_vault_key_device: row.get(6)?,
-                created_at: row.get(7)?,
-                updated_at: row.get(8)?,
-            })),
-            None => Ok(None),
-        }
+        Ok(stmt
+            .query_row([], |row| {
+                Ok(VaultMetaRecord {
+                    salt: row.get(0)?,
+                    argon2_memory_kib: row.get(1)?,
+                    argon2_iterations: row.get(2)?,
+                    argon2_parallelism: row.get(3)?,
+                    wrapped_vault_key_pw: row.get(4)?,
+                    wrapped_vault_key_recovery: row.get(5)?,
+                    wrapped_vault_key_device: row.get(6)?,
+                    created_at: row.get(7)?,
+                    updated_at: row.get(8)?,
+                })
+            })
+            .optional()?)
     }
 
     pub fn insert_vault_meta(&self, meta: &VaultMetaRecord) -> StoreResult<()> {
-        if self.has_vault_meta()? {
-            return Err(StoreError::VaultMetaExists);
-        }
         self.conn.execute(
             "
             INSERT INTO vault_meta (
@@ -312,14 +308,20 @@ impl Store {
         wrap: Option<&[u8]>,
         updated_at: &str,
     ) -> StoreResult<()> {
-        let changed = self.conn.execute(
+        self.execute_expecting_change(
             &format!("UPDATE vault_meta SET {column} = ?1, updated_at = ?2 WHERE id = 1"),
             params![wrap, updated_at],
-        )?;
-        if changed == 0 {
-            return Err(StoreError::VaultMetaMissing);
-        }
-        Ok(())
+            StoreError::VaultMetaMissing,
+        )
+    }
+
+    fn execute_expecting_change(
+        &self,
+        sql: &str,
+        params: impl rusqlite::Params,
+        err: StoreError,
+    ) -> StoreResult<()> {
+        require_changed(self.conn.execute(sql, params)?, err)
     }
 
     pub fn rotate_vault(
@@ -365,9 +367,7 @@ impl Store {
                 meta.updated_at,
             ],
         )?;
-        if changed == 0 {
-            return Err(StoreError::VaultMetaMissing);
-        }
+        require_changed(changed, StoreError::VaultMetaMissing)?;
         {
             let mut stmt = tx.prepare(
                 "
@@ -389,9 +389,7 @@ impl Store {
                     record.encrypted_url,
                     record.id,
                 ])?;
-                if changed == 0 {
-                    return Err(StoreError::SecretNotFound);
-                }
+                require_changed(changed, StoreError::SecretNotFound)?;
             }
         }
         {
@@ -416,9 +414,7 @@ impl Store {
                     record.secret_id,
                     record.version,
                 ])?;
-                if changed == 0 {
-                    return Err(StoreError::SecretNotFound);
-                }
+                require_changed(changed, StoreError::SecretNotFound)?;
             }
         }
         tx.commit()?;
@@ -465,7 +461,7 @@ impl Store {
     }
 
     pub fn update_secret(&self, record: &EncryptedSecretRecord) -> StoreResult<()> {
-        let changed = self.conn.execute(
+        self.execute_expecting_change(
             "
             UPDATE secrets
             SET encrypted_title = ?1,
@@ -491,114 +487,86 @@ impl Store {
                 record.updated_at,
                 record.id,
             ],
-        )?;
-        if changed == 0 {
-            return Err(StoreError::SecretNotFound);
-        }
-        Ok(())
+            StoreError::SecretNotFound,
+        )
     }
 
     pub fn get_secret(&self, id: &str) -> StoreResult<Option<EncryptedSecretRecord>> {
         let mut stmt = self.conn.prepare(&format!(
             "SELECT {SECRET_COLUMNS} FROM secrets WHERE id = ?1"
         ))?;
-        let mut rows = stmt.query(params![id])?;
-        match rows.next()? {
-            Some(row) => Ok(Some(read_secret_row(row)?)),
-            None => Ok(None),
-        }
+        Ok(stmt.query_row(params![id], read_secret_row).optional()?)
     }
 
     pub fn list_secrets(&self) -> StoreResult<Vec<EncryptedSecretRecord>> {
-        self.query_secrets(&format!(
-            "SELECT {SECRET_COLUMNS} FROM secrets \
-             WHERE deleted_at IS NULL AND archived_at IS NULL ORDER BY updated_at DESC"
-        ))
+        self.query_secrets(
+            "WHERE deleted_at IS NULL AND archived_at IS NULL ORDER BY updated_at DESC",
+        )
     }
 
     pub fn list_archived(&self) -> StoreResult<Vec<EncryptedSecretRecord>> {
-        self.query_secrets(&format!(
-            "SELECT {SECRET_COLUMNS} FROM secrets \
-             WHERE deleted_at IS NULL AND archived_at IS NOT NULL ORDER BY archived_at DESC"
-        ))
+        self.query_secrets(
+            "WHERE deleted_at IS NULL AND archived_at IS NOT NULL ORDER BY archived_at DESC",
+        )
     }
 
     pub fn archive_secret(&self, id: &str, archived_at: &str) -> StoreResult<()> {
-        let changed = self.conn.execute(
+        self.execute_expecting_change(
             "UPDATE secrets SET archived_at = ?1 \
              WHERE id = ?2 AND deleted_at IS NULL AND archived_at IS NULL",
             params![archived_at, id],
-        )?;
-        if changed == 0 {
-            return Err(StoreError::SecretNotFound);
-        }
-        Ok(())
+            StoreError::SecretNotFound,
+        )
     }
 
     pub fn unarchive_secret(&self, id: &str) -> StoreResult<()> {
-        let changed = self.conn.execute(
+        self.execute_expecting_change(
             "UPDATE secrets SET archived_at = NULL WHERE id = ?1 AND archived_at IS NOT NULL",
             params![id],
-        )?;
-        if changed == 0 {
-            return Err(StoreError::SecretNotFound);
-        }
-        Ok(())
+            StoreError::SecretNotFound,
+        )
     }
 
     pub fn list_trashed(&self) -> StoreResult<Vec<EncryptedSecretRecord>> {
-        self.query_secrets(&format!(
-            "SELECT {SECRET_COLUMNS} FROM secrets WHERE deleted_at IS NOT NULL \
-             ORDER BY deleted_at DESC"
-        ))
+        self.query_secrets("WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC")
     }
 
     pub fn list_all_secrets(&self) -> StoreResult<Vec<EncryptedSecretRecord>> {
-        self.query_secrets(&format!(
-            "SELECT {SECRET_COLUMNS} FROM secrets ORDER BY updated_at DESC"
-        ))
+        self.query_secrets("ORDER BY updated_at DESC")
     }
 
-    fn query_secrets(&self, sql: &str) -> StoreResult<Vec<EncryptedSecretRecord>> {
-        let mut stmt = self.conn.prepare(sql)?;
-        let mut rows = stmt.query([])?;
-        let mut records = Vec::new();
-        while let Some(row) = rows.next()? {
-            records.push(read_secret_row(row)?);
-        }
+    fn query_secrets(&self, clause: &str) -> StoreResult<Vec<EncryptedSecretRecord>> {
+        let mut stmt = self
+            .conn
+            .prepare(&format!("SELECT {SECRET_COLUMNS} FROM secrets {clause}"))?;
+        let records = stmt
+            .query_map([], read_secret_row)?
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(records)
     }
 
     pub fn trash_secret(&self, id: &str, deleted_at: &str) -> StoreResult<()> {
-        let changed = self.conn.execute(
+        self.execute_expecting_change(
             "UPDATE secrets SET deleted_at = ?1 WHERE id = ?2 AND deleted_at IS NULL",
             params![deleted_at, id],
-        )?;
-        if changed == 0 {
-            return Err(StoreError::SecretNotFound);
-        }
-        Ok(())
+            StoreError::SecretNotFound,
+        )
     }
 
     pub fn restore_secret(&self, id: &str) -> StoreResult<()> {
-        let changed = self.conn.execute(
+        self.execute_expecting_change(
             "UPDATE secrets SET deleted_at = NULL WHERE id = ?1 AND deleted_at IS NOT NULL",
             params![id],
-        )?;
-        if changed == 0 {
-            return Err(StoreError::SecretNotFound);
-        }
-        Ok(())
+            StoreError::SecretNotFound,
+        )
     }
 
-    pub fn delete_secret(&self, id: &str) -> StoreResult<()> {
-        let changed = self
-            .conn
-            .execute("DELETE FROM secrets WHERE id = ?1", params![id])?;
-        if changed == 0 {
-            return Err(StoreError::SecretNotFound);
-        }
-        Ok(())
+    pub fn purge_secret(&self, id: &str) -> StoreResult<()> {
+        self.execute_expecting_change(
+            "DELETE FROM secrets WHERE id = ?1",
+            params![id],
+            StoreError::SecretNotFound,
+        )
     }
 
     pub fn purge_trashed_before(&self, cutoff: &str) -> StoreResult<u32> {
@@ -654,16 +622,13 @@ impl Store {
     }
 
     pub fn list_versions(&self, secret_id: &str) -> StoreResult<Vec<EncryptedVersionRecord>> {
-        let mut stmt = self.conn.prepare(&format!(
-            "SELECT {VERSION_COLUMNS} FROM secret_versions WHERE secret_id = ?1 \
-             ORDER BY version DESC"
-        ))?;
-        let mut rows = stmt.query(params![secret_id])?;
-        let mut records = Vec::new();
-        while let Some(row) = rows.next()? {
-            records.push(read_version_row(row)?);
-        }
-        Ok(records)
+        self.query_versions(
+            &format!(
+                "SELECT {VERSION_COLUMNS} FROM secret_versions WHERE secret_id = ?1 \
+                 ORDER BY version DESC"
+            ),
+            params![secret_id],
+        )
     }
 
     pub fn get_version(
@@ -674,24 +639,36 @@ impl Store {
         let mut stmt = self.conn.prepare(&format!(
             "SELECT {VERSION_COLUMNS} FROM secret_versions WHERE secret_id = ?1 AND version = ?2"
         ))?;
-        let mut rows = stmt.query(params![secret_id, version])?;
-        match rows.next()? {
-            Some(row) => Ok(Some(read_version_row(row)?)),
-            None => Ok(None),
-        }
+        Ok(stmt
+            .query_row(params![secret_id, version], read_version_row)
+            .optional()?)
     }
 
     pub fn list_all_versions(&self) -> StoreResult<Vec<EncryptedVersionRecord>> {
-        let mut stmt = self.conn.prepare(&format!(
-            "SELECT {VERSION_COLUMNS} FROM secret_versions ORDER BY secret_id, version"
-        ))?;
-        let mut rows = stmt.query([])?;
-        let mut records = Vec::new();
-        while let Some(row) = rows.next()? {
-            records.push(read_version_row(row)?);
-        }
+        self.query_versions(
+            &format!("SELECT {VERSION_COLUMNS} FROM secret_versions ORDER BY secret_id, version"),
+            [],
+        )
+    }
+
+    fn query_versions(
+        &self,
+        sql: &str,
+        params: impl rusqlite::Params,
+    ) -> StoreResult<Vec<EncryptedVersionRecord>> {
+        let mut stmt = self.conn.prepare(sql)?;
+        let records = stmt
+            .query_map(params, read_version_row)?
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(records)
     }
+}
+
+fn require_changed(changed: usize, err: StoreError) -> StoreResult<()> {
+    if changed == 0 {
+        return Err(err);
+    }
+    Ok(())
 }
 
 fn read_secret_row(row: &rusqlite::Row<'_>) -> Result<EncryptedSecretRecord, rusqlite::Error> {
@@ -812,6 +789,39 @@ mod tests {
         }
     }
 
+    fn test_secret(id: &str) -> EncryptedSecretRecord {
+        EncryptedSecretRecord {
+            id: id.into(),
+            encrypted_title: vec![4],
+            encrypted_project: vec![5],
+            environment: 0,
+            secret_type: 0,
+            encrypted_content: vec![6],
+            encrypted_notes: None,
+            encrypted_url: None,
+            expires_at: None,
+            created_at: "t0".into(),
+            updated_at: "t0".into(),
+            deleted_at: None,
+            archived_at: None,
+        }
+    }
+
+    fn test_version(secret_id: &str, version: u32) -> EncryptedVersionRecord {
+        EncryptedVersionRecord {
+            secret_id: secret_id.into(),
+            version,
+            encrypted_title: vec![1],
+            encrypted_project: vec![2],
+            environment: 0,
+            secret_type: 0,
+            encrypted_content: vec![3],
+            encrypted_notes: None,
+            encrypted_url: None,
+            saved_at: "t0".into(),
+        }
+    }
+
     #[test]
     fn opens_and_inserts_secret() {
         let dir = tempdir().unwrap();
@@ -824,26 +834,17 @@ mod tests {
 
         store
             .insert_secret(&EncryptedSecretRecord {
-                id: "s1".into(),
                 encrypted_title: vec![4, 5],
                 encrypted_project: vec![6, 7],
-                environment: 0,
-                secret_type: 0,
                 encrypted_content: vec![8, 9],
-                encrypted_notes: None,
-                encrypted_url: None,
-                expires_at: None,
-                created_at: "t0".into(),
-                updated_at: "t0".into(),
-                deleted_at: None,
-                archived_at: None,
+                ..test_secret("s1")
             })
             .unwrap();
 
         let loaded = store.get_secret("s1").unwrap().unwrap();
         assert_eq!(loaded.encrypted_title, vec![4, 5]);
         assert_eq!(store.list_secrets().unwrap().len(), 1);
-        store.delete_secret("s1").unwrap();
+        store.purge_secret("s1").unwrap();
         assert!(store.get_secret("s1").unwrap().is_none());
     }
 
@@ -926,39 +927,6 @@ mod tests {
         assert!(reopened.has_vault_meta().unwrap());
     }
 
-    fn test_secret(id: &str) -> EncryptedSecretRecord {
-        EncryptedSecretRecord {
-            id: id.into(),
-            encrypted_title: vec![4],
-            encrypted_project: vec![5],
-            environment: 0,
-            secret_type: 0,
-            encrypted_content: vec![6],
-            encrypted_notes: None,
-            encrypted_url: None,
-            expires_at: None,
-            created_at: "t0".into(),
-            updated_at: "t0".into(),
-            deleted_at: None,
-            archived_at: None,
-        }
-    }
-
-    fn test_version(secret_id: &str, version: u32) -> EncryptedVersionRecord {
-        EncryptedVersionRecord {
-            secret_id: secret_id.into(),
-            version,
-            encrypted_title: vec![1],
-            encrypted_project: vec![2],
-            environment: 0,
-            secret_type: 0,
-            encrypted_content: vec![3],
-            encrypted_notes: None,
-            encrypted_url: None,
-            saved_at: "t0".into(),
-        }
-    }
-
     #[test]
     fn trash_restore_and_purge() {
         let dir = tempdir().unwrap();
@@ -1018,7 +986,7 @@ mod tests {
         assert!(store.get_version("s1", 2).unwrap().is_none());
         assert!(store.get_version("s1", 12).unwrap().is_some());
 
-        store.delete_secret("s1").unwrap();
+        store.purge_secret("s1").unwrap();
         assert!(store.list_versions("s1").unwrap().is_empty());
         assert!(store.list_all_versions().unwrap().is_empty());
     }
@@ -1034,10 +1002,14 @@ mod tests {
             .unwrap();
         store.insert_version(&test_version("s1", 1), 10).unwrap();
 
-        let mut rotated_secret = test_secret("s1");
-        rotated_secret.encrypted_title = vec![21];
-        let mut rotated_version = test_version("s1", 1);
-        rotated_version.encrypted_title = vec![31];
+        let rotated_secret = EncryptedSecretRecord {
+            encrypted_title: vec![21],
+            ..test_secret("s1")
+        };
+        let rotated_version = EncryptedVersionRecord {
+            encrypted_title: vec![31],
+            ..test_version("s1", 1)
+        };
         store
             .rotate_vault(&test_meta(), &[rotated_secret], &[rotated_version])
             .unwrap();
@@ -1066,19 +1038,10 @@ mod tests {
         store.set_recovery_wrap(Some(&[9; 48]), "t1").unwrap();
         store
             .insert_secret(&EncryptedSecretRecord {
-                id: "s1".into(),
                 encrypted_title: vec![1],
                 encrypted_project: vec![2],
-                environment: 0,
-                secret_type: 0,
                 encrypted_content: vec![3],
-                encrypted_notes: None,
-                encrypted_url: None,
-                expires_at: None,
-                created_at: "t0".into(),
-                updated_at: "t0".into(),
-                deleted_at: None,
-                archived_at: None,
+                ..test_secret("s1")
             })
             .unwrap();
 
@@ -1087,19 +1050,10 @@ mod tests {
         meta.wrapped_vault_key_pw = vec![9; 48];
         meta.updated_at = "t2".into();
         let rotated = vec![EncryptedSecretRecord {
-            id: "s1".into(),
             encrypted_title: vec![11],
             encrypted_project: vec![12],
-            environment: 0,
-            secret_type: 0,
             encrypted_content: vec![13],
-            encrypted_notes: None,
-            encrypted_url: None,
-            expires_at: None,
-            created_at: "t0".into(),
-            updated_at: "t0".into(),
-            deleted_at: None,
-            archived_at: None,
+            ..test_secret("s1")
         }];
         store.rotate_vault(&meta, &rotated, &[]).unwrap();
 

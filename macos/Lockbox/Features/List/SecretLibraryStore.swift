@@ -203,6 +203,17 @@ final class SecretLibraryStore: ObservableObject {
         }
     }
 
+    func acceptDrop(ids: [String], into folder: String) -> Bool {
+        let known = ids.filter { id in
+            secrets.contains { $0.id == id }
+        }
+        guard !known.isEmpty else { return false }
+        for id in known {
+            moveToFolder(id: id, folder: folder)
+        }
+        return true
+    }
+
     func renameFolder(_ old: String, to new: String) {
         let target = new.trimmingCharacters(in: .whitespaces)
         guard !target.isEmpty, target != old else { return }

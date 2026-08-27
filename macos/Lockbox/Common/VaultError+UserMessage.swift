@@ -20,7 +20,7 @@ extension VaultError {
         case .SecretNotFound:
             return String(localized: "That secret is gone.")
         case .WeakPassword:
-            return String(localized: "Use at least \(AppState.minimumPasswordLength) characters.")
+            return AppState.minimumPasswordMessage
         case .InvalidInput(let reason):
             return reason
         case .TamperDetected:

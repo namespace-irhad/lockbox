@@ -35,14 +35,7 @@ struct SidebarView: View {
                         .badge(library.count(for: .folder(folder)))
                         .tag(SidebarFilter.folder(folder))
                         .dropDestination(for: String.self) { ids, _ in
-                            let known = ids.filter { id in
-                                library.secrets.contains { $0.id == id }
-                            }
-                            guard !known.isEmpty else { return false }
-                            for id in known {
-                                library.moveToFolder(id: id, folder: folder)
-                            }
-                            return true
+                            library.acceptDrop(ids: ids, into: folder)
                         } isTargeted: { over in
                             if over {
                                 dropTarget = folder

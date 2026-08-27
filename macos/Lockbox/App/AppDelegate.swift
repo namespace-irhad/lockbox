@@ -52,137 +52,150 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func makeMainMenu() -> NSMenu {
         let menu = NSMenu()
+        for submenu in [appMenu(), fileMenu(), editMenu(), viewMenu()] {
+            let item = NSMenuItem()
+            item.submenu = submenu
+            menu.addItem(item)
+        }
+        return menu
+    }
 
-        let appItem = NSMenuItem()
-        let appMenu = NSMenu()
-        appMenu.addItem(
+    private func appMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.addItem(
             withTitle: String(localized: "About Lockbox"),
             action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
             keyEquivalent: ""
         )
-        appMenu.addItem(.separator())
-        appMenu.addItem(
+        menu.addItem(.separator())
+        menu.addItem(
             withTitle: String(localized: "Settings…"),
             action: #selector(MainWindowController.openSettings(_:)),
             keyEquivalent: ","
         )
-        appMenu.addItem(.separator())
-        appMenu.addItem(
+        menu.addItem(.separator())
+        menu.addItem(
             withTitle: String(localized: "Lock Vault"),
             action: #selector(MainWindowController.lockVault(_:)),
             keyEquivalent: "l"
         )
-        appMenu.addItem(.separator())
-        appMenu.addItem(
+        menu.addItem(.separator())
+        menu.addItem(
             withTitle: String(localized: "Quit Lockbox"),
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )
-        appItem.submenu = appMenu
-        menu.addItem(appItem)
+        return menu
+    }
 
-        let fileItem = NSMenuItem()
-        let fileMenu = NSMenu(title: String(localized: "File"))
-        fileMenu.addItem(
+    private func fileMenu() -> NSMenu {
+        let menu = NSMenu(title: String(localized: "File"))
+        menu.addItem(
             withTitle: String(localized: "New Secret"),
             action: #selector(MainWindowController.newSecret(_:)),
             keyEquivalent: "n"
         )
         let templateItem = NSMenuItem(title: String(localized: "New From Template"), action: nil, keyEquivalent: "")
         templateItem.submenu = MainWindowController.templateMenu()
-        fileMenu.addItem(templateItem)
-        fileMenu.addItem(
+        menu.addItem(templateItem)
+        menu.addItem(
             withTitle: String(localized: "Duplicate"),
             action: #selector(MainWindowController.duplicateSecret(_:)),
             keyEquivalent: "d"
         )
-        fileMenu.addItem(
+        menu.addItem(
             withTitle: String(localized: "History…"),
             action: #selector(MainWindowController.showHistory(_:)),
             keyEquivalent: "y"
         )
-        fileMenu.addItem(
+        menu.addItem(
             withTitle: String(localized: "Save"),
             action: #selector(MainWindowController.saveSecret(_:)),
             keyEquivalent: "s"
         )
-        fileMenu.addItem(.separator())
-        fileMenu.addItem(
+        menu.addItem(.separator())
+        menu.addItem(
             withTitle: String(localized: "Back Up Vault…"),
             action: #selector(MainWindowController.backupVault(_:)),
             keyEquivalent: ""
         )
-        fileMenu.addItem(
+        menu.addItem(
             withTitle: String(localized: "Restore from Backup…"),
             action: #selector(MainWindowController.restoreVault(_:)),
             keyEquivalent: ""
         )
-        fileMenu.addItem(.separator())
-        let deleteItem = NSMenuItem(
-            title: String(localized: "Move to Trash"),
+        menu.addItem(.separator())
+        menu.addItem(
+            String(localized: "Move to Trash"),
             action: #selector(MainWindowController.deleteSecret(_:)),
-            keyEquivalent: String(UnicodeScalar(8)!)
+            key: String(UnicodeScalar(8)!),
+            modifiers: [.command]
         )
-        deleteItem.keyEquivalentModifierMask = [.command]
-        fileMenu.addItem(deleteItem)
-        fileItem.submenu = fileMenu
-        menu.addItem(fileItem)
+        return menu
+    }
 
-        let editItem = NSMenuItem()
-        let editMenu = NSMenu(title: String(localized: "Edit"))
-        editMenu.addItem(withTitle: String(localized: "Undo"), action: Selector(("undo:")), keyEquivalent: "z")
-        editMenu.addItem(withTitle: String(localized: "Redo"), action: Selector(("redo:")), keyEquivalent: "Z")
-        editMenu.addItem(.separator())
-        editMenu.addItem(withTitle: String(localized: "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: String(localized: "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(
+    private func editMenu() -> NSMenu {
+        let menu = NSMenu(title: String(localized: "Edit"))
+        menu.addItem(withTitle: String(localized: "Undo"), action: Selector(("undo:")), keyEquivalent: "z")
+        menu.addItem(withTitle: String(localized: "Redo"), action: Selector(("redo:")), keyEquivalent: "Z")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: String(localized: "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        menu.addItem(withTitle: String(localized: "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        menu.addItem(withTitle: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        menu.addItem(
             withTitle: String(localized: "Select All"),
             action: #selector(NSText.selectAll(_:)),
             keyEquivalent: "a"
         )
-        let copyAll = NSMenuItem(
-            title: String(localized: "Copy All"),
+        menu.addItem(.separator())
+        menu.addItem(
+            String(localized: "Copy All"),
             action: #selector(MainWindowController.copyAll(_:)),
-            keyEquivalent: "c"
+            key: "c",
+            modifiers: [.command, .shift]
         )
-        copyAll.keyEquivalentModifierMask = [.command, .shift]
-        let copyTOTP = NSMenuItem(
-            title: String(localized: "Copy One-Time Code"),
+        menu.addItem(
+            String(localized: "Copy One-Time Code"),
             action: #selector(MainWindowController.copyTOTP(_:)),
-            keyEquivalent: "c"
+            key: "c",
+            modifiers: [.command, .option]
         )
-        copyTOTP.keyEquivalentModifierMask = [.command, .option]
-        editMenu.addItem(.separator())
-        editMenu.addItem(copyAll)
-        editMenu.addItem(copyTOTP)
-        editMenu.addItem(.separator())
-        editMenu.addItem(
+        menu.addItem(.separator())
+        menu.addItem(
             withTitle: String(localized: "Find"),
             action: #selector(MainWindowController.focusSearch(_:)),
             keyEquivalent: "f"
         )
-        editItem.submenu = editMenu
-        menu.addItem(editItem)
+        return menu
+    }
 
-        let viewItem = NSMenuItem()
-        let viewMenu = NSMenu(title: String(localized: "View"))
-        viewMenu.addItem(
+    private func viewMenu() -> NSMenu {
+        let menu = NSMenu(title: String(localized: "View"))
+        menu.addItem(
             withTitle: String(localized: "Quick Open…"),
             action: #selector(MainWindowController.quickOpen(_:)),
             keyEquivalent: "k"
         )
-        viewMenu.addItem(.separator())
-        let toggleSidebar = NSMenuItem(
-            title: String(localized: "Toggle Sidebar"),
+        menu.addItem(.separator())
+        menu.addItem(
+            String(localized: "Toggle Sidebar"),
             action: #selector(NSSplitViewController.toggleSidebar(_:)),
-            keyEquivalent: "s"
+            key: "s",
+            modifiers: [.command, .control]
         )
-        toggleSidebar.keyEquivalentModifierMask = [.command, .control]
-        viewMenu.addItem(toggleSidebar)
-        viewItem.submenu = viewMenu
-        menu.addItem(viewItem)
-
         return menu
+    }
+}
+
+private extension NSMenu {
+    func addItem(
+        _ title: String,
+        action: Selector,
+        key: String,
+        modifiers: NSEvent.ModifierFlags
+    ) {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.keyEquivalentModifierMask = modifiers
+        addItem(item)
     }
 }

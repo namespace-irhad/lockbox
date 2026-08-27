@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SecretListView: View {
-    @ObservedObject var appState: AppState
+    let appState: AppState
     @ObservedObject var library: SecretLibraryStore
 
     @State private var collapsedFolders: Set<String> = []
@@ -29,70 +29,47 @@ struct SecretListView: View {
             if library.visibleSecrets.isEmpty {
                 emptyState
                     .contentShape(Rectangle())
-                    .contextMenu { newSecretMenuItems }
-            } else if library.filter == .trash {
-                List(selection: selection) {
-                    ForEach(library.visibleSecrets, id: \.id) { secret in
-                        trashRow(secret)
-                    }
-                }
-                .listStyle(.inset)
-                .onDeleteCommand {
-                    appState.deleteSelected()
-                }
-            } else if library.filter == .archive {
-                List(selection: selection) {
-                    ForEach(library.visibleSecrets, id: \.id) { secret in
-                        archiveRow(secret)
-                    }
-                }
-                .listStyle(.inset)
-                .onDeleteCommand {
-                    appState.deleteSelected()
-                }
-            } else if library.currentFolder != nil {
-                List(selection: selection) {
-                    ForEach(library.visibleSecrets, id: \.id) { secret in
-                        row(secret)
-                    }
-                }
-                .listStyle(.inset)
-                .onDeleteCommand {
-                    appState.deleteSelected()
-                }
-                .contextMenu { newSecretMenuItems }
+                    .contextMenu { NewSecretMenuItems(appState: appState) }
+            } else if library.filter == .trash || library.filter == .archive {
+                rowsList
             } else {
-                List(selection: selection) {
-                    ForEach(Array(groups.enumerated()), id: \.element.name) { index, group in
-                        folderHeader(name: group.name, count: group.secrets.count)
-                            .padding(.top, index == 0 ? 0 : 2)
-                        if !collapsedFolders.contains(group.name) {
-                            ForEach(group.secrets, id: \.id) { secret in
-                                row(secret)
-                            }
-                        }
-                    }
-                }
-                .listStyle(.inset)
-                .onDeleteCommand {
-                    appState.deleteSelected()
-                }
-                .contextMenu { newSecretMenuItems }
+                rowsList
+                    .contextMenu { NewSecretMenuItems(appState: appState) }
             }
         }
     }
 
     @ViewBuilder
-    private var newSecretMenuItems: some View {
-        Button("New Secret") {
-            appState.newSecret()
-        }
-        Menu("New From Template") {
-            ForEach(SecretType.all, id: \.self) { type in
-                Button(type.singular) {
-                    appState.newSecret(type: type)
+    private var rowsList: some View {
+        List(selection: selection) {
+            switch library.filter {
+            case .trash:
+                ForEach(library.visibleSecrets, id: \.id) { secret in
+                    trashRow(secret)
+                }
+            case .archive:
+                ForEach(library.visibleSecrets, id: \.id) { secret in
+                    archiveRow(secret)
+                }
+            case .folder:
+                ForEach(library.visibleSecrets, id: \.id) { secret in
+                    row(secret)
+                }
+            default:
+                ForEach(Array(groups.enumerated()), id: \.element.name) { index, group in
+                    folderHeader(name: group.name, count: group.secrets.count)
+                        .padding(.top, index == 0 ? 0 : 2)
+                    if !collapsedFolders.contains(group.name) {
+                        ForEach(group.secrets, id: \.id) { secret in
+                            row(secret)
+                        }
+                    }
                 }
             }
+        }
+        .listStyle(.inset)
+        .onDeleteCommand {
+            appState.deleteSelected()
         }
     }
 
@@ -137,14 +114,7 @@ struct SecretListView: View {
         .listRowSeparator(.hidden)
         .selectionDisabled()
         .dropDestination(for: String.self) { ids, _ in
-            let known = ids.filter { id in
-                library.secrets.contains { $0.id == id }
-            }
-            guard !known.isEmpty else { return false }
-            for id in known {
-                library.moveToFolder(id: id, folder: name)
-            }
-            return true
+            library.acceptDrop(ids: ids, into: name)
         } isTargeted: { over in
             if over {
                 dropTargetFolder = name
@@ -216,13 +186,17 @@ struct SecretListView: View {
                 Button("Move to Archive") {
                     appState.archiveSecret(id: secret.id)
                 }
-                Button("Move to Trash", role: .destructive) {
-                    appState.requestSelect(secret.id)
-                    if library.selectedId == secret.id {
-                        appState.deleteSelected()
-                    }
-                }
+                moveToTrashButton(secret)
             }
+    }
+
+    private func moveToTrashButton(_ secret: SecretSummary) -> some View {
+        Button("Move to Trash", role: .destructive) {
+            appState.requestSelect(secret.id)
+            if library.selectedId == secret.id {
+                appState.deleteSelected()
+            }
+        }
     }
 
     private func trashRow(_ secret: SecretSummary) -> some View {
@@ -255,12 +229,7 @@ struct SecretListView: View {
                     appState.unarchiveSecret(id: secret.id)
                 }
                 Divider()
-                Button("Move to Trash", role: .destructive) {
-                    appState.requestSelect(secret.id)
-                    if library.selectedId == secret.id {
-                        appState.deleteSelected()
-                    }
-                }
+                moveToTrashButton(secret)
             }
     }
 
@@ -272,52 +241,55 @@ struct SecretListView: View {
                 title: "No matches for “\(library.searchQuery)”",
                 message: "Try a different search."
             )
-        } else if library.filter == .archive {
-            EmptyStateView(
-                systemImage: "archivebox",
-                title: "Archive is empty",
-                message: "Archived secrets stay out of lists and search.",
-                iconSize: 24
-            )
-        } else if library.filter == .trash {
-            EmptyStateView(
-                systemImage: "trash",
-                title: "Trash is empty",
-                message: "Deleted secrets stay here for 30 days.",
-                iconSize: 24
-            )
-        } else if library.searchQuery.isEmpty, library.currentFolder != nil {
-            EmptyStateView(
-                systemImage: "folder",
-                title: "Empty folder",
-                message: "Create one with ⌘N.",
-                iconSize: 24
-            )
-        } else if library.searchQuery.isEmpty, library.filter == .favorites {
-            EmptyStateView(
-                systemImage: "star",
-                title: "No favorites",
-                message: "Right-click a secret to add it.",
-                iconSize: 24
-            )
-        } else if library.searchQuery.isEmpty, case .type(let type) = library.filter {
-            EmptyStateView(
-                systemImage: type.symbol,
-                title: "No \(type.label.lowercased()) yet",
-                message: "They will show up here once you add one.",
-                iconSize: 28,
-                buttonTitle: "Add \(type.singular)",
-                action: { appState.newSecret(type: type) }
-            )
         } else {
-            EmptyStateView(
-                systemImage: "lock.shield",
-                title: "No secrets",
-                message: "Create one with ⌘N.",
-                iconSize: 34,
-                buttonTitle: "New Secret",
-                action: { appState.newSecret() }
-            )
+            switch library.filter {
+            case .archive:
+                EmptyStateView(
+                    systemImage: "archivebox",
+                    title: "Archive is empty",
+                    message: "Archived secrets stay out of lists and search.",
+                    iconSize: 24
+                )
+            case .trash:
+                EmptyStateView(
+                    systemImage: "trash",
+                    title: "Trash is empty",
+                    message: "Deleted secrets stay here for 30 days.",
+                    iconSize: 24
+                )
+            case .folder:
+                EmptyStateView(
+                    systemImage: "folder",
+                    title: "Empty folder",
+                    message: "Create one with ⌘N.",
+                    iconSize: 24
+                )
+            case .favorites:
+                EmptyStateView(
+                    systemImage: "star",
+                    title: "No favorites",
+                    message: "Right-click a secret to add it.",
+                    iconSize: 24
+                )
+            case .type(let type):
+                EmptyStateView(
+                    systemImage: type.symbol,
+                    title: "No \(type.label.lowercased()) yet",
+                    message: "They will show up here once you add one.",
+                    iconSize: 28,
+                    buttonTitle: "Add \(type.singular)",
+                    action: { appState.newSecret(type: type) }
+                )
+            case .all:
+                EmptyStateView(
+                    systemImage: "lock.shield",
+                    title: "No secrets",
+                    message: "Create one with ⌘N.",
+                    iconSize: 34,
+                    buttonTitle: "New Secret",
+                    action: { appState.newSecret() }
+                )
+            }
         }
     }
 }
