@@ -12,8 +12,8 @@ extension Environment {
     var tint: Color {
         switch self {
         case .development: return .secondary
-        case .staging: return .orange
-        case .production: return .red
+        case .staging: return Theme.staging
+        case .production: return Theme.production
         }
     }
 }

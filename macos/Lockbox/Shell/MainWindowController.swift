@@ -16,6 +16,7 @@ final class MainWindowController: NSWindowController {
     private weak var searchItem: NSSearchToolbarItem?
     private var sheetController: NSViewController?
     private var paletteController: NSViewController?
+    private var toastView: NSView?
     private var cancellables: Set<AnyCancellable> = []
     private lazy var authController = NSHostingController(
         rootView: AuthView(appState: appState, security: appState.security)
@@ -57,6 +58,39 @@ final class MainWindowController: NSWindowController {
                 self?.presentSheet(sheet)
             }
             .store(in: &cancellables)
+        appState.clipboard.$toast
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] toast in
+                self?.showToast(toast)
+            }
+            .store(in: &cancellables)
+    }
+
+    private func showToast(_ toast: ClipboardService.Toast?) {
+        if let toastView {
+            self.toastView = nil
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = 0.22
+                toastView.animator().alphaValue = 0
+            }, completionHandler: {
+                toastView.removeFromSuperview()
+            })
+        }
+        guard let toast, let contentView = window?.contentView, window?.isVisible == true
+        else { return }
+        let hosting = NSHostingView(rootView: CopyToastView(toast: toast))
+        hosting.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(hosting)
+        NSLayoutConstraint.activate([
+            hosting.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
+            hosting.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -18),
+        ])
+        hosting.alphaValue = 0
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.18
+            hosting.animator().alphaValue = 1
+        }
+        toastView = hosting
     }
 
     @available(*, unavailable)
@@ -95,7 +129,6 @@ final class MainWindowController: NSWindowController {
             }
             autoLock.arm()
         } else {
-            searchItem?.searchField.stringValue = ""
             window.toolbar = nil
             autoLock.disarm()
             settingsWindow?.close()
@@ -170,6 +203,20 @@ final class MainWindowController: NSWindowController {
 
     @IBAction func copyAll(_ sender: Any?) {
         appState.copyAll()
+    }
+
+    private var canCopyFromList: Bool {
+        sheetController == nil && paletteController == nil && window?.attachedSheet == nil
+    }
+
+    @objc func copy(_ sender: Any?) {
+        guard canCopyFromList else { return }
+        appState.copyPrimary()
+    }
+
+    @IBAction func copyTOTP(_ sender: Any?) {
+        guard canCopyFromList else { return }
+        appState.copyTOTP()
     }
 
     @IBAction func focusSearch(_ sender: Any?) {
@@ -324,6 +371,8 @@ extension MainWindowController: NSToolbarDelegate {
             item.searchField.sendsWholeSearchString = false
             item.searchField.target = self
             item.searchField.action = #selector(searchChanged(_:))
+            item.searchField.delegate = self
+            item.searchField.stringValue = appState.library.searchQuery
             searchItem = item
             return item
         default:
@@ -349,6 +398,28 @@ extension MainWindowController: NSToolbarDelegate {
     }
 }
 
+extension MainWindowController: NSSearchFieldDelegate {
+    func control(
+        _ control: NSControl,
+        textView: NSTextView,
+        doCommandBy commandSelector: Selector
+    ) -> Bool {
+        guard control === searchItem?.searchField else { return false }
+        if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+            guard control.stringValue.isEmpty else { return false }
+            window?.makeFirstResponder(nil)
+            return true
+        }
+        if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+            guard let first = appState.library.visibleSecrets.first else { return true }
+            appState.requestSelect(first.id)
+            window?.makeFirstResponder(nil)
+            return true
+        }
+        return false
+    }
+}
+
 extension MainWindowController: NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
@@ -371,6 +442,12 @@ extension MainWindowController: NSMenuItemValidation {
             return appState.security.stage != .unlocked && !appState.isBusy
         case #selector(copyAll(_:)):
             return appState.security.stage == .unlocked && appState.editor.canCopyAll
+        case #selector(copy(_:)):
+            return appState.security.stage == .unlocked && appState.library.selectedId != nil
+                && canCopyFromList
+        case #selector(copyTOTP(_:)):
+            return appState.security.stage == .unlocked && appState.selectedTOTPConfig != nil
+                && canCopyFromList
         default:
             return true
         }

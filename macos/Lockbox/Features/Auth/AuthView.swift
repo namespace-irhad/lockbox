@@ -130,7 +130,7 @@ struct AuthView: View {
                     } label: {
                         Image(systemName: "touchid")
                             .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(.pink)
+                            .foregroundStyle(.secondary)
                             .frame(width: 28, height: 28)
                             .contentShape(Rectangle())
                     }

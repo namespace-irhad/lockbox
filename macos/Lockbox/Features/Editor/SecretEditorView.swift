@@ -9,6 +9,9 @@ struct SecretEditorView: View {
     @State private var trashHovering = false
     @State private var focusedFieldId: UUID?
     @State private var expandedFieldId: UUID?
+    @State private var largeTypeField: EditorField?
+    @State private var optionHeld = false
+    @State private var flagsMonitor: Any?
     @State private var showingPaste = false
     @State private var pasteText = ""
     @State private var revealTask: Task<Void, Never>?
@@ -33,6 +36,7 @@ struct SecretEditorView: View {
         .onChange(of: library.selected?.id) { _, _ in
             revealedFieldId = nil
             expandedFieldId = nil
+            largeTypeField = nil
             showingPaste = false
             revealTask?.cancel()
             bodyRevealed = false
@@ -41,6 +45,24 @@ struct SecretEditorView: View {
                 editor.focusTitleOnNextLoad = false
                 DispatchQueue.main.async { titleFocused = true }
             }
+        }
+        .onChange(of: titleFocused) { _, focused in
+            guard focused else { return }
+            DispatchQueue.main.async {
+                guard titleFocused else { return }
+                (NSApp.keyWindow?.firstResponder as? NSTextView)?.selectAll(nil)
+            }
+        }
+        .onAppear {
+            flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
+                optionHeld = event.modifierFlags.contains(.option)
+                return event
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)
+        ) { _ in
+            optionHeld = false
         }
         .onChange(of: bodyFocused) { _, focused in
             if focused {
@@ -74,9 +96,21 @@ struct SecretEditorView: View {
                 }
             )
         }
+        .sheet(item: $largeTypeField) { field in
+            LargeTypeSheet(
+                name: field.name.isEmpty ? String(localized: "Value") : field.name,
+                value: field.value,
+                onDismiss: { largeTypeField = nil }
+            )
+        }
         .onDisappear {
             revealTask?.cancel()
             bodyRevealTask?.cancel()
+            if let flagsMonitor {
+                NSEvent.removeMonitor(flagsMonitor)
+                self.flagsMonitor = nil
+            }
+            optionHeld = false
         }
     }
 
@@ -86,6 +120,19 @@ struct SecretEditorView: View {
             .symbolRenderingMode(.hierarchical)
             .foregroundStyle(.quaternary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .contextMenu {
+                Button("New Secret") {
+                    appState.newSecret()
+                }
+                Menu("New From Template") {
+                    ForEach(SecretType.all, id: \.self) { type in
+                        Button(type.singular) {
+                            appState.newSecret(type: type)
+                        }
+                    }
+                }
+            }
     }
 
     private var editorContent: some View {
@@ -268,7 +315,8 @@ struct SecretEditorView: View {
     }
 
     private var bodyMasked: Bool {
-        editor.draft.bodyHidden && !bodyRevealed && !editor.draft.body.isEmpty
+        editor.draft.bodyHidden && !bodyRevealed && !optionHeld && !bodyFocused
+            && !editor.draft.body.isEmpty
     }
 
     private var maskedBody: String {
@@ -279,7 +327,12 @@ struct SecretEditorView: View {
     }
 
     private func copyBody() {
-        appState.copyTransient(editor.draft.body)
+        appState.copyTransient(
+            editor.draft.body,
+            label: editor.draft.secretType == .sshKey
+                ? String(localized: "Private Key")
+                : String(localized: "Content")
+        )
         bodyCopied = true
         DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {
             bodyCopied = false
@@ -403,21 +456,25 @@ struct SecretEditorView: View {
                         SecretFieldRow(
                             field: $field,
                             revealed: revealedFieldId == field.id,
+                            holdReveal: optionHeld,
                             copied: clipboard.copiedFieldId == field.id,
                             onToggleReveal: { toggleReveal(field.id) },
                             onCopy: { appState.copyField(field) },
                             onExpand: { expandedFieldId = field.id },
+                            onLargeType: { largeTypeField = field },
                             onRemove: {
                                 editor.draft.fields.removeAll { $0.id == field.id }
                             },
-                            onCopyText: { appState.copyTransient($0) },
+                            onCopyText: {
+                                appState.copyTransient($0, label: String(localized: "Password"))
+                            },
                             onFocusChange: { focused in
                                 handleFieldFocus(field.id, focused: focused)
                             }
                         )
                         if let config = TOTP.config(for: field) {
                             TOTPCodeRow(config: config) { code in
-                                appState.copyTransient(code)
+                                appState.copyTransient(code, label: String(localized: "One-time code"))
                             }
                         }
                     }

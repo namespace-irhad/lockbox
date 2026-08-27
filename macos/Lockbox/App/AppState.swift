@@ -235,28 +235,34 @@ final class AppState: ObservableObject {
     }
 
     func copyField(_ field: EditorField) {
-        clipboard.copy(field.value, mark: .field(field.id))
+        let name = field.name.trimmingCharacters(in: .whitespaces)
+        clipboard.copy(
+            field.value,
+            mark: .field(field.id),
+            label: name.isEmpty ? String(localized: "Value") : name
+        )
     }
 
-    func copyPlainText(_ text: String) {
+    func copyPlainText(_ text: String, label: String? = nil) {
         guard !text.isEmpty else { return }
-        clipboard.copy(text, mark: .all)
+        clipboard.copy(text, mark: .all, label: label)
     }
 
-    func copyTransient(_ text: String) {
+    func copyTransient(_ text: String, label: String? = nil) {
         guard !text.isEmpty else { return }
-        clipboard.copy(text, mark: .none)
+        clipboard.copy(text, mark: .none, label: label)
     }
 
     func copyAll(id: String? = nil) {
         guard let targetId = id ?? library.selectedId else { return }
+        let label = String(localized: "All fields")
         if targetId == library.selectedId {
             let text = EditorStore.textForCopy(
                 type: editor.draft.secretType,
                 fields: editor.draft.fields
             )
             guard !text.isEmpty else { return }
-            clipboard.copy(text, mark: .all)
+            clipboard.copy(text, mark: .all, label: label)
             return
         }
         session.perform {
@@ -266,8 +272,33 @@ final class AppState: ObservableObject {
                 fields: secret.fields.map(EditorField.init)
             )
             guard !text.isEmpty else { return }
-            self.clipboard.copy(text, mark: .none)
+            self.clipboard.copy(text, mark: .none, label: label)
         }
+    }
+
+    func copyPrimary() {
+        guard security.stage == .unlocked, library.selectedId != nil else { return }
+        let draft = editor.draft
+        if draft.secretType.usesTextEditor {
+            guard !draft.body.isEmpty else { return }
+            let label = draft.secretType == .sshKey
+                ? String(localized: "Private Key")
+                : String(localized: "Content")
+            clipboard.copy(draft.body, mark: .none, label: label)
+            return
+        }
+        guard let field = draft.fields.first(where: { !$0.value.isEmpty }) else { return }
+        copyField(field)
+    }
+
+    var selectedTOTPConfig: TOTPConfig? {
+        guard library.selectedId != nil else { return nil }
+        return editor.draft.fields.lazy.compactMap { TOTP.config(for: $0) }.first
+    }
+
+    func copyTOTP() {
+        guard let config = selectedTOTPConfig else { return }
+        copyTransient(TOTP.code(config), label: String(localized: "One-time code"))
     }
 
     private func performLock() {
@@ -275,11 +306,10 @@ final class AppState: ObservableObject {
         security.pendingLock = nil
         security.activeSheet = nil
         clipboard.clearIfOurs()
+        library.stashSessionState()
         session.vault?.lock()
         library.secrets = []
         library.clearSelection()
-        library.searchQuery = ""
-        library.pendingFolders = []
         security.stage = .locked
         errorMessage = nil
     }

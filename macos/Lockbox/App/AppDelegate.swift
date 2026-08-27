@@ -17,6 +17,7 @@ enum LockboxMain {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let appState = AppState()
     private var windowController: MainWindowController?
+    private var statusItemController: StatusItemController?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         AppearanceMode.saved.apply()
@@ -27,6 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = MainWindowController(appState: appState)
         windowController = controller
         controller.start()
+        statusItemController = StatusItemController(appState: appState) { [weak self] in
+            self?.windowController?.bringToFront()
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -138,8 +142,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keyEquivalent: "c"
         )
         copyAll.keyEquivalentModifierMask = [.command, .shift]
+        let copyTOTP = NSMenuItem(
+            title: String(localized: "Copy One-Time Code"),
+            action: #selector(MainWindowController.copyTOTP(_:)),
+            keyEquivalent: "c"
+        )
+        copyTOTP.keyEquivalentModifierMask = [.command, .option]
         editMenu.addItem(.separator())
         editMenu.addItem(copyAll)
+        editMenu.addItem(copyTOTP)
         editMenu.addItem(.separator())
         editMenu.addItem(
             withTitle: String(localized: "Find"),

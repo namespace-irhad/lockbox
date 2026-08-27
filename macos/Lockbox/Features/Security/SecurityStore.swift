@@ -89,6 +89,7 @@ final class SecurityStore: ObservableObject {
             self.needsPasswordReset = true
             self.stage = .unlocked
             self.refreshWrapFlags()
+            self.appState.library.restoreSessionState()
             self.appState.library.selectFirstIfNeeded()
             DispatchQueue.main.async {
                 self.activeSheet = .resetPassword
@@ -189,6 +190,7 @@ final class SecurityStore: ObservableObject {
         appState.library.secrets = secrets
         stage = .unlocked
         refreshWrapFlags()
+        appState.library.restoreSessionState()
         appState.library.selectFirstIfNeeded()
         maybePromptRecoverySetup()
     }

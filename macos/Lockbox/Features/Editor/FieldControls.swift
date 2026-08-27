@@ -51,10 +51,12 @@ struct TOTPCodeRow: View {
 struct SecretFieldRow: View {
     @Binding var field: EditorField
     let revealed: Bool
+    var holdReveal = false
     let copied: Bool
     let onToggleReveal: () -> Void
     let onCopy: () -> Void
     let onExpand: () -> Void
+    let onLargeType: () -> Void
     let onRemove: () -> Void
     let onCopyText: (String) -> Void
     let onFocusChange: (Bool) -> Void
@@ -62,12 +64,20 @@ struct SecretFieldRow: View {
     @State private var showingGenerator = false
     @FocusState private var valueFocused: Bool
 
+    private var effectiveRevealed: Bool {
+        revealed || (holdReveal && !valueFocused)
+    }
+
     private var masked: Bool {
-        field.hidden && !revealed && !field.value.isEmpty && !valueFocused
+        field.hidden && !effectiveRevealed && !field.value.isEmpty && !valueFocused
+    }
+
+    private var showsColoredValue: Bool {
+        field.hidden && !valueFocused && !field.value.isEmpty
     }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .top, spacing: 8) {
             AdornedField {
                 TextField("Name", text: $field.name)
             } trailing: {
@@ -75,6 +85,7 @@ struct SecretFieldRow: View {
             }
             .frame(width: FieldLayout.nameColumnWidth)
 
+            VStack(alignment: .leading, spacing: 4) {
             AdornedField {
                 Group {
                     if masked {
@@ -96,21 +107,71 @@ struct SecretFieldRow: View {
                             .contentShape(Rectangle())
                             .onTapGesture(count: 2, perform: onCopy)
                             .help("Double-click to copy")
-                    } else if field.hidden && !revealed {
+                    } else if field.hidden && !effectiveRevealed {
                         SecureField("Value", text: $field.value)
                             .focused($valueFocused)
                     } else {
-                        TextField("Value", text: $field.value)
-                            .focused($valueFocused)
+                        ZStack(alignment: .leading) {
+                            if showsColoredValue {
+                                Text(SecretGlyphs.attributed(field.value))
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                                    .allowsHitTesting(false)
+                            }
+                            TextField("Value", text: $field.value)
+                                .focused($valueFocused)
+                                .opacity(showsColoredValue ? 0 : 1)
+                        }
                     }
                 }
                 .font(.system(.body, design: .monospaced))
             } trailing: {
                 HStack(spacing: 0) {
-                if field.hidden {
-                    FieldIconButton(systemName: "wand.and.stars", help: "Generate Password") {
-                        showingGenerator = true
+                    if field.hidden {
+                        FieldIconButton(
+                            systemName: effectiveRevealed ? "eye.slash" : "eye",
+                            help: effectiveRevealed ? "Hide" : "Show",
+                            action: onToggleReveal
+                        )
                     }
+                    FieldIconButton(
+                        systemName: copied ? "checkmark" : "square.on.square",
+                        help: "Copy",
+                        action: onCopy
+                    )
+                    Menu {
+                        if field.hidden {
+                            Button {
+                                showingGenerator = true
+                            } label: {
+                                Label("Generate Password", systemImage: "wand.and.stars")
+                            }
+                        }
+                        if !field.value.isEmpty {
+                            Button(action: onLargeType) {
+                                Label("Large Type", systemImage: "textformat.size")
+                            }
+                        }
+                        Button(action: onExpand) {
+                            Label("Expand", systemImage: "arrow.up.left.and.arrow.down.right")
+                        }
+                        Toggle("Hidden by default", isOn: $field.hidden)
+                        Divider()
+                        Button(role: .destructive, action: onRemove) {
+                            Label("Remove", systemImage: "trash")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(Color.secondary)
+                            .frame(width: 22, height: 22)
+                            .contentShape(Rectangle())
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("More")
                     .popover(isPresented: $showingGenerator, arrowEdge: .bottom) {
                         PasswordGeneratorPopover(
                             onUse: { generated in
@@ -121,34 +182,15 @@ struct SecretFieldRow: View {
                         )
                     }
                 }
-                FieldIconButton(
-                    systemName: field.hidden ? "lock.fill" : "lock.open",
-                    help: field.hidden ? "Hidden by default" : "Visible by default"
-                ) {
-                    field.hidden.toggle()
-                }
-                if field.hidden {
-                    FieldIconButton(
-                        systemName: revealed ? "eye.slash" : "eye",
-                        help: revealed ? "Hide" : "Show",
-                        action: onToggleReveal
-                    )
-                }
-                FieldIconButton(
-                    systemName: copied ? "checkmark" : "square.on.square",
-                    help: "Copy",
-                    action: onCopy
-                )
-                FieldIconButton(
-                    systemName: "arrow.up.left.and.arrow.down.right",
-                    help: "Expand",
-                    action: onExpand
-                )
-                FieldIconButton(systemName: "xmark", help: "Remove", action: onRemove)
-                }
                 .opacity(hovering || showingGenerator ? 1 : 0)
                 .allowsHitTesting(hovering || showingGenerator)
                 .animation(.easeOut(duration: 0.13), value: hovering)
+            }
+            .frame(maxWidth: .infinity)
+
+            if field.hidden, valueFocused, !field.value.isEmpty {
+                InlineStrengthBar(value: field.value)
+            }
             }
             .frame(maxWidth: .infinity)
         }
@@ -157,6 +199,29 @@ struct SecretFieldRow: View {
         .onChange(of: valueFocused) { _, focused in
             onFocusChange(focused)
         }
+    }
+}
+
+private struct InlineStrengthBar: View {
+    let value: String
+
+    var body: some View {
+        let strength = PasswordStrength.assess(value)
+        HStack(spacing: 4) {
+            ForEach(0..<4, id: \.self) { index in
+                Capsule()
+                    .fill(
+                        index < strength.filledSegments
+                            ? strength.tint
+                            : Color(nsColor: .quaternaryLabelColor)
+                    )
+                    .frame(width: 32, height: 3)
+            }
+            Text(strength.label)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.leading, 2)
     }
 }
 

@@ -2,22 +2,28 @@ import Foundation
 
 enum SidebarFilter: Hashable {
     case all
+    case favorites
     case type(SecretType)
     case folder(String)
 }
 
 final class SecretLibraryStore: ObservableObject {
+    private static let favoritesKey = "favoriteSecretIds"
+
     @Published var secrets: [SecretSummary] = []
     @Published var selectedId: String?
     @Published var selected: Secret?
     @Published var filter: SidebarFilter = .all
     @Published var searchQuery = ""
     @Published var pendingFolders: [String] = []
+    @Published var favoriteIds: Set<String>
 
+    private var stashedSelectedId: String?
     private unowned let appState: AppState
 
     init(appState: AppState) {
         self.appState = appState
+        favoriteIds = Set(UserDefaults.standard.stringArray(forKey: Self.favoritesKey) ?? [])
     }
 
     var visibleSecrets: [SecretSummary] {
@@ -25,6 +31,8 @@ final class SecretLibraryStore: ObservableObject {
         switch filter {
         case .all:
             break
+        case .favorites:
+            items = items.filter { favoriteIds.contains($0.id) }
         case .type(let type):
             items = items.filter { $0.secretType == type }
         case .folder(let folder):
@@ -72,10 +80,34 @@ final class SecretLibraryStore: ObservableObject {
         switch filter {
         case .all:
             return secrets.count
+        case .favorites:
+            return secrets.filter { favoriteIds.contains($0.id) }.count
         case .type(let type):
             return secrets.filter { $0.secretType == type }.count
         case .folder(let folder):
             return secrets.filter { $0.project == folder }.count
+        }
+    }
+
+    func isFavorite(_ id: String) -> Bool {
+        favoriteIds.contains(id)
+    }
+
+    func toggleFavorite(_ id: String) {
+        if !favoriteIds.insert(id).inserted {
+            favoriteIds.remove(id)
+        }
+        UserDefaults.standard.set(Array(favoriteIds), forKey: Self.favoritesKey)
+    }
+
+    func stashSessionState() {
+        stashedSelectedId = selectedId
+    }
+
+    func restoreSessionState() {
+        defer { stashedSelectedId = nil }
+        if let id = stashedSelectedId, secrets.contains(where: { $0.id == id }) {
+            applySelect(id)
         }
     }
 

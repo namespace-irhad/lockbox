@@ -73,18 +73,7 @@ struct QuickOpenView: View {
 
     private func row(_ secret: SecretSummary, isHighlighted: Bool) -> some View {
         HStack(spacing: 8) {
-            if isHighlighted {
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(Color.white.opacity(0.25))
-                    .frame(width: 22, height: 22)
-                    .overlay(
-                        Image(systemName: secret.secretType.symbol)
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.white)
-                    )
-            } else {
-                SecretTypeTile(type: secret.secretType, side: 22)
-            }
+            SecretTypeTile(type: secret.secretType, side: 22, inverted: isHighlighted)
             Text(secret.title)
                 .lineLimit(1)
             Spacer(minLength: 8)

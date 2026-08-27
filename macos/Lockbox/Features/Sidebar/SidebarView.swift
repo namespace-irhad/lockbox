@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SidebarView: View {
     @ObservedObject var library: SecretLibraryStore
+    @State private var dropTarget: String?
 
     var body: some View {
         List(selection: $library.filter) {
@@ -9,6 +10,9 @@ struct SidebarView: View {
                 Label("All Secrets", systemImage: "tray.full")
                     .badge(library.count(for: .all))
                     .tag(SidebarFilter.all)
+                Label("Favorites", systemImage: "star")
+                    .badge(library.count(for: .favorites))
+                    .tag(SidebarFilter.favorites)
             }
             Section("Types") {
                 ForEach(SecretType.all, id: \.self) { type in
@@ -19,9 +23,25 @@ struct SidebarView: View {
             }
             Section("Folders") {
                 ForEach(library.folders, id: \.self) { folder in
-                    Label(folder, systemImage: "folder")
+                    Label(folder, systemImage: dropTarget == folder ? "folder.fill" : "folder")
                         .badge(library.count(for: .folder(folder)))
                         .tag(SidebarFilter.folder(folder))
+                        .dropDestination(for: String.self) { ids, _ in
+                            let known = ids.filter { id in
+                                library.secrets.contains { $0.id == id }
+                            }
+                            guard !known.isEmpty else { return false }
+                            for id in known {
+                                library.moveToFolder(id: id, folder: folder)
+                            }
+                            return true
+                        } isTargeted: { over in
+                            if over {
+                                dropTarget = folder
+                            } else if dropTarget == folder {
+                                dropTarget = nil
+                            }
+                        }
                         .contextMenu {
                             Button("Rename…") {
                                 if let name = MacAlerts.promptText(
@@ -40,14 +60,7 @@ struct SidebarView: View {
                         }
                 }
                 Button {
-                    if let name = MacAlerts.promptText(
-                        title: String(localized: "New Folder"),
-                        message: String(localized: "Name the folder."),
-                        initial: ""
-                    ) {
-                        library.addFolder(name)
-                        library.filter = .folder(name)
-                    }
+                    promptNewFolder()
                 } label: {
                     Label("Add Folder…", systemImage: "plus")
                         .foregroundStyle(.secondary)
@@ -56,5 +69,21 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        .contextMenu {
+            Button("New Folder…") {
+                promptNewFolder()
+            }
+        }
+    }
+
+    private func promptNewFolder() {
+        if let name = MacAlerts.promptText(
+            title: String(localized: "New Folder"),
+            message: String(localized: "Name the folder."),
+            initial: ""
+        ) {
+            library.addFolder(name)
+            library.filter = .folder(name)
+        }
     }
 }

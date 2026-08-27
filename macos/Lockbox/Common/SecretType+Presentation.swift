@@ -53,11 +53,11 @@ extension SecretType {
 
     var tint: Color {
         switch self {
-        case .apiKey: return .blue
-        case .token: return .purple
-        case .sshKey: return .teal
-        case .envFile: return .green
-        case .secureItem: return .indigo
+        case .apiKey: return Theme.apiKey
+        case .token: return Theme.token
+        case .sshKey: return Theme.sshKey
+        case .envFile: return Theme.envFile
+        case .secureItem: return Theme.secureItem
         }
     }
 }

@@ -1,2008 +1,2251 @@
 {
-  "sourceLanguage": "en",
-  "strings": {
-    "%@ copy": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ kopija"
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ copy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kopija"
           }
         }
       }
     },
-    "%lld of 32 characters": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld od 32 znaka"
+    "%lld of 32 characters" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld od 32 znaka"
           }
         }
       }
     },
-    "1 hour": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 sat"
+    "1 hour" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 sat"
           }
         }
       }
     },
-    "1 minute": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 minuta"
+    "1 minute" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 minuta"
           }
         }
       }
     },
-    "15 minutes": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "15 minuta"
+    "15 minutes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "15 minuta"
           }
         }
       }
     },
-    "5 minutes": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "5 minuta"
+    "5 minutes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 minuta"
           }
         }
       }
     },
-    "API key": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API ključ"
+    "API key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API ključ"
           }
         }
       }
     },
-    "API keys": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API ključevi"
+    "API keys" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API ključevi"
           }
         }
       }
     },
-    "About %lld bits of entropy": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otprilike %lld bita entropije"
+    "About %lld bits of entropy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otprilike %lld bita entropije"
           }
         }
       }
     },
-    "About Lockbox": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Lockboxu"
+    "About Lockbox" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Lockboxu"
           }
         }
       }
     },
-    "Add Field": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dodaj polje"
+    "Add Field" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj polje"
           }
         }
       }
     },
-    "Add Folder…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dodaj folder…"
+    "Add Folder…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj folder…"
           }
         }
       }
     },
-    "All Secrets": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sve tajne"
+    "All Secrets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sve tajne"
           }
         }
       }
     },
-    "Appearance": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Izgled"
+    "Appearance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izgled"
           }
         }
       }
     },
-    "Apply": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Primijeni"
+    "Apply" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primijeni"
           }
         }
       }
     },
-    "Auto-lock after": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatsko zaključavanje nakon"
+    "Auto-lock after" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatsko zaključavanje nakon"
           }
         }
       }
     },
-    "Back Up Vault…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Napravi sigurnosnu kopiju…"
+    "Back Up Vault…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Napravi sigurnosnu kopiju…"
           }
         }
       }
     },
-    "Backup Failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sigurnosna kopija nije uspjela"
+    "Backup Failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigurnosna kopija nije uspjela"
           }
         }
       }
     },
-    "Backup Saved": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sigurnosna kopija sačuvana"
+    "Backup Saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigurnosna kopija sačuvana"
           }
         }
       }
     },
-    "Cancel": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otkaži"
+    "Cancel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otkaži"
           }
         }
       }
     },
-    "Change Master Password": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Promijeni glavnu lozinku"
+    "Change Master Password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Promijeni glavnu lozinku"
           }
         }
       }
     },
-    "Change Master Password…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Promijeni glavnu lozinku…"
+    "Change Master Password…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Promijeni glavnu lozinku…"
           }
         }
       }
     },
-    "Change Password": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Promijeni lozinku"
+    "Change Password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Promijeni lozinku"
           }
         }
       }
     },
-    "Confirm new password": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Potvrdi novu lozinku"
+    "Confirm new password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potvrdi novu lozinku"
           }
         }
       }
     },
-    "Confirm password": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Potvrdi lozinku"
+    "Confirm password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potvrdi lozinku"
           }
         }
       }
     },
-    "Content": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sadržaj"
+    "Content" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sadržaj"
           }
         }
       }
     },
-    "Copied": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopirano"
+    "Copied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopirano"
           }
         }
       }
     },
-    "Copy": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopiraj"
+    "Copy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiraj"
           }
         }
       }
     },
-    "Copy All": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopiraj sve"
+    "Copy All" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiraj sve"
           }
         }
       }
     },
-    "Copy Code": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopiraj kod"
+    "Copy Code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiraj kod"
           }
         }
       }
     },
-    "Copy the whole secret": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopiraj cijelu tajnu"
+    "Copy the whole secret" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiraj cijelu tajnu"
           }
         }
       }
     },
-    "Create Vault": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kreiraj trezor"
+    "Create Vault" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreiraj trezor"
           }
         }
       }
     },
-    "Create a vault first.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prvo kreiraj trezor."
+    "Create a vault first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prvo kreiraj trezor."
           }
         }
       }
     },
-    "Create one with ⌘N.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kreiraj novu sa ⌘N."
+    "Create one with ⌘N." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreiraj novu sa ⌘N."
           }
         }
       }
     },
-    "Create your vault": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kreiraj svoj trezor"
+    "Create your vault" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreiraj svoj trezor"
           }
         }
       }
     },
-    "Created %@  ·  Updated %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kreirano %1$@  ·  Ažurirano %2$@"
+    "Created %@  ·  Updated %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreirano %1$@  ·  Ažurirano %2$@"
           }
         }
       }
     },
-    "Creating…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kreiranje…"
+    "Creating…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreiranje…"
           }
         }
       }
     },
-    "Current password": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trenutna lozinka"
+    "Current password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trenutna lozinka"
           }
         }
       }
     },
-    "Cut": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Isijeci"
+    "Cut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isijeci"
           }
         }
       }
     },
-    "Dark": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tamni"
+    "Dark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamni"
           }
         }
       }
     },
-    "Delete": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Obriši"
+    "Delete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obriši"
           }
         }
       }
     },
-    "Delete Secret": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Obriši tajnu"
+    "Delete Secret" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obriši tajnu"
           }
         }
       }
     },
-    "Delete Secret…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Obriši tajnu…"
+    "Delete Secret…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obriši tajnu…"
           }
         }
       }
     },
-    "Delete “%@”?": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Obrisati “%@”?"
+    "Delete “%@”?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obrisati “%@”?"
           }
         }
       }
     },
-    "Delete…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Obriši…"
+    "Delete…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obriši…"
           }
         }
       }
     },
-    "Dev": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dev"
+    "Dev" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dev"
           }
         }
       }
     },
-    "Done": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gotovo"
+    "Done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gotovo"
           }
         }
       }
     },
-    "Don’t Save": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nemoj sačuvati"
+    "Don’t Save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nemoj sačuvati"
           }
         }
       }
     },
-    "Double-click to copy": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dvoklik za kopiranje"
+    "Double-click to copy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dvoklik za kopiranje"
           }
         }
       }
     },
-    "Double-click to copy · eye to reveal": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dvoklik za kopiranje · oko za prikaz"
+    "Double-click to copy · eye to reveal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dvoklik za kopiranje · oko za prikaz"
           }
         }
       }
     },
-    "Duplicate": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dupliraj"
+    "Duplicate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dupliraj"
           }
         }
       }
     },
-    "Edit": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uredi"
+    "Edit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uredi"
           }
         }
       }
     },
-    "Edited": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Izmijenjeno"
+    "Edited" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izmijenjeno"
           }
         }
       }
     },
-    "Empty folder": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prazan folder"
+    "Empty folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prazan folder"
           }
         }
       }
     },
-    "Enter the recovery key you saved when you set up the vault. You'll pick a new master password right after.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unesi ključ za oporavak koji si sačuvao pri postavljanju trezora. Odmah nakon toga biraš novu glavnu lozinku."
+    "Enter the recovery key you saved when you set up the vault. You'll pick a new master password right after." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unesi ključ za oporavak koji si sačuvao pri postavljanju trezora. Odmah nakon toga biraš novu glavnu lozinku."
           }
         }
       }
     },
-    "Env file": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Env fajl"
+    "Env file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Env fajl"
           }
         }
       }
     },
-    "Env files": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Env fajlovi"
+    "Env files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Env fajlovi"
           }
         }
       }
     },
-    "Environment": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Okruženje"
+    "Environment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okruženje"
           }
         }
       }
     },
-    "Every secret is re-encrypted with a fresh key. Your old recovery key stops working and a new one is issued.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Svaka tajna se ponovo šifrira novim ključem. Stari ključ za oporavak prestaje važiti i izdaje se novi."
+    "Every secret is re-encrypted with a fresh key. Your old recovery key stops working and a new one is issued." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svaka tajna se ponovo šifrira novim ključem. Stari ključ za oporavak prestaje važiti i izdaje se novi."
           }
         }
       }
     },
-    "Expand": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Proširi"
+    "Expand" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proširi"
           }
         }
       }
     },
-    "Fair": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Osrednja"
+    "Fair" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Osrednja"
           }
         }
       }
     },
-    "Fields": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Polja"
+    "Fields" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polja"
           }
         }
       }
     },
-    "File": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fajl"
+    "File" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fajl"
           }
         }
       }
     },
-    "Find": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pronađi"
+    "Find" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pronađi"
           }
         }
       }
     },
-    "Folder": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Folder"
+    "Folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder"
           }
         }
       }
     },
-    "Folders": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Folderi"
+    "Folders" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folderi"
           }
         }
       }
     },
-    "Forgot password? Use recovery key": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zaboravljena lozinka? Koristi ključ za oporavak"
+    "Forgot password? Use recovery key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaboravljena lozinka? Koristi ključ za oporavak"
           }
         }
       }
     },
-    "Generate": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Generiši"
+    "Generate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generiši"
           }
         }
       }
     },
-    "Generate Password": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Generiši lozinku"
+    "Generate Password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generiši lozinku"
           }
         }
       }
     },
-    "Generate Recovery Key…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Generiši ključ za oporavak…"
+    "Generate Recovery Key…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generiši ključ za oporavak…"
           }
         }
       }
     },
-    "Generate a new recovery key?": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Generisati novi ključ za oporavak?"
+    "Generate a new recovery key?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generisati novi ključ za oporavak?"
           }
         }
       }
     },
-    "Give the secret a name before saving.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Daj tajni naziv prije spremanja."
+    "Give the secret a name before saving." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daj tajni naziv prije spremanja."
           }
         }
       }
     },
-    "Good": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dobra"
+    "Good" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dobra"
           }
         }
       }
     },
-    "Hidden by default": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skriveno po zadanom"
+    "Hidden by default" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skriveno po zadanom"
           }
         }
       }
     },
-    "Hide": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sakrij"
+    "Hide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sakrij"
           }
         }
       }
     },
-    "I've stored this recovery key somewhere safe": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pohranio/la sam ovaj ključ na sigurno mjesto"
+    "I've stored this recovery key somewhere safe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pohranio/la sam ovaj ključ na sigurno mjesto"
           }
         }
       }
     },
-    "Incorrect master password.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pogrešna glavna lozinka."
+    "Incorrect master password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pogrešna glavna lozinka."
           }
         }
       }
     },
-    "Jump to secret…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skoči na tajnu…"
+    "Jump to secret…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skoči na tajnu…"
           }
         }
       }
     },
-    "Later": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kasnije"
+    "Later" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasnije"
           }
         }
       }
     },
-    "Length": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dužina"
+    "Length" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dužina"
           }
         }
       }
     },
-    "Library": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Biblioteka"
+    "Library" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biblioteka"
           }
         }
       }
     },
-    "Light": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Svijetli"
+    "Light" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svijetli"
           }
         }
       }
     },
-    "Lock Vault": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zaključaj trezor"
+    "Lock Vault" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaključaj trezor"
           }
         }
       }
     },
-    "Lockbox always locks when the screen locks or the Mac goes to sleep.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lockbox se uvijek zaključava kada se ekran zaključa ili Mac ode u mirovanje."
+    "Lockbox always locks when the screen locks or the Mac goes to sleep." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lockbox se uvijek zaključava kada se ekran zaključa ili Mac ode u mirovanje."
           }
         }
       }
     },
-    "Master password": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Glavna lozinka"
+    "Master password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glavna lozinka"
           }
         }
       }
     },
-    "Move to Folder": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Premjesti u folder"
+    "Move to Folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premjesti u folder"
           }
         }
       }
     },
-    "Move “%@” to:": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Premjesti “%@” u:"
+    "Move “%@” to:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premjesti “%@” u:"
           }
         }
       }
     },
-    "Name": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Naziv"
+    "Name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naziv"
           }
         }
       }
     },
-    "Name the folder.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nazovi folder."
+    "Name the folder." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nazovi folder."
           }
         }
       }
     },
-    "Never": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nikad"
+    "Never" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nikad"
           }
         }
       }
     },
-    "New %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Novo: %@"
+    "New %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novo: %@"
           }
         }
       }
     },
-    "New Folder": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Novi folder"
+    "New Folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novi folder"
           }
         }
       }
     },
-    "New Folder…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Novi folder…"
+    "New Folder…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novi folder…"
           }
         }
       }
     },
-    "New From Template": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Novo iz šablona"
+    "New From Template" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novo iz šablona"
           }
         }
       }
     },
-    "New Secret": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nova tajna"
+    "New Secret" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nova tajna"
           }
         }
       }
     },
-    "New password": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nova lozinka"
+    "New password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nova lozinka"
           }
         }
       }
     },
-    "No recovery key is set for this vault.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Za ovaj trezor nije postavljen ključ za oporavak."
+    "No recovery key is set for this vault." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Za ovaj trezor nije postavljen ključ za oporavak."
           }
         }
       }
     },
-    "No results": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nema rezultata"
+    "No results" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nema rezultata"
           }
         }
       }
     },
-    "No secrets": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nema tajni"
+    "No secrets" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nema tajni"
           }
         }
       }
     },
-    "OK": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "U redu"
+    "OK" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "U redu"
           }
         }
       }
     },
-    "Passwords do not match.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lozinke se ne podudaraju."
+    "Open Lockbox" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otvori Lockbox"
           }
         }
       }
     },
-    "Paste": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zalijepi"
+    "Passwords do not match." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lozinke se ne podudaraju."
           }
         }
       }
     },
-    "Paste a .env file, key, or any text…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zalijepi .env fajl, ključ ili bilo koji tekst…"
+    "Paste" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zalijepi"
           }
         }
       }
     },
-    "Paste a .env file…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zalijepi .env fajl…"
+    "Paste a .env file, key, or any text…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zalijepi .env fajl, ključ ili bilo koji tekst…"
           }
         }
       }
     },
-    "Paste a private key…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zalijepi privatni ključ…"
+    "Paste a .env file…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zalijepi .env fajl…"
           }
         }
       }
     },
-    "Paste values…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zalijepi vrijednosti…"
+    "Paste a private key…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zalijepi privatni ključ…"
           }
         }
       }
     },
-    "Pick a master password. It is never stored.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odaberi glavnu lozinku. Nikada se ne pohranjuje."
+    "Paste values…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zalijepi vrijednosti…"
           }
         }
       }
     },
-    "Private Key": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Privatni ključ"
+    "Pick a master password. It is never stored." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odaberi glavnu lozinku. Nikada se ne pohranjuje."
           }
         }
       }
     },
-    "Prod": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prod"
+    "Private Key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privatni ključ"
           }
         }
       }
     },
-    "Quick Open…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brzo otvaranje…"
+    "Prod" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prod"
           }
         }
       }
     },
-    "Quit Lockbox": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Izađi iz Lockboxa"
+    "Quick Open…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brzo otvaranje…"
           }
         }
       }
     },
-    "Redo": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ponovi"
+    "Quit Lockbox" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izađi iz Lockboxa"
           }
         }
       }
     },
-    "Regenerate": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ponovo generiši"
+    "Recent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nedavno"
           }
         }
       }
     },
-    "Regenerate Recovery Key…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Regeneriši ključ za oporavak…"
+    "Redo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponovi"
           }
         }
       }
     },
-    "Remove": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ukloni"
+    "Regenerate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponovo generiši"
           }
         }
       }
     },
-    "Remove Folder": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ukloni folder"
+    "Regenerate Recovery Key…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regeneriši ključ za oporavak…"
           }
         }
       }
     },
-    "Rename “%@”": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preimenuj “%@”"
+    "Remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukloni"
           }
         }
       }
     },
-    "Rename…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preimenuj…"
+    "Remove Folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukloni folder"
           }
         }
       }
     },
-    "Restore": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vrati"
+    "Rename “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preimenuj “%@”"
           }
         }
       }
     },
-    "Restore from Backup…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vrati iz sigurnosne kopije…"
+    "Rename…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preimenuj…"
           }
         }
       }
     },
-    "Restore from this backup?": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vratiti iz ove sigurnosne kopije?"
+    "Restore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vrati"
           }
         }
       }
     },
-    "SSH key": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SSH ključ"
+    "Restore from Backup…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vrati iz sigurnosne kopije…"
           }
         }
       }
     },
-    "SSH keys": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SSH ključevi"
+    "Restore from this backup?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vratiti iz ove sigurnosne kopije?"
           }
         }
       }
     },
-    "Save": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sačuvaj"
+    "SSH key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH ključ"
           }
         }
       }
     },
-    "Save changes to “%@”?": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sačuvati izmjene u “%@”?"
+    "SSH keys" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH ključevi"
           }
         }
       }
     },
-    "Save to File…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sačuvaj u fajl…"
+    "Save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sačuvaj"
           }
         }
       }
     },
-    "Search": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pretraga"
+    "Save changes to “%@”?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sačuvati izmjene u “%@”?"
           }
         }
       }
     },
-    "Secrets in this folder will move to the new name.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tajne iz ovog foldera preći će pod novo ime."
+    "Save to File…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sačuvaj u fajl…"
           }
         }
       }
     },
-    "Secure item": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sigurna stavka"
+    "Search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pretraga"
           }
         }
       }
     },
-    "Secure items": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sigurne stavke"
+    "Secrets in this folder will move to the new name." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tajne iz ovog foldera preći će pod novo ime."
           }
         }
       }
     },
-    "Security": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sigurnost"
+    "Secure item" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigurna stavka"
           }
         }
       }
     },
-    "Select All": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odaberi sve"
+    "Secure items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigurne stavke"
           }
         }
       }
     },
-    "Set Password": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Postavi lozinku"
+    "Security" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigurnost"
           }
         }
       }
     },
-    "Set Up": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Postavi"
+    "Select All" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odaberi sve"
           }
         }
       }
     },
-    "Set a New Master Password": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Postavi novu glavnu lozinku"
+    "Set Password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postavi lozinku"
           }
         }
       }
     },
-    "Set up a recovery key?": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Postaviti ključ za oporavak?"
+    "Set Up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postavi"
           }
         }
       }
     },
-    "Settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Postavke"
+    "Set a New Master Password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postavi novu glavnu lozinku"
           }
         }
       }
     },
-    "Settings…": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Postavke…"
+    "Set up a recovery key?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postaviti ključ za oporavak?"
           }
         }
       }
     },
-    "Show": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikaži"
+    "Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postavke"
           }
         }
       }
     },
-    "Staging": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Staging"
+    "Settings…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postavke…"
           }
         }
       }
     },
-    "Strong": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jaka"
+    "Show" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prikaži"
           }
         }
       }
     },
-    "System": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sistemski"
+    "Show menu bar icon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prikaži ikonu u traci menija"
           }
         }
       }
     },
-    "That file is not a Lockbox vault backup.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Taj fajl nije Lockbox sigurnosna kopija trezora."
+    "Staging" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Staging"
           }
         }
       }
     },
-    "That recovery key is not valid.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Taj ključ za oporavak nije važeći."
+    "Strong" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jaka"
           }
         }
       }
     },
-    "That secret is gone.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ta tajna više ne postoji."
+    "System" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistemski"
           }
         }
       }
     },
-    "The encrypted backup unlocks with your current master password or recovery key. Store it on another disk or drive.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Šifrirana sigurnosna kopija otključava se trenutnom glavnom lozinkom ili ključem za oporavak. Pohrani je na drugi disk ili drive."
+    "That file is not a Lockbox vault backup." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taj fajl nije Lockbox sigurnosna kopija trezora."
           }
         }
       }
     },
-    "This cannot be undone.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ovo se ne može poništiti."
+    "That recovery key is not valid." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taj ključ za oporavak nije važeći."
           }
         }
       }
     },
-    "This is the only way back in if you forget your master password. It is shown once — store it somewhere safe, outside this Mac.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ovo je jedini način povratka ako zaboraviš glavnu lozinku. Prikazuje se samo jednom — pohrani ga na sigurno, izvan ovog Maca."
+    "That secret is gone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta tajna više ne postoji."
           }
         }
       }
     },
-    "This vault already exists.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ovaj trezor već postoji."
+    "The encrypted backup unlocks with your current master password or recovery key. Store it on another disk or drive." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Šifrirana sigurnosna kopija otključava se trenutnom glavnom lozinkom ili ključem za oporavak. Pohrani je na drugi disk ili drive."
           }
         }
       }
     },
-    "Toggle Sidebar": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikaži/sakrij bočnu traku"
+    "This cannot be undone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ovo se ne može poništiti."
           }
         }
       }
     },
-    "Token": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Token"
+    "This is the only way back in if you forget your master password. It is shown once — store it somewhere safe, outside this Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ovo je jedini način povratka ako zaboraviš glavnu lozinku. Prikazuje se samo jednom — pohrani ga na sigurno, izvan ovog Maca."
           }
         }
       }
     },
-    "Tokens": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tokeni"
+    "This vault already exists." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ovaj trezor već postoji."
           }
         }
       }
     },
-    "Touch ID could not be enabled.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Touch ID nije moguće omogućiti."
+    "Toggle Sidebar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prikaži/sakrij bočnu traku"
           }
         }
       }
     },
-    "Touch ID is not set up for this vault.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Touch ID nije postavljen za ovaj trezor."
+    "Token" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token"
           }
         }
       }
     },
-    "Touch ID is unavailable right now. Use your password.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Touch ID trenutno nije dostupan. Koristi lozinku."
+    "Tokens" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tokeni"
           }
         }
       }
     },
-    "Touch ID needs to be set up again in Settings.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Touch ID treba ponovo postaviti u Postavkama."
+    "Touch ID could not be enabled." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch ID nije moguće omogućiti."
           }
         }
       }
     },
-    "Try a different search.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokušaj drugu pretragu."
+    "Touch ID is not set up for this vault." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch ID nije postavljen za ovaj trezor."
           }
         }
       }
     },
-    "Type": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tip"
+    "Touch ID is unavailable right now. Use your password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch ID trenutno nije dostupan. Koristi lozinku."
           }
         }
       }
     },
-    "Types": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tipovi"
+    "Touch ID needs to be set up again in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch ID treba ponovo postaviti u Postavkama."
           }
         }
       }
     },
-    "Undo": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Poništi"
+    "Try a different search." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokušaj drugu pretragu."
           }
         }
       }
     },
-    "Unlock": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otključaj"
+    "Type" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tip"
           }
         }
       }
     },
-    "Unlock Lockbox": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otključaj Lockbox"
+    "Types" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipovi"
           }
         }
       }
     },
-    "Unlock the vault to change security settings.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otključaj trezor za promjenu sigurnosnih postavki."
+    "Undo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poništi"
           }
         }
       }
     },
-    "Unlock the vault to continue.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otključaj trezor za nastavak."
+    "Unlock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otključaj"
           }
         }
       }
     },
-    "Unlock with Recovery Key": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otključaj ključem za oporavak"
+    "Unlock Lockbox" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otključaj Lockbox"
           }
         }
       }
     },
-    "Unlock with Touch ID": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otključaj pomoću Touch ID-a"
+    "Unlock the vault to change security settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otključaj trezor za promjenu sigurnosnih postavki."
           }
         }
       }
     },
-    "Use Password": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Koristi lozinku"
+    "Unlock the vault to continue." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otključaj trezor za nastavak."
           }
         }
       }
     },
-    "Use at least %lld characters.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Koristi najmanje %lld znakova."
+    "Unlock with Recovery Key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otključaj ključem za oporavak"
           }
         }
       }
     },
-    "Value": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vrijednost"
+    "Unlock with Touch ID" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otključaj pomoću Touch ID-a"
           }
         }
       }
     },
-    "Vault data failed integrity checks.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Podaci trezora nisu prošli provjeru integriteta."
+    "Use Password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koristi lozinku"
           }
         }
       }
     },
-    "Vault is not open.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trezor nije otvoren."
+    "Use at least %lld characters." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koristi najmanje %lld znakova."
           }
         }
       }
     },
-    "View": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prikaz"
+    "Value" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vrijednost"
           }
         }
       }
     },
-    "Visible by default": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vidljivo po zadanom"
+    "Vault data failed integrity checks." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podaci trezora nisu prošli provjeru integriteta."
           }
         }
       }
     },
-    "Weak": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slaba"
+    "Vault is not open." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trezor nije otvoren."
           }
         }
       }
     },
-    "Without one, a forgotten master password means this vault is gone for good. You can also do this later in Settings.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bez njega, zaboravljena glavna lozinka znači trajni gubitak trezora. Ovo možeš uraditi i kasnije u Postavkama."
+    "View" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prikaz"
           }
         }
       }
     },
-    "You unlocked with your recovery key, so a new master password is required. A new recovery key is issued too.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otključao/la si ključem za oporavak, pa je potrebna nova glavna lozinka. Izdaje se i novi ključ za oporavak."
+    "Visible by default" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vidljivo po zadanom"
           }
         }
       }
     },
-    "Your Recovery Key": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tvoj ključ za oporavak"
+    "Weak" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slaba"
           }
         }
       }
     },
-    "Your current recovery key stops working immediately.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trenutni ključ za oporavak odmah prestaje važiti."
+    "Without one, a forgotten master password means this vault is gone for good. You can also do this later in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez njega, zaboravljena glavna lozinka znači trajni gubitak trezora. Ovo možeš uraditi i kasnije u Postavkama."
           }
         }
       }
     },
-    "Your current vault is kept beside the restored one as a safety copy. The restored vault unlocks with its own master password or recovery key.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trenutni trezor ostaje sačuvan pored vraćenog kao sigurnosna kopija. Vraćeni trezor otključava se svojom glavnom lozinkom ili ključem za oporavak."
+    "You unlocked with your recovery key, so a new master password is required. A new recovery key is issued too." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otključao/la si ključem za oporavak, pa je potrebna nova glavna lozinka. Izdaje se i novi ključ za oporavak."
           }
         }
       }
     },
-    "Your edits will be lost if you don’t save them.": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Izmjene će biti izgubljene ako ih ne sačuvaš."
+    "Your Recovery Key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tvoj ključ za oporavak"
           }
         }
       }
     },
-    "this secret": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ovu tajnu"
+    "Your current recovery key stops working immediately." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trenutni ključ za oporavak odmah prestaje važiti."
           }
         }
       }
     },
-    "unlock your Lockbox vault": {
-      "extractionState": "manual",
-      "localizations": {
-        "bs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "otključati tvoj Lockbox trezor"
+    "Your current vault is kept beside the restored one as a safety copy. The restored vault unlocks with its own master password or recovery key." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trenutni trezor ostaje sačuvan pored vraćenog kao sigurnosna kopija. Vraćeni trezor otključava se svojom glavnom lozinkom ili ključem za oporavak."
+          }
+        }
+      }
+    },
+    "Your edits will be lost if you don’t save them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izmjene će biti izgubljene ako ih ne sačuvaš."
+          }
+        }
+      }
+    },
+    "this secret" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ovu tajnu"
+          }
+        }
+      }
+    },
+    "unlock your Lockbox vault" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "otključati tvoj Lockbox trezor"
+          }
+        }
+      }
+    },
+    "Clear clipboard after" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obriši međuspremnik nakon"
+          }
+        }
+      }
+    },
+    "10 seconds" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 sekundi"
+          }
+        }
+      }
+    },
+    "30 seconds" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 sekundi"
+          }
+        }
+      }
+    },
+    "90 seconds" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "90 sekundi"
+          }
+        }
+      }
+    },
+    "%@ copied" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kopirano"
+          }
+        }
+      }
+    },
+    "Clears in %llds" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Briše se za %llds"
+          }
+        }
+      }
+    },
+    "Copy One-Time Code" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiraj jednokratni kod"
+          }
+        }
+      }
+    },
+    "All fields" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sva polja"
+          }
+        }
+      }
+    },
+    "One-time code" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jednokratni kod"
+          }
+        }
+      }
+    },
+    "Password" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lozinka"
+          }
+        }
+      }
+    },
+    "Large Type" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veliki prikaz"
+          }
+        }
+      }
+    },
+    "Characters" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Znakovi"
+          }
+        }
+      }
+    },
+    "QR Code" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR kod"
+          }
+        }
+      }
+    },
+    "The value is too long for a QR code." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vrijednost je preduga za QR kod."
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatvori"
+          }
+        }
+      }
+    },
+    "Favorites" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omiljeno"
+          }
+        }
+      }
+    },
+    "Add to Favorites" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj u omiljene"
+          }
+        }
+      }
+    },
+    "Remove from Favorites" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukloni iz omiljenih"
+          }
+        }
+      }
+    },
+    "No favorites" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nema omiljenih"
+          }
+        }
+      }
+    },
+    "Right-click a secret to add it." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desni klik na tajnu da je dodate."
+          }
+        }
+      }
+    },
+    "More" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Više"
           }
         }
       }
     }
   },
-  "version": "1.0"
+  "version" : "1.0"
 }

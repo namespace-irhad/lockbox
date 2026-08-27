@@ -23,6 +23,40 @@ extension View {
     }
 }
 
+struct CopyToastView: View {
+    let toast: ClipboardService.Toast
+
+    private var message: String {
+        if let label = toast.label, !label.isEmpty {
+            return String(localized: "\(label) copied")
+        }
+        return String(localized: "Copied")
+    }
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+            Text(message)
+                .fontWeight(.medium)
+            if toast.clearSeconds > 0 {
+                Text("·")
+                    .foregroundStyle(.tertiary)
+                Text("Clears in \(toast.clearSeconds)s")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.callout)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(
+            Capsule().strokeBorder(Color(nsColor: .separatorColor).opacity(0.5), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+    }
+}
+
 struct ErrorText: View {
     let message: String
 
@@ -33,19 +67,47 @@ struct ErrorText: View {
     }
 }
 
+struct EmphasisStyle: ShapeStyle {
+    let standard: AnyShapeStyle
+    let emphasized: AnyShapeStyle
+
+    init(standard: some ShapeStyle, emphasized: some ShapeStyle) {
+        self.standard = AnyShapeStyle(standard)
+        self.emphasized = AnyShapeStyle(emphasized)
+    }
+
+    func resolve(in environment: EnvironmentValues) -> AnyShapeStyle {
+        environment.backgroundProminence == .increased ? emphasized : standard
+    }
+}
+
 struct SecretTypeTile: View {
     let type: SecretType
     let side: CGFloat
+    var inverted = false
 
     var body: some View {
         RoundedRectangle(cornerRadius: side * 0.22, style: .continuous)
-            .fill(type.tint.opacity(0.16))
+            .fill(
+                inverted
+                    ? AnyShapeStyle(Color.clear)
+                    : AnyShapeStyle(EmphasisStyle(
+                        standard: type.tint.opacity(0.16),
+                        emphasized: Color.clear
+                    ))
+            )
             .frame(width: side, height: side)
             .overlay(
                 Image(systemName: type.symbol)
                     .font(.system(size: side * 0.42, weight: .semibold))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(type.tint)
+                    .foregroundStyle(
+                        inverted
+                            ? AnyShapeStyle(Color.white)
+                            : AnyShapeStyle(EmphasisStyle(
+                                standard: type.tint,
+                                emphasized: Color.white
+                            ))
+                    )
             )
     }
 }

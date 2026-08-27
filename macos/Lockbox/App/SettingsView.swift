@@ -47,6 +47,9 @@ struct SettingsView: View {
     var onAction: (SettingsAction) -> Void
     @AppStorage(AppearanceMode.defaultsKey) private var appearanceRaw = AppearanceMode.system.rawValue
     @AppStorage(AutoLockController.timeoutKey) private var autoLockSeconds = AutoLockController.defaultTimeout
+    @AppStorage(StatusItemController.enabledKey) private var menuBarEnabled = true
+    @AppStorage(ClipboardService.clearSecondsKey) private var clipboardClearSeconds =
+        ClipboardService.defaultClearSeconds
 
     private var appearance: Binding<AppearanceMode> {
         Binding(
@@ -81,6 +84,7 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                Toggle("Show menu bar icon", isOn: $menuBarEnabled)
             }
 
             Section("Security") {
@@ -90,6 +94,13 @@ struct SettingsView: View {
                     Text("5 minutes").tag(300)
                     Text("15 minutes").tag(900)
                     Text("1 hour").tag(3600)
+                }
+                Picker("Clear clipboard after", selection: $clipboardClearSeconds) {
+                    Text("10 seconds").tag(10)
+                    Text("30 seconds").tag(30)
+                    Text("1 minute").tag(60)
+                    Text("90 seconds").tag(90)
+                    Text("Never").tag(0)
                 }
                 if security.stage == .unlocked {
                     if BiometricUnlock.isAvailable {
