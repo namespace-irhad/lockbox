@@ -258,6 +258,11 @@ void uniffi_lockbox_ffi_fn_free_vault(uint64_t handle, RustCallStatus *_Nonnull 
 uint64_t uniffi_lockbox_ffi_fn_constructor_vault_open(RustBuffer path, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_ARCHIVE_SECRET
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_ARCHIVE_SECRET
+void uniffi_lockbox_ffi_fn_method_vault_archive_secret(uint64_t ptr, RustBuffer id, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_CHANGE_PASSWORD
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_CHANGE_PASSWORD
 void uniffi_lockbox_ffi_fn_method_vault_change_password(uint64_t ptr, RustBuffer current, RustBuffer new, RustCallStatus *_Nonnull out_status
@@ -268,6 +273,11 @@ void uniffi_lockbox_ffi_fn_method_vault_change_password(uint64_t ptr, RustBuffer
 void uniffi_lockbox_ffi_fn_method_vault_create(uint64_t ptr, RustBuffer password, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_DELETE_FOREVER
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_DELETE_FOREVER
+void uniffi_lockbox_ffi_fn_method_vault_delete_forever(uint64_t ptr, RustBuffer id, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_DELETE_SECRET
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_DELETE_SECRET
 void uniffi_lockbox_ffi_fn_method_vault_delete_secret(uint64_t ptr, RustBuffer id, RustCallStatus *_Nonnull out_status
@@ -276,6 +286,11 @@ void uniffi_lockbox_ffi_fn_method_vault_delete_secret(uint64_t ptr, RustBuffer i
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_DISABLE_DEVICE_KEY
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_DISABLE_DEVICE_KEY
 void uniffi_lockbox_ffi_fn_method_vault_disable_device_key(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_EMPTY_TRASH
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_EMPTY_TRASH
+uint32_t uniffi_lockbox_ffi_fn_method_vault_empty_trash(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_ENROLL_DEVICE_KEY
@@ -298,9 +313,24 @@ RustBuffer uniffi_lockbox_ffi_fn_method_vault_generate_recovery_code(uint64_t pt
 RustBuffer uniffi_lockbox_ffi_fn_method_vault_get_secret(uint64_t ptr, RustBuffer id, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_LIST_ARCHIVE
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_LIST_ARCHIVE
+RustBuffer uniffi_lockbox_ffi_fn_method_vault_list_archive(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_LIST_SECRETS
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_LIST_SECRETS
 RustBuffer uniffi_lockbox_ffi_fn_method_vault_list_secrets(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_LIST_TRASH
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_LIST_TRASH
+RustBuffer uniffi_lockbox_ffi_fn_method_vault_list_trash(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_LIST_VERSIONS
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_LIST_VERSIONS
+RustBuffer uniffi_lockbox_ffi_fn_method_vault_list_versions(uint64_t ptr, RustBuffer id, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_LOCK
@@ -313,6 +343,16 @@ void uniffi_lockbox_ffi_fn_method_vault_lock(uint64_t ptr, RustCallStatus *_Nonn
 void uniffi_lockbox_ffi_fn_method_vault_reset_password(uint64_t ptr, RustBuffer new, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_RESTORE_SECRET
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_RESTORE_SECRET
+void uniffi_lockbox_ffi_fn_method_vault_restore_secret(uint64_t ptr, RustBuffer id, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_RESTORE_VERSION
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_RESTORE_VERSION
+RustBuffer uniffi_lockbox_ffi_fn_method_vault_restore_version(uint64_t ptr, RustBuffer id, uint32_t version, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_SAVE_SECRET
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_SAVE_SECRET
 RustBuffer uniffi_lockbox_ffi_fn_method_vault_save_secret(uint64_t ptr, RustBuffer draft, RustCallStatus *_Nonnull out_status
@@ -321,6 +361,11 @@ RustBuffer uniffi_lockbox_ffi_fn_method_vault_save_secret(uint64_t ptr, RustBuff
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_STATUS
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_STATUS
 RustBuffer uniffi_lockbox_ffi_fn_method_vault_status(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_UNARCHIVE_SECRET
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_UNARCHIVE_SECRET
+void uniffi_lockbox_ffi_fn_method_vault_unarchive_secret(uint64_t ptr, RustBuffer id, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_UNLOCK
@@ -609,6 +654,12 @@ uint16_t uniffi_lockbox_ffi_checksum_func_generate_password(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_ARCHIVE_SECRET
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_ARCHIVE_SECRET
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_archive_secret(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_CHANGE_PASSWORD
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_CHANGE_PASSWORD
 uint16_t uniffi_lockbox_ffi_checksum_method_vault_change_password(void
@@ -621,6 +672,12 @@ uint16_t uniffi_lockbox_ffi_checksum_method_vault_create(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_DELETE_FOREVER
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_DELETE_FOREVER
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_delete_forever(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_DELETE_SECRET
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_DELETE_SECRET
 uint16_t uniffi_lockbox_ffi_checksum_method_vault_delete_secret(void
@@ -630,6 +687,12 @@ uint16_t uniffi_lockbox_ffi_checksum_method_vault_delete_secret(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_DISABLE_DEVICE_KEY
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_DISABLE_DEVICE_KEY
 uint16_t uniffi_lockbox_ffi_checksum_method_vault_disable_device_key(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_EMPTY_TRASH
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_EMPTY_TRASH
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_empty_trash(void
     
 );
 #endif
@@ -657,9 +720,27 @@ uint16_t uniffi_lockbox_ffi_checksum_method_vault_get_secret(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_LIST_ARCHIVE
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_LIST_ARCHIVE
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_list_archive(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_LIST_SECRETS
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_LIST_SECRETS
 uint16_t uniffi_lockbox_ffi_checksum_method_vault_list_secrets(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_LIST_TRASH
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_LIST_TRASH
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_list_trash(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_LIST_VERSIONS
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_LIST_VERSIONS
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_list_versions(void
     
 );
 #endif
@@ -675,6 +756,18 @@ uint16_t uniffi_lockbox_ffi_checksum_method_vault_reset_password(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_RESTORE_SECRET
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_RESTORE_SECRET
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_restore_secret(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_RESTORE_VERSION
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_RESTORE_VERSION
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_restore_version(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_SAVE_SECRET
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_SAVE_SECRET
 uint16_t uniffi_lockbox_ffi_checksum_method_vault_save_secret(void
@@ -684,6 +777,12 @@ uint16_t uniffi_lockbox_ffi_checksum_method_vault_save_secret(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_STATUS
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_STATUS
 uint16_t uniffi_lockbox_ffi_checksum_method_vault_status(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_UNARCHIVE_SECRET
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_UNARCHIVE_SECRET
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_unarchive_secret(void
     
 );
 #endif

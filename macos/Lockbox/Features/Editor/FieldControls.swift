@@ -2,13 +2,14 @@ import SwiftUI
 
 struct TOTPCodeRow: View {
     let config: TOTPConfig
-    let onCopy: (String) -> Void
+    let onCopy: (String, Bool) -> Void
     @State private var copied = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let code = TOTP.code(config, at: context.date)
             let remaining = TOTP.secondsRemaining(config, at: context.date)
+            let tint: Color = remaining <= 3 ? .red : (remaining <= 7 ? .orange : .accentColor)
             HStack(spacing: 8) {
                 Image(systemName: "clock")
                     .font(.system(size: 11))
@@ -17,20 +18,30 @@ struct TOTPCodeRow: View {
                     .font(.system(.title3, design: .monospaced).weight(.medium))
                     .contentTransition(.numericText())
                     .animation(.spring(duration: 0.35, bounce: 0.15), value: code)
-                ProgressView(value: Double(remaining), total: Double(config.period))
-                    .progressViewStyle(.linear)
-                    .frame(width: 44)
-                    .tint(remaining <= 5 ? .red : .accentColor)
+                ZStack {
+                    Circle()
+                        .stroke(Color(nsColor: .quaternaryLabelColor), lineWidth: 2.5)
+                    Circle()
+                        .trim(from: 0, to: Double(remaining) / Double(config.period))
+                        .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(.linear(duration: 1), value: remaining)
+                }
+                .frame(width: 16, height: 16)
                 Text("\(remaining)s")
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(remaining <= 5 ? .red : .secondary)
+                    .foregroundStyle(remaining <= 7 ? tint : .secondary)
                     .contentTransition(.numericText(countsDown: true))
                     .animation(.snappy, value: remaining)
                 FieldIconButton(
                     systemName: copied ? "checkmark" : "square.on.square",
                     help: "Copy Code"
                 ) {
-                    onCopy(code)
+                    let graceNext = remaining < 5
+                    let fresh = graceNext
+                        ? TOTP.code(config, at: context.date.addingTimeInterval(Double(config.period)))
+                        : code
+                    onCopy(fresh, graceNext)
                     copied = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {
                         copied = false
@@ -105,8 +116,8 @@ struct SecretFieldRow: View {
                             .padding(.horizontal, -3)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
-                            .onTapGesture(count: 2, perform: onCopy)
-                            .help("Double-click to copy")
+                            .onTapGesture(perform: onCopy)
+                            .help("Click to copy")
                     } else if field.hidden && !effectiveRevealed {
                         SecureField("Value", text: $field.value)
                             .focused($valueFocused)
@@ -125,6 +136,7 @@ struct SecretFieldRow: View {
                     }
                 }
                 .font(.system(.body, design: .monospaced))
+                .animation(.easeInOut(duration: 0.12), value: masked)
             } trailing: {
                 HStack(spacing: 0) {
                     if field.hidden {

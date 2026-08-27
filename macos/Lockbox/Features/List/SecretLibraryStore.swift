@@ -5,12 +5,16 @@ enum SidebarFilter: Hashable {
     case favorites
     case type(SecretType)
     case folder(String)
+    case archive
+    case trash
 }
 
 final class SecretLibraryStore: ObservableObject {
     private static let favoritesKey = "favoriteSecretIds"
 
     @Published var secrets: [SecretSummary] = []
+    @Published var archived: [SecretSummary] = []
+    @Published var trashed: [SecretSummary] = []
     @Published var selectedId: String?
     @Published var selected: Secret?
     @Published var filter: SidebarFilter = .all
@@ -27,16 +31,20 @@ final class SecretLibraryStore: ObservableObject {
     }
 
     var visibleSecrets: [SecretSummary] {
-        var items = secrets
+        var items: [SecretSummary]
         switch filter {
         case .all:
-            break
+            items = secrets
         case .favorites:
-            items = items.filter { favoriteIds.contains($0.id) }
+            items = secrets.filter { favoriteIds.contains($0.id) }
         case .type(let type):
-            items = items.filter { $0.secretType == type }
+            items = secrets.filter { $0.secretType == type }
         case .folder(let folder):
-            items = items.filter { $0.project == folder }
+            items = secrets.filter { $0.project == folder }
+        case .archive:
+            items = archived
+        case .trash:
+            items = trashed
         }
         let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if !query.isEmpty {
@@ -86,6 +94,10 @@ final class SecretLibraryStore: ObservableObject {
             return secrets.filter { $0.secretType == type }.count
         case .folder(let folder):
             return secrets.filter { $0.project == folder }.count
+        case .archive:
+            return archived.count
+        case .trash:
+            return trashed.count
         }
     }
 
@@ -112,9 +124,40 @@ final class SecretLibraryStore: ObservableObject {
     }
 
     func reload() throws {
-        secrets = try appState.session.require().listSecrets()
-        if let selectedId, !secrets.contains(where: { $0.id == selectedId }) {
+        let vault = try appState.session.require()
+        secrets = try vault.listSecrets()
+        archived = try vault.listArchive()
+        trashed = try vault.listTrash()
+        pruneFavorites()
+        if let selectedId,
+           !secrets.contains(where: { $0.id == selectedId }),
+           !archived.contains(where: { $0.id == selectedId }),
+           !trashed.contains(where: { $0.id == selectedId })
+        {
             clearSelection()
+        }
+        resetStrandedFilter()
+    }
+
+    private func resetStrandedFilter() {
+        switch filter {
+        case .archive where archived.isEmpty:
+            filter = .all
+        case .type(let type) where count(for: .type(type)) == 0:
+            filter = .all
+        default:
+            break
+        }
+    }
+
+    private func pruneFavorites() {
+        let known = Set(secrets.map(\.id))
+            .union(archived.map(\.id))
+            .union(trashed.map(\.id))
+        let pruned = favoriteIds.intersection(known)
+        if pruned != favoriteIds {
+            favoriteIds = pruned
+            UserDefaults.standard.set(Array(pruned), forKey: Self.favoritesKey)
         }
     }
 

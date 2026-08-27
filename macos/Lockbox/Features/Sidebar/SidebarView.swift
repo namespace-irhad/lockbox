@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SidebarView: View {
+    let appState: AppState
     @ObservedObject var library: SecretLibraryStore
     @State private var dropTarget: String?
 
@@ -16,9 +17,16 @@ struct SidebarView: View {
             }
             Section("Types") {
                 ForEach(SecretType.all, id: \.self) { type in
-                    Label(type.label, systemImage: type.symbol)
+                    if library.count(for: .type(type)) > 0 {
+                        Label {
+                            Text(type.label)
+                        } icon: {
+                            Image(systemName: type.symbol)
+                                .foregroundStyle(type.tint)
+                        }
                         .badge(library.count(for: .type(type)))
                         .tag(SidebarFilter.type(type))
+                    }
                 }
             }
             Section("Folders") {
@@ -66,6 +74,22 @@ struct SidebarView: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
+            }
+            Section {
+                if library.count(for: .archive) > 0 {
+                    Label("Archive", systemImage: "archivebox")
+                        .badge(library.count(for: .archive))
+                        .tag(SidebarFilter.archive)
+                }
+                Label("Trash", systemImage: "trash")
+                    .badge(library.count(for: .trash))
+                    .tag(SidebarFilter.trash)
+                    .contextMenu {
+                        Button("Empty Trash…", role: .destructive) {
+                            appState.emptyTrash()
+                        }
+                        .disabled(library.trashed.isEmpty)
+                    }
             }
         }
         .listStyle(.sidebar)

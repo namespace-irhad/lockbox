@@ -19,9 +19,20 @@ enum DisplayDate {
     }()
 
     static func format(_ rfc3339: String) -> String {
-        guard let date = isoWithFraction.date(from: rfc3339) ?? iso.date(from: rfc3339) else {
+        guard let date = parse(rfc3339) else {
             return rfc3339
         }
         return output.string(from: date)
+    }
+
+    static func parse(_ rfc3339: String) -> Date? {
+        isoWithFraction.date(from: rfc3339) ?? iso.date(from: rfc3339)
+    }
+
+    static func daysUntilPurge(deletedAt: String, retentionDays: Int = 30) -> Int {
+        guard let deleted = parse(deletedAt) else { return retentionDays }
+        let expiry = deleted.addingTimeInterval(TimeInterval(retentionDays) * 86_400)
+        let remaining = expiry.timeIntervalSinceNow / 86_400
+        return max(0, Int(remaining.rounded(.up)))
     }
 }

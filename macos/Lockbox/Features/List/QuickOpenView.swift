@@ -73,7 +73,12 @@ struct QuickOpenView: View {
 
     private func row(_ secret: SecretSummary, isHighlighted: Bool) -> some View {
         HStack(spacing: 8) {
-            SecretTypeTile(type: secret.secretType, side: 22, inverted: isHighlighted)
+            MonogramTile(
+                title: secret.title,
+                type: secret.secretType,
+                side: 22,
+                inverted: isHighlighted
+            )
             Text(secret.title)
                 .lineLimit(1)
             Spacer(minLength: 8)

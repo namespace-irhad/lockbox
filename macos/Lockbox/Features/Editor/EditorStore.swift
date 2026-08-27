@@ -2,6 +2,7 @@ import Foundation
 
 final class EditorStore: ObservableObject {
     @Published var draft = Draft.empty
+    @Published var showingHistory = false
     var focusTitleOnNextLoad = false
 
     private unowned let appState: AppState

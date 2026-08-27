@@ -244,6 +244,10 @@ pub fn aad_for(id: &str, field: &str) -> String {
     format!("secret:{id}:{field}:v1")
 }
 
+pub fn aad_for_version(id: &str, version: u32, field: &str) -> String {
+    format!("secret:{id}:version:{version}:{field}:v1")
+}
+
 fn random_array<const N: usize>() -> [u8; N] {
     let mut output = [0_u8; N];
     OsRng.fill_bytes(&mut output);

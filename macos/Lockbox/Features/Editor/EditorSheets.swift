@@ -43,6 +43,85 @@ struct SecretTextSheet: View {
     }
 }
 
+struct HistorySheet: View {
+    let appState: AppState
+    let secretId: String
+    let onClose: () -> Void
+    @State private var versions: [SecretVersion] = []
+    @State private var loaded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("History")
+                    .font(.headline)
+                Spacer()
+                Button("Close", action: onClose)
+                    .keyboardShortcut(.cancelAction)
+            }
+            .padding(20)
+
+            Divider()
+
+            if !loaded {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 200)
+            } else if versions.isEmpty {
+                EmptyStateView(
+                    systemImage: "clock.arrow.circlepath",
+                    title: "No history yet",
+                    message: "Earlier versions appear here after you save changes.",
+                    iconSize: 24
+                )
+                .frame(minHeight: 200)
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(versions, id: \.version) { version in
+                            row(version)
+                            if version.version != versions.last?.version {
+                                Divider()
+                                    .padding(.leading, 20)
+                            }
+                        }
+                    }
+                }
+                .frame(maxHeight: 360)
+            }
+        }
+        .frame(width: 480)
+        .onAppear {
+            do {
+                versions = try appState.session.require().listVersions(id: secretId)
+            } catch {
+                appState.errorMessage = VaultSession.message(for: error)
+            }
+            loaded = true
+        }
+    }
+
+    private func row(_ version: SecretVersion) -> some View {
+        HStack(spacing: 12) {
+            SecretTypeTile(type: version.secretType, side: 26)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(DisplayDate.format(version.savedAt))
+                    .fontWeight(.medium)
+                Text(verbatim: "\(version.title) · \(version.secretType.singular) · \(version.environment.label)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Button("Restore") {
+                appState.restoreVersion(version.version)
+            }
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
+    }
+}
+
 struct FieldExpandSheet: View {
     @Binding var field: EditorField
     let copied: Bool

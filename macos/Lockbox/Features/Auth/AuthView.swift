@@ -7,6 +7,7 @@ struct AuthView: View {
     @State private var confirm = ""
     @FocusState private var passwordFocused: Bool
     @State private var submitted = false
+    @State private var shakes = 0
 
     private let fieldWidth: CGFloat = 300
 
@@ -106,6 +107,9 @@ struct AuthView: View {
                 confirm = ""
             } else {
                 passwordFocused = true
+                withAnimation(.linear(duration: 0.4)) {
+                    shakes += 1
+                }
             }
         }
     }
@@ -157,6 +161,7 @@ struct AuthView: View {
         }
         .frame(width: fieldWidth, height: 38)
         .bezel(focused: passwordFocused)
+        .modifier(ShakeEffect(animatableData: CGFloat(shakes)))
     }
 
     private var confirmField: some View {
@@ -201,5 +206,18 @@ struct AuthView: View {
         } else {
             security.unlock(password: password)
         }
+    }
+}
+
+private struct ShakeEffect: GeometryEffect {
+    var amount: CGFloat = 8
+    var shakesPerUnit = 3.0
+    var animatableData: CGFloat
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(
+            translationX: amount * sin(animatableData * .pi * CGFloat(shakesPerUnit) * 2),
+            y: 0
+        ))
     }
 }

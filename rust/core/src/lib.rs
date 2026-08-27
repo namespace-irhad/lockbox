@@ -5,6 +5,7 @@ mod vault;
 
 pub use error::{CoreError, CoreResult};
 pub use secret::{
-    Environment, Secret, SecretDraft, SecretField, SecretSummary, SecretType, DEFAULT_PROJECT,
+    Environment, Secret, SecretDraft, SecretField, SecretSummary, SecretType, SecretVersion,
+    DEFAULT_PROJECT,
 };
 pub use vault::{VaultService, VaultStatus};

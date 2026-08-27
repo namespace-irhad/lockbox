@@ -122,6 +122,12 @@ final class MainWindowController: NSWindowController {
             let frame = window.frame
             window.contentViewController = target
             window.setFrame(frame, display: true)
+            target.view.alphaValue = 0
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.22
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                target.view.animator().alphaValue = 1
+            }
         }
         if stage == .unlocked {
             if window.toolbar == nil {
@@ -191,6 +197,10 @@ final class MainWindowController: NSWindowController {
 
     @IBAction func duplicateSecret(_ sender: Any?) {
         appState.duplicate()
+    }
+
+    @IBAction func showHistory(_ sender: Any?) {
+        appState.editor.showingHistory = true
     }
 
     @IBAction func saveSecret(_ sender: Any?) {
@@ -277,12 +287,36 @@ final class MainWindowController: NSWindowController {
 
     @IBAction func openSettings(_ sender: Any?) {
         if settingsWindow == nil {
-            let view = SettingsView(appState: appState, security: appState.security) { [weak self] action in
+            let tabs = NSTabViewController()
+            tabs.tabStyle = .toolbar
+
+            let general = NSTabViewItem(
+                viewController: NSHostingController(rootView: GeneralSettingsView())
+            )
+            general.label = String(localized: "General")
+            general.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
+            tabs.addTabViewItem(general)
+
+            let securityView = SecuritySettingsView(
+                appState: appState,
+                security: appState.security
+            ) { [weak self] action in
                 self?.handleSettingsAction(action)
             }
-            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            let security = NSTabViewItem(
+                viewController: NSHostingController(rootView: securityView)
+            )
+            security.label = String(localized: "Security")
+            security.image = NSImage(
+                systemSymbolName: "lock.shield",
+                accessibilityDescription: nil
+            )
+            tabs.addTabViewItem(security)
+
+            let window = NSWindow(contentViewController: tabs)
             window.title = String(localized: "Settings")
             window.styleMask = [.titled, .closable]
+            window.toolbarStyle = .preference
             window.isReleasedWhenClosed = false
             window.center()
             settingsWindow = window
@@ -434,8 +468,18 @@ extension MainWindowController: NSMenuItemValidation {
                 && appState.library.selectedId != nil
                 && appState.editor.isDirty
                 && !appState.editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty
-        case #selector(deleteSecret(_:)), #selector(duplicateSecret(_:)):
+        case #selector(deleteSecret(_:)):
+            menuItem.title = appState.library.selected?.deletedAt != nil
+                ? String(localized: "Delete Forever…")
+                : String(localized: "Move to Trash")
             return appState.security.stage == .unlocked && appState.library.selectedId != nil
+        case #selector(duplicateSecret(_:)):
+            return appState.security.stage == .unlocked && appState.library.selectedId != nil
+        case #selector(showHistory(_:)):
+            return appState.security.stage == .unlocked
+                && appState.library.selectedId != nil
+                && appState.library.selected?.deletedAt == nil
+                && canCopyFromList
         case #selector(backupVault(_:)):
             return appState.security.stage == .unlocked
         case #selector(restoreVault(_:)):

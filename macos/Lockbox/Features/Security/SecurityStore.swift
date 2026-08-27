@@ -86,6 +86,7 @@ final class SecurityStore: ObservableObject {
         } onSuccess: { [weak self] secrets in
             guard let self else { return }
             self.appState.library.secrets = secrets
+            self.loadTrash()
             self.needsPasswordReset = true
             self.stage = .unlocked
             self.refreshWrapFlags()
@@ -188,11 +189,24 @@ final class SecurityStore: ObservableObject {
 
     private func finishUnlock(with secrets: [SecretSummary]) {
         appState.library.secrets = secrets
+        loadTrash()
         stage = .unlocked
         refreshWrapFlags()
         appState.library.restoreSessionState()
         appState.library.selectFirstIfNeeded()
         maybePromptRecoverySetup()
+    }
+
+    private func loadTrash() {
+        do {
+            let vault = try appState.session.require()
+            appState.library.archived = try vault.listArchive()
+            appState.library.trashed = try vault.listTrash()
+        } catch {
+            appState.library.archived = []
+            appState.library.trashed = []
+            appState.errorMessage = VaultSession.message(for: error)
+        }
     }
 
     private func enforcePasswordReset() {

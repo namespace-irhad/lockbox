@@ -60,7 +60,10 @@ final class AppState: ObservableObject {
             project: library.currentFolder ?? "Personal",
             environment: .development,
             secretType: type,
-            fields: type.starterFields
+            fields: type.starterFields,
+            notes: "",
+            url: "",
+            expiresAt: nil
         )
         session.perform {
             let saved = try self.session.require().saveSecret(draft: draft)
@@ -105,11 +108,87 @@ final class AppState: ObservableObject {
 
     func deleteSelected() {
         guard let selected = library.selected else { return }
-        guard MacAlerts.confirmDelete(name: selected.title) else { return }
         let id = selected.id
         session.perform {
-            try self.session.require().deleteSecret(id: id)
+            if selected.deletedAt == nil {
+                try self.session.require().deleteSecret(id: id)
+            } else {
+                guard MacAlerts.confirmDeleteForever(name: selected.title) else { return }
+                try self.session.require().deleteForever(id: id)
+            }
             self.library.clearSelection()
+            try self.library.reload()
+        }
+    }
+
+    func archiveSecret(id: String? = nil) {
+        guard let targetId = id ?? library.selectedId else { return }
+        guard confirmLeaveEditor() else { return }
+        session.perform {
+            try self.session.require().archiveSecret(id: targetId)
+            try self.library.reload()
+            if targetId == self.library.selectedId {
+                self.library.applySelect(targetId)
+            }
+        }
+    }
+
+    func unarchiveSecret(id: String? = nil) {
+        guard let targetId = id ?? library.selectedId else { return }
+        guard confirmLeaveEditor() else { return }
+        session.perform {
+            try self.session.require().unarchiveSecret(id: targetId)
+            try self.library.reload()
+            if targetId == self.library.selectedId {
+                self.library.applySelect(targetId)
+            }
+        }
+    }
+
+    func restoreFromTrash(id: String? = nil) {
+        guard let targetId = id ?? library.selectedId else { return }
+        session.perform {
+            try self.session.require().restoreSecret(id: targetId)
+            try self.library.reload()
+            if targetId == self.library.selectedId {
+                self.library.applySelect(targetId)
+            }
+        }
+    }
+
+    func deleteForever(id: String) {
+        guard let summary = library.trashed.first(where: { $0.id == id }) else { return }
+        guard MacAlerts.confirmDeleteForever(name: summary.title) else { return }
+        session.perform {
+            try self.session.require().deleteForever(id: id)
+            if id == self.library.selectedId {
+                self.library.clearSelection()
+            }
+            try self.library.reload()
+        }
+    }
+
+    func restoreVersion(_ version: UInt32) {
+        guard let id = library.selectedId else { return }
+        guard confirmLeaveEditor() else { return }
+        editor.showingHistory = false
+        session.perform {
+            let secret = try self.session.require().restoreVersion(id: id, version: version)
+            try self.library.reload()
+            self.library.applySelect(secret.id)
+        }
+    }
+
+    func emptyTrash() {
+        let count = library.trashed.count
+        guard count > 0, MacAlerts.confirmEmptyTrash(count: count) else { return }
+        session.perform {
+            _ = try self.session.require().emptyTrash()
+            if let selectedId = self.library.selectedId,
+               self.library.trashed.contains(where: { $0.id == selectedId })
+            {
+                self.library.clearSelection()
+            }
             try self.library.reload()
         }
     }
@@ -309,6 +388,8 @@ final class AppState: ObservableObject {
         library.stashSessionState()
         session.vault?.lock()
         library.secrets = []
+        library.archived = []
+        library.trashed = []
         library.clearSelection()
         security.stage = .locked
         errorMessage = nil

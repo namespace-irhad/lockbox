@@ -6,6 +6,9 @@ struct Draft: Equatable {
     var environment: Environment = .development
     var secretType: SecretType = .secureItem
     var fields: [EditorField] = []
+    var notes = ""
+    var url = ""
+    var expiresAt: String?
 
     static let empty = Draft()
 
@@ -15,7 +18,10 @@ struct Draft: Equatable {
             project: secret.project,
             environment: secret.environment,
             secretType: secret.secretType,
-            fields: secret.fields.map(EditorField.init)
+            fields: secret.fields.map(EditorField.init),
+            notes: secret.notes,
+            url: secret.url,
+            expiresAt: secret.expiresAt
         )
     }
 
@@ -29,6 +35,9 @@ struct Draft: Equatable {
             || project != secret.project
             || environment != secret.environment
             || secretType != secret.secretType
+            || notes != secret.notes
+            || url != secret.url
+            || expiresAt != secret.expiresAt
             || !fieldsMatch
     }
 
@@ -39,7 +48,10 @@ struct Draft: Equatable {
             project: project,
             environment: environment,
             secretType: secretType,
-            fields: fields.map(\.secretField)
+            fields: fields.map(\.secretField),
+            notes: notes,
+            url: url,
+            expiresAt: expiresAt
         )
     }
 
@@ -83,7 +95,10 @@ extension Secret {
             project: project ?? self.project,
             environment: environment,
             secretType: secretType,
-            fields: fields
+            fields: fields,
+            notes: notes,
+            url: url,
+            expiresAt: expiresAt
         )
     }
 }

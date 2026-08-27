@@ -571,13 +571,19 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
 
 public protocol VaultProtocol: AnyObject, Sendable {
     
+    func archiveSecret(id: String) throws 
+    
     func changePassword(current: String, new: String) throws 
     
     func create(password: String) throws 
     
+    func deleteForever(id: String) throws 
+    
     func deleteSecret(id: String) throws 
     
     func disableDeviceKey() throws 
+    
+    func emptyTrash() throws  -> UInt32
     
     func enrollDeviceKey(deviceKey: Data) throws 
     
@@ -587,15 +593,27 @@ public protocol VaultProtocol: AnyObject, Sendable {
     
     func getSecret(id: String) throws  -> Secret
     
+    func listArchive() throws  -> [SecretSummary]
+    
     func listSecrets() throws  -> [SecretSummary]
+    
+    func listTrash() throws  -> [SecretSummary]
+    
+    func listVersions(id: String) throws  -> [SecretVersion]
     
     func lock() 
     
     func resetPassword(new: String) throws 
     
+    func restoreSecret(id: String) throws 
+    
+    func restoreVersion(id: String, version: UInt32) throws  -> Secret
+    
     func saveSecret(draft: SecretDraft) throws  -> Secret
     
     func status() throws  -> VaultStatus
+    
+    func unarchiveSecret(id: String) throws 
     
     func unlock(password: String) throws 
     
@@ -666,6 +684,15 @@ public static func `open`(path: String)throws  -> Vault  {
     
 
     
+open func archiveSecret(id: String)throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_archive_secret(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(id),uniffiCallStatus
+    )
+}
+}
+    
 open func changePassword(current: String, new: String)throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
         uniffiCallStatus in
     uniffi_lockbox_ffi_fn_method_vault_change_password(
@@ -685,6 +712,15 @@ open func create(password: String)throws   {try rustCallWithError(FfiConverterTy
 }
 }
     
+open func deleteForever(id: String)throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_delete_forever(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(id),uniffiCallStatus
+    )
+}
+}
+    
 open func deleteSecret(id: String)throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
         uniffiCallStatus in
     uniffi_lockbox_ffi_fn_method_vault_delete_secret(
@@ -700,6 +736,15 @@ open func disableDeviceKey()throws   {try rustCallWithError(FfiConverterTypeVaul
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
+}
+    
+open func emptyTrash()throws  -> UInt32  {
+    return try  FfiConverterUInt32.lift(try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_empty_trash(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
 }
     
 open func enrollDeviceKey(deviceKey: Data)throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
@@ -739,11 +784,39 @@ open func getSecret(id: String)throws  -> Secret  {
 })
 }
     
+open func listArchive()throws  -> [SecretSummary]  {
+    return try  FfiConverterSequenceTypeSecretSummary.lift(try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_list_archive(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
 open func listSecrets()throws  -> [SecretSummary]  {
     return try  FfiConverterSequenceTypeSecretSummary.lift(try rustCallWithError(FfiConverterTypeVaultError_lift) {
         uniffiCallStatus in
     uniffi_lockbox_ffi_fn_method_vault_list_secrets(
             self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+open func listTrash()throws  -> [SecretSummary]  {
+    return try  FfiConverterSequenceTypeSecretSummary.lift(try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_list_trash(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+open func listVersions(id: String)throws  -> [SecretVersion]  {
+    return try  FfiConverterSequenceTypeSecretVersion.lift(try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_list_versions(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(id),uniffiCallStatus
     )
 })
 }
@@ -765,6 +838,26 @@ open func resetPassword(new: String)throws   {try rustCallWithError(FfiConverter
 }
 }
     
+open func restoreSecret(id: String)throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_restore_secret(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(id),uniffiCallStatus
+    )
+}
+}
+    
+open func restoreVersion(id: String, version: UInt32)throws  -> Secret  {
+    return try  FfiConverterTypeSecret_lift(try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_restore_version(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(id),
+        FfiConverterUInt32.lower(version),uniffiCallStatus
+    )
+})
+}
+    
 open func saveSecret(draft: SecretDraft)throws  -> Secret  {
     return try  FfiConverterTypeSecret_lift(try rustCallWithError(FfiConverterTypeVaultError_lift) {
         uniffiCallStatus in
@@ -782,6 +875,15 @@ open func status()throws  -> VaultStatus  {
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
+}
+    
+open func unarchiveSecret(id: String)throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_unarchive_secret(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(id),uniffiCallStatus
+    )
+}
 }
     
 open func unlock(password: String)throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
@@ -866,20 +968,30 @@ public struct Secret: Equatable, Hashable {
     public let environment: Environment
     public let secretType: SecretType
     public let fields: [SecretField]
+    public let notes: String
+    public let url: String
+    public let expiresAt: String?
     public let createdAt: String
     public let updatedAt: String
+    public let deletedAt: String?
+    public let archivedAt: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(id: String, title: String, project: String, environment: Environment, secretType: SecretType, fields: [SecretField], createdAt: String, updatedAt: String) {
+    public init(id: String, title: String, project: String, environment: Environment, secretType: SecretType, fields: [SecretField], notes: String, url: String, expiresAt: String?, createdAt: String, updatedAt: String, deletedAt: String?, archivedAt: String?) {
         self.id = id
         self.title = title
         self.project = project
         self.environment = environment
         self.secretType = secretType
         self.fields = fields
+        self.notes = notes
+        self.url = url
+        self.expiresAt = expiresAt
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.deletedAt = deletedAt
+        self.archivedAt = archivedAt
     }
 
     
@@ -904,8 +1016,13 @@ public struct FfiConverterTypeSecret: FfiConverterRustBuffer {
                 environment: FfiConverterTypeEnvironment.read(from: &buf), 
                 secretType: FfiConverterTypeSecretType.read(from: &buf), 
                 fields: FfiConverterSequenceTypeSecretField.read(from: &buf), 
+                notes: FfiConverterString.read(from: &buf), 
+                url: FfiConverterString.read(from: &buf), 
+                expiresAt: FfiConverterOptionString.read(from: &buf), 
                 createdAt: FfiConverterString.read(from: &buf), 
-                updatedAt: FfiConverterString.read(from: &buf)
+                updatedAt: FfiConverterString.read(from: &buf), 
+                deletedAt: FfiConverterOptionString.read(from: &buf), 
+                archivedAt: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -916,8 +1033,13 @@ public struct FfiConverterTypeSecret: FfiConverterRustBuffer {
         FfiConverterTypeEnvironment.write(value.environment, into: &buf)
         FfiConverterTypeSecretType.write(value.secretType, into: &buf)
         FfiConverterSequenceTypeSecretField.write(value.fields, into: &buf)
+        FfiConverterString.write(value.notes, into: &buf)
+        FfiConverterString.write(value.url, into: &buf)
+        FfiConverterOptionString.write(value.expiresAt, into: &buf)
         FfiConverterString.write(value.createdAt, into: &buf)
         FfiConverterString.write(value.updatedAt, into: &buf)
+        FfiConverterOptionString.write(value.deletedAt, into: &buf)
+        FfiConverterOptionString.write(value.archivedAt, into: &buf)
     }
 }
 
@@ -944,16 +1066,22 @@ public struct SecretDraft: Equatable, Hashable {
     public let environment: Environment
     public let secretType: SecretType
     public let fields: [SecretField]
+    public let notes: String
+    public let url: String
+    public let expiresAt: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(id: String?, title: String, project: String, environment: Environment, secretType: SecretType, fields: [SecretField]) {
+    public init(id: String?, title: String, project: String, environment: Environment, secretType: SecretType, fields: [SecretField], notes: String, url: String, expiresAt: String?) {
         self.id = id
         self.title = title
         self.project = project
         self.environment = environment
         self.secretType = secretType
         self.fields = fields
+        self.notes = notes
+        self.url = url
+        self.expiresAt = expiresAt
     }
 
     
@@ -977,7 +1105,10 @@ public struct FfiConverterTypeSecretDraft: FfiConverterRustBuffer {
                 project: FfiConverterString.read(from: &buf), 
                 environment: FfiConverterTypeEnvironment.read(from: &buf), 
                 secretType: FfiConverterTypeSecretType.read(from: &buf), 
-                fields: FfiConverterSequenceTypeSecretField.read(from: &buf)
+                fields: FfiConverterSequenceTypeSecretField.read(from: &buf), 
+                notes: FfiConverterString.read(from: &buf), 
+                url: FfiConverterString.read(from: &buf), 
+                expiresAt: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -988,6 +1119,9 @@ public struct FfiConverterTypeSecretDraft: FfiConverterRustBuffer {
         FfiConverterTypeEnvironment.write(value.environment, into: &buf)
         FfiConverterTypeSecretType.write(value.secretType, into: &buf)
         FfiConverterSequenceTypeSecretField.write(value.fields, into: &buf)
+        FfiConverterString.write(value.notes, into: &buf)
+        FfiConverterString.write(value.url, into: &buf)
+        FfiConverterOptionString.write(value.expiresAt, into: &buf)
     }
 }
 
@@ -1071,19 +1205,25 @@ public struct SecretSummary: Equatable, Hashable {
     public let project: String
     public let environment: Environment
     public let secretType: SecretType
+    public let expiresAt: String?
     public let createdAt: String
     public let updatedAt: String
+    public let deletedAt: String?
+    public let archivedAt: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(id: String, title: String, project: String, environment: Environment, secretType: SecretType, createdAt: String, updatedAt: String) {
+    public init(id: String, title: String, project: String, environment: Environment, secretType: SecretType, expiresAt: String?, createdAt: String, updatedAt: String, deletedAt: String?, archivedAt: String?) {
         self.id = id
         self.title = title
         self.project = project
         self.environment = environment
         self.secretType = secretType
+        self.expiresAt = expiresAt
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.deletedAt = deletedAt
+        self.archivedAt = archivedAt
     }
 
     
@@ -1107,8 +1247,11 @@ public struct FfiConverterTypeSecretSummary: FfiConverterRustBuffer {
                 project: FfiConverterString.read(from: &buf), 
                 environment: FfiConverterTypeEnvironment.read(from: &buf), 
                 secretType: FfiConverterTypeSecretType.read(from: &buf), 
+                expiresAt: FfiConverterOptionString.read(from: &buf), 
                 createdAt: FfiConverterString.read(from: &buf), 
-                updatedAt: FfiConverterString.read(from: &buf)
+                updatedAt: FfiConverterString.read(from: &buf), 
+                deletedAt: FfiConverterOptionString.read(from: &buf), 
+                archivedAt: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -1118,8 +1261,11 @@ public struct FfiConverterTypeSecretSummary: FfiConverterRustBuffer {
         FfiConverterString.write(value.project, into: &buf)
         FfiConverterTypeEnvironment.write(value.environment, into: &buf)
         FfiConverterTypeSecretType.write(value.secretType, into: &buf)
+        FfiConverterOptionString.write(value.expiresAt, into: &buf)
         FfiConverterString.write(value.createdAt, into: &buf)
         FfiConverterString.write(value.updatedAt, into: &buf)
+        FfiConverterOptionString.write(value.deletedAt, into: &buf)
+        FfiConverterOptionString.write(value.archivedAt, into: &buf)
     }
 }
 
@@ -1136,6 +1282,88 @@ public func FfiConverterTypeSecretSummary_lift(_ buf: RustBuffer) throws -> Secr
 #endif
 public func FfiConverterTypeSecretSummary_lower(_ value: SecretSummary) -> RustBuffer {
     return FfiConverterTypeSecretSummary.lower(value)
+}
+
+
+public struct SecretVersion: Equatable, Hashable {
+    public let version: UInt32
+    public let title: String
+    public let project: String
+    public let environment: Environment
+    public let secretType: SecretType
+    public let fields: [SecretField]
+    public let notes: String
+    public let url: String
+    public let savedAt: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(version: UInt32, title: String, project: String, environment: Environment, secretType: SecretType, fields: [SecretField], notes: String, url: String, savedAt: String) {
+        self.version = version
+        self.title = title
+        self.project = project
+        self.environment = environment
+        self.secretType = secretType
+        self.fields = fields
+        self.notes = notes
+        self.url = url
+        self.savedAt = savedAt
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension SecretVersion: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSecretVersion: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SecretVersion {
+        return
+            try SecretVersion(
+                version: FfiConverterUInt32.read(from: &buf), 
+                title: FfiConverterString.read(from: &buf), 
+                project: FfiConverterString.read(from: &buf), 
+                environment: FfiConverterTypeEnvironment.read(from: &buf), 
+                secretType: FfiConverterTypeSecretType.read(from: &buf), 
+                fields: FfiConverterSequenceTypeSecretField.read(from: &buf), 
+                notes: FfiConverterString.read(from: &buf), 
+                url: FfiConverterString.read(from: &buf), 
+                savedAt: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: SecretVersion, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.version, into: &buf)
+        FfiConverterString.write(value.title, into: &buf)
+        FfiConverterString.write(value.project, into: &buf)
+        FfiConverterTypeEnvironment.write(value.environment, into: &buf)
+        FfiConverterTypeSecretType.write(value.secretType, into: &buf)
+        FfiConverterSequenceTypeSecretField.write(value.fields, into: &buf)
+        FfiConverterString.write(value.notes, into: &buf)
+        FfiConverterString.write(value.url, into: &buf)
+        FfiConverterString.write(value.savedAt, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSecretVersion_lift(_ buf: RustBuffer) throws -> SecretVersion {
+    return try FfiConverterTypeSecretVersion.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSecretVersion_lower(_ value: SecretVersion) -> RustBuffer {
+    return FfiConverterTypeSecretVersion.lower(value)
 }
 
 
@@ -1578,6 +1806,31 @@ fileprivate struct FfiConverterSequenceTypeSecretSummary: FfiConverterRustBuffer
         return seq
     }
 }
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeSecretVersion: FfiConverterRustBuffer {
+    typealias SwiftType = [SecretVersion]
+
+    public static func write(_ value: [SecretVersion], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeSecretVersion.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [SecretVersion] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [SecretVersion]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeSecretVersion.read(from: &buf))
+        }
+        return seq
+    }
+}
 public func generatePassword(length: UInt32, upper: Bool, digits: Bool, symbols: Bool) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
         uniffiCallStatus in
@@ -1608,16 +1861,25 @@ private let initializationResult: InitializationResult = {
     if (uniffi_lockbox_ffi_checksum_func_generate_password() != 60940) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_lockbox_ffi_checksum_method_vault_archive_secret() != 36222) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_lockbox_ffi_checksum_method_vault_change_password() != 53689) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_lockbox_ffi_checksum_method_vault_create() != 41892) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_lockbox_ffi_checksum_method_vault_delete_forever() != 34182) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_lockbox_ffi_checksum_method_vault_delete_secret() != 59335) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_lockbox_ffi_checksum_method_vault_disable_device_key() != 2897) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_lockbox_ffi_checksum_method_vault_empty_trash() != 195) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_lockbox_ffi_checksum_method_vault_enroll_device_key() != 3516) {
@@ -1632,7 +1894,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_lockbox_ffi_checksum_method_vault_get_secret() != 29509) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_lockbox_ffi_checksum_method_vault_list_archive() != 41152) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_lockbox_ffi_checksum_method_vault_list_secrets() != 21575) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_lockbox_ffi_checksum_method_vault_list_trash() != 33641) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_lockbox_ffi_checksum_method_vault_list_versions() != 11228) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_lockbox_ffi_checksum_method_vault_lock() != 4799) {
@@ -1641,10 +1912,19 @@ private let initializationResult: InitializationResult = {
     if (uniffi_lockbox_ffi_checksum_method_vault_reset_password() != 22164) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_lockbox_ffi_checksum_method_vault_restore_secret() != 8992) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_lockbox_ffi_checksum_method_vault_restore_version() != 25694) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_lockbox_ffi_checksum_method_vault_save_secret() != 60073) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_lockbox_ffi_checksum_method_vault_status() != 37316) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_lockbox_ffi_checksum_method_vault_unarchive_secret() != 52715) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_lockbox_ffi_checksum_method_vault_unlock() != 52671) {

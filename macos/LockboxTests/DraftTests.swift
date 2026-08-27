@@ -16,8 +16,13 @@ import Testing
             environment: .production,
             secretType: .envFile,
             fields: fields,
+            notes: "",
+            url: "",
+            expiresAt: nil,
             createdAt: "2024-01-01T00:00:00Z",
-            updatedAt: "2024-01-02T00:00:00Z"
+            updatedAt: "2024-01-02T00:00:00Z",
+            deletedAt: nil,
+            archivedAt: nil
         )
     }
 

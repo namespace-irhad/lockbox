@@ -25,6 +25,7 @@ extension View {
 
 struct CopyToastView: View {
     let toast: ClipboardService.Toast
+    @State private var remaining: CGFloat = 1
 
     private var message: String {
         if let label = toast.label, !label.isEmpty {
@@ -50,10 +51,26 @@ struct CopyToastView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .background(.regularMaterial, in: Capsule())
+        .overlay(alignment: .bottom) {
+            if toast.clearSeconds > 0 {
+                Rectangle()
+                    .fill(Color.accentColor.opacity(0.55))
+                    .frame(height: 2)
+                    .scaleEffect(x: remaining, y: 1, anchor: .leading)
+                    .padding(.horizontal, 14)
+            }
+        }
+        .clipShape(Capsule())
         .overlay(
             Capsule().strokeBorder(Color(nsColor: .separatorColor).opacity(0.5), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+        .onAppear {
+            guard toast.clearSeconds > 0 else { return }
+            withAnimation(.linear(duration: Double(toast.clearSeconds))) {
+                remaining = 0
+            }
+        }
     }
 }
 
@@ -109,6 +126,51 @@ struct SecretTypeTile: View {
                             ))
                     )
             )
+    }
+}
+
+struct MonogramTile: View {
+    let title: String
+    let type: SecretType
+    let side: CGFloat
+    var inverted = false
+
+    private var initials: String {
+        let trimmed = title.trimmingCharacters(in: .whitespaces)
+        let words = trimmed.split(separator: " ").prefix(2)
+        if words.count >= 2 {
+            return words.compactMap { $0.first.map(String.init) }.joined().uppercased()
+        }
+        return String(trimmed.prefix(2)).uppercased()
+    }
+
+    var body: some View {
+        if initials.isEmpty {
+            SecretTypeTile(type: type, side: side, inverted: inverted)
+        } else {
+            RoundedRectangle(cornerRadius: side * 0.22, style: .continuous)
+                .fill(
+                    inverted
+                        ? AnyShapeStyle(Color.clear)
+                        : AnyShapeStyle(EmphasisStyle(
+                            standard: type.tint.opacity(0.16),
+                            emphasized: Color.clear
+                        ))
+                )
+                .frame(width: side, height: side)
+                .overlay(
+                    Text(initials)
+                        .font(.system(size: side * 0.36, weight: .semibold, design: .rounded))
+                        .foregroundStyle(
+                            inverted
+                                ? AnyShapeStyle(Color.white)
+                                : AnyShapeStyle(EmphasisStyle(
+                                    standard: type.tint,
+                                    emphasized: Color.white
+                                ))
+                        )
+                )
+        }
     }
 }
 

@@ -25,6 +25,14 @@ struct SecretEditorView: View {
         editor.draft.secretType.usesTextEditor
     }
 
+    private var isTrashed: Bool {
+        library.selected?.deletedAt != nil
+    }
+
+    private var isArchived: Bool {
+        library.selected?.archivedAt != nil
+    }
+
     var body: some View {
         Group {
             if library.selected != nil {
@@ -37,6 +45,7 @@ struct SecretEditorView: View {
             revealedFieldId = nil
             expandedFieldId = nil
             largeTypeField = nil
+            editor.showingHistory = false
             showingPaste = false
             revealTask?.cancel()
             bodyRevealed = false
@@ -103,6 +112,15 @@ struct SecretEditorView: View {
                 onDismiss: { largeTypeField = nil }
             )
         }
+        .sheet(isPresented: $editor.showingHistory) {
+            if let id = library.selected?.id {
+                HistorySheet(
+                    appState: appState,
+                    secretId: id,
+                    onClose: { editor.showingHistory = false }
+                )
+            }
+        }
         .onDisappear {
             revealTask?.cancel()
             bodyRevealTask?.cancel()
@@ -137,37 +155,93 @@ struct SecretEditorView: View {
 
     private var editorContent: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if isTrashed {
+                trashBanner
+            } else if isArchived {
+                archiveBanner
+            }
             VStack(alignment: .leading, spacing: 16) {
                 if let errorMessage = appState.errorMessage {
                     ErrorText(message: errorMessage)
                 }
                 header
                 metadata
+                    .disabled(isTrashed)
+                linkRow
+                    .disabled(isTrashed)
             }
             .padding(.horizontal, 24)
             .padding(.top, 24)
             .padding(.bottom, 16)
+            .background(
+                LinearGradient(
+                    colors: [editor.draft.secretType.tint.opacity(0.06), .clear],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
 
             Divider()
 
-            if usesTextEditor {
-                bodyEditor
-                    .padding(.horizontal, 24)
-                    .padding(.top, 16)
-                timestamps
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        fieldsSection
-                        timestamps
+            Group {
+                if usesTextEditor {
+                    bodyEditor
+                        .padding(.horizontal, 24)
+                        .padding(.top, 16)
+                    notesSection
+                        .padding(.horizontal, 24)
+                        .padding(.top, 12)
+                    timestamps
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 12)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 20) {
+                            fieldsSection
+                            notesSection
+                            timestamps
+                        }
+                        .padding(24)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(24)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            .disabled(isTrashed)
         }
+    }
+
+    private var archiveBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "archivebox")
+                .foregroundStyle(.secondary)
+            Text("This secret is archived.")
+                .font(.callout)
+            Spacer()
+            Button("Unarchive") {
+                appState.unarchiveSecret()
+            }
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 10)
+        .background(Color(nsColor: .quaternarySystemFill))
+    }
+
+    private var trashBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "trash")
+                .foregroundStyle(.secondary)
+            Text("This secret is in the Trash.")
+                .font(.callout)
+            Spacer()
+            Button("Restore") {
+                appState.restoreFromTrash()
+            }
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 10)
+        .background(Color(nsColor: .quaternarySystemFill))
     }
 
     private var header: some View {
@@ -177,6 +251,7 @@ struct SecretEditorView: View {
                 .textFieldStyle(.plain)
                 .font(.title2.weight(.semibold))
                 .focused($titleFocused)
+                .disabled(isTrashed)
             if editor.isDirty {
                 Text("Edited")
                     .font(.caption.weight(.medium))
@@ -198,22 +273,30 @@ struct SecretEditorView: View {
             .disabled(!editor.canCopyAll)
             .help("Copy the whole secret")
 
+            if !isTrashed {
+                FieldIconButton(systemName: "clock.arrow.circlepath", help: "History") {
+                    editor.showingHistory = true
+                }
+            }
+
             Button(role: .destructive, action: appState.deleteSelected) {
                 Image(systemName: "trash")
             }
             .buttonStyle(.borderless)
             .foregroundStyle(trashHovering ? .red : .secondary)
             .onHover { trashHovering = $0 }
-            .help("Delete Secret")
+            .help(isTrashed ? "Delete Forever" : "Move to Trash")
 
-            Button("Save") {
-                appState.saveCurrentDraft()
+            if !isTrashed {
+                Button("Save") {
+                    appState.saveCurrentDraft()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(
+                    !editor.isDirty
+                        || editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty
+                )
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(
-                !editor.isDirty
-                    || editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty
-            )
         }
     }
 
@@ -282,6 +365,90 @@ struct SecretEditorView: View {
                     }
                 }
             }
+        }
+    }
+
+    private var linkRow: some View {
+        HStack(alignment: .top, spacing: 16) {
+            metaColumn("URL") {
+                HStack(spacing: 2) {
+                    AdornedField {
+                        TextField("https://…", text: $editor.draft.url)
+                            .font(.system(.callout, design: .monospaced))
+                    } trailing: {
+                        EmptyView()
+                    }
+                    .frame(width: 260)
+                    if let target = openableURL {
+                        FieldIconButton(systemName: "arrow.up.right.square", help: "Open URL") {
+                            NSWorkspace.shared.open(target)
+                        }
+                    }
+                }
+            }
+            metaColumn("Expires") {
+                Menu {
+                    Button("Never") { setExpiry(days: nil) }
+                    Divider()
+                    Button("In 30 days") { setExpiry(days: 30) }
+                    Button("In 60 days") { setExpiry(days: 60) }
+                    Button("In 90 days") { setExpiry(days: 90) }
+                    Button("In 1 year") { setExpiry(days: 365) }
+                } label: {
+                    Text(expiryLabel)
+                }
+                .fixedSize()
+            }
+        }
+    }
+
+    private var openableURL: URL? {
+        let raw = editor.draft.url.trimmingCharacters(in: .whitespaces)
+        guard !raw.isEmpty else { return nil }
+        let candidate = raw.contains("://") ? raw : "https://" + raw
+        guard let url = URL(string: candidate), url.host() != nil else { return nil }
+        return url
+    }
+
+    private var expiryLabel: String {
+        guard let expires = editor.draft.expiresAt else {
+            return String(localized: "Never")
+        }
+        return DisplayDate.parse(expires).map { date in
+            date.formatted(date: .abbreviated, time: .omitted)
+        } ?? expires
+    }
+
+    private func setExpiry(days: Int?) {
+        guard let days else {
+            editor.draft.expiresAt = nil
+            return
+        }
+        editor.draft.expiresAt = ISO8601DateFormatter().string(
+            from: Date().addingTimeInterval(Double(days) * 86_400)
+        )
+    }
+
+    private var notesSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionHeader("Notes") {
+                EmptyView()
+            }
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $editor.draft.notes)
+                    .font(.body)
+                    .scrollContentBackground(.hidden)
+                    .padding(6)
+                if editor.draft.notes.isEmpty {
+                    Text("Add notes…")
+                        .foregroundStyle(.tertiary)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 14)
+                        .allowsHitTesting(false)
+                }
+            }
+            .frame(minHeight: 64, maxHeight: 120)
+            .bezel()
         }
     }
 
@@ -399,8 +566,8 @@ struct SecretEditorView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .contentShape(Rectangle())
-                    .onTapGesture(count: 2, perform: copyBody)
-                    .help("Double-click to copy · eye to reveal")
+                    .onTapGesture(perform: copyBody)
+                    .help("Click to copy · eye to reveal")
                     .transition(.opacity)
                 } else {
                     MonospacedTextEditor(
@@ -473,8 +640,13 @@ struct SecretEditorView: View {
                             }
                         )
                         if let config = TOTP.config(for: field) {
-                            TOTPCodeRow(config: config) { code in
-                                appState.copyTransient(code, label: String(localized: "One-time code"))
+                            TOTPCodeRow(config: config) { code, isNext in
+                                appState.copyTransient(
+                                    code,
+                                    label: isNext
+                                        ? String(localized: "Next one-time code")
+                                        : String(localized: "One-time code")
+                                )
                             }
                         }
                     }

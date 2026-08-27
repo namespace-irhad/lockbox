@@ -67,12 +67,23 @@ enum MacAlerts {
         return present(alert) == .alertFirstButtonReturn
     }
 
-    static func confirmDelete(name: String) -> Bool {
+    static func confirmDeleteForever(name: String) -> Bool {
         let alert = NSAlert()
-        alert.messageText = String(localized: "Delete “\(name)”?")
+        alert.messageText = String(localized: "Delete “\(name)” forever?")
         alert.informativeText = String(localized: "This cannot be undone.")
         alert.alertStyle = .warning
-        let delete = alert.addButton(withTitle: String(localized: "Delete"))
+        let delete = alert.addButton(withTitle: String(localized: "Delete Forever"))
+        delete.hasDestructiveAction = true
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        return present(alert) == .alertFirstButtonReturn
+    }
+
+    static func confirmEmptyTrash(count: Int) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Empty the Trash?")
+        alert.informativeText = String(localized: "This permanently deletes \(count) secret(s). This cannot be undone.")
+        alert.alertStyle = .warning
+        let delete = alert.addButton(withTitle: String(localized: "Empty Trash"))
         delete.hasDestructiveAction = true
         alert.addButton(withTitle: String(localized: "Cancel"))
         return present(alert) == .alertFirstButtonReturn

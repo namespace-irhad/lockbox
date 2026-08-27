@@ -41,15 +41,9 @@ enum SettingsAction {
     case regenerateRecovery
 }
 
-struct SettingsView: View {
-    @ObservedObject var appState: AppState
-    @ObservedObject var security: SecurityStore
-    var onAction: (SettingsAction) -> Void
+struct GeneralSettingsView: View {
     @AppStorage(AppearanceMode.defaultsKey) private var appearanceRaw = AppearanceMode.system.rawValue
-    @AppStorage(AutoLockController.timeoutKey) private var autoLockSeconds = AutoLockController.defaultTimeout
     @AppStorage(StatusItemController.enabledKey) private var menuBarEnabled = true
-    @AppStorage(ClipboardService.clearSecondsKey) private var clipboardClearSeconds =
-        ClipboardService.defaultClearSeconds
 
     private var appearance: Binding<AppearanceMode> {
         Binding(
@@ -57,19 +51,6 @@ struct SettingsView: View {
             set: { mode in
                 appearanceRaw = mode.rawValue
                 mode.apply()
-            }
-        )
-    }
-
-    private var touchID: Binding<Bool> {
-        Binding(
-            get: { security.hasDeviceKey && BiometricUnlock.isEnrolled },
-            set: { enabled in
-                if enabled {
-                    security.enrollBiometrics()
-                } else {
-                    security.disableBiometrics()
-                }
             }
         )
     }
@@ -86,7 +67,36 @@ struct SettingsView: View {
                 .labelsHidden()
                 Toggle("Show menu bar icon", isOn: $menuBarEnabled)
             }
+        }
+        .formStyle(.grouped)
+        .frame(width: 420)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
 
+struct SecuritySettingsView: View {
+    @ObservedObject var appState: AppState
+    @ObservedObject var security: SecurityStore
+    var onAction: (SettingsAction) -> Void
+    @AppStorage(AutoLockController.timeoutKey) private var autoLockSeconds = AutoLockController.defaultTimeout
+    @AppStorage(ClipboardService.clearSecondsKey) private var clipboardClearSeconds =
+        ClipboardService.defaultClearSeconds
+
+    private var touchID: Binding<Bool> {
+        Binding(
+            get: { security.hasDeviceKey && BiometricUnlock.isEnrolled },
+            set: { enabled in
+                if enabled {
+                    security.enrollBiometrics()
+                } else {
+                    security.disableBiometrics()
+                }
+            }
+        )
+    }
+
+    var body: some View {
+        Form {
             Section("Security") {
                 Picker("Auto-lock after", selection: $autoLockSeconds) {
                     Text("Never").tag(0)

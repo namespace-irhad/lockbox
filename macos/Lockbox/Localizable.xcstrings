@@ -2245,6 +2245,526 @@
           }
         }
       }
+    },
+    "Trash" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korpa"
+          }
+        }
+      }
+    },
+    "Empty Trash…" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isprazni korpu…"
+          }
+        }
+      }
+    },
+    "Empty Trash" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isprazni korpu"
+          }
+        }
+      }
+    },
+    "Empty the Trash?" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isprazniti korpu?"
+          }
+        }
+      }
+    },
+    "This permanently deletes %lld secret(s). This cannot be undone." : {
+      "localizations" : {
+        "bs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ovo trajno briše %lld tajnu. Ovo se ne može poništiti."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ovo trajno briše %lld tajne. Ovo se ne može poništiti."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ovo trajno briše %lld tajni. Ovo se ne može poništiti."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete “%@” forever?" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trajno izbrisati “%@”?"
+          }
+        }
+      }
+    },
+    "Delete Forever" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trajno izbriši"
+          }
+        }
+      }
+    },
+    "Delete Forever…" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trajno izbriši…"
+          }
+        }
+      }
+    },
+    "%lld days left" : {
+      "localizations" : {
+        "bs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Još %lld dan"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Još %lld dana"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Još %lld dana"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days left"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Trash is empty" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korpa je prazna"
+          }
+        }
+      }
+    },
+    "Deleted secrets stay here for 30 days." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izbrisane tajne ostaju ovdje 30 dana."
+          }
+        }
+      }
+    },
+    "This secret is in the Trash." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ova tajna je u korpi."
+          }
+        }
+      }
+    },
+    "Move to Trash" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premjesti u korpu"
+          }
+        }
+      }
+    },
+    "History" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historija"
+          }
+        }
+      }
+    },
+    "History…" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historija…"
+          }
+        }
+      }
+    },
+    "No history yet" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Još nema historije"
+          }
+        }
+      }
+    },
+    "Earlier versions appear here after you save changes." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranije verzije se pojavljuju ovdje nakon što sačuvate izmjene."
+          }
+        }
+      }
+    },
+    "Archive" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arhiva"
+          }
+        }
+      }
+    },
+    "Move to Archive" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premjesti u arhivu"
+          }
+        }
+      }
+    },
+    "Unarchive" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vrati iz arhive"
+          }
+        }
+      }
+    },
+    "Archive is empty" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arhiva je prazna"
+          }
+        }
+      }
+    },
+    "Archived secrets stay out of lists and search." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arhivirane tajne ne prikazuju se u listama i pretrazi."
+          }
+        }
+      }
+    },
+    "This secret is archived." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ova tajna je arhivirana."
+          }
+        }
+      }
+    },
+    "URL" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL"
+          }
+        }
+      }
+    },
+    "Open URL" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otvori URL"
+          }
+        }
+      }
+    },
+    "Expires" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ističe"
+          }
+        }
+      }
+    },
+    "In 30 days" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Za 30 dana"
+          }
+        }
+      }
+    },
+    "In 60 days" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Za 60 dana"
+          }
+        }
+      }
+    },
+    "In 90 days" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Za 90 dana"
+          }
+        }
+      }
+    },
+    "In 1 year" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Za 1 godinu"
+          }
+        }
+      }
+    },
+    "Expired" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isteklo"
+          }
+        }
+      }
+    },
+    "Notes" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilješke"
+          }
+        }
+      }
+    },
+    "Add notes…" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj bilješke…"
+          }
+        }
+      }
+    },
+    "https://…" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "https://…"
+          }
+        }
+      }
+    },
+    "Expires in %lld days" : {
+      "localizations" : {
+        "bs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ističe za %lld dan"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ističe za %lld dana"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ističe za %lld dana"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Expires in %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Expires in %lld days"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "General" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Općenito"
+          }
+        }
+      }
+    },
+    "No %@ yet" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Još nema: %@"
+          }
+        }
+      }
+    },
+    "They will show up here once you add one." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pojavit će se ovdje kada dodate prvu."
+          }
+        }
+      }
+    },
+    "Add %@" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj %@"
+          }
+        }
+      }
+    },
+    "No matches for “%@”" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nema rezultata za “%@”"
+          }
+        }
+      }
+    },
+    "Click to copy" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klik za kopiranje"
+          }
+        }
+      }
+    },
+    "Click to copy · eye to reveal" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klik za kopiranje · oko za prikaz"
+          }
+        }
+      }
+    },
+    "Next one-time code" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sljedeći jednokratni kod"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

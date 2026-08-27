@@ -83,6 +83,9 @@ pub struct SecretDraft {
     pub environment: Environment,
     pub secret_type: SecretType,
     pub fields: Vec<SecretField>,
+    pub notes: String,
+    pub url: String,
+    pub expires_at: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -92,8 +95,11 @@ pub struct SecretSummary {
     pub project: String,
     pub environment: Environment,
     pub secret_type: SecretType,
+    pub expires_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+    pub deleted_at: Option<String>,
+    pub archived_at: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -104,6 +110,24 @@ pub struct Secret {
     pub environment: Environment,
     pub secret_type: SecretType,
     pub fields: Vec<SecretField>,
+    pub notes: String,
+    pub url: String,
+    pub expires_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+    pub deleted_at: Option<String>,
+    pub archived_at: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SecretVersion {
+    pub version: u32,
+    pub title: String,
+    pub project: String,
+    pub environment: Environment,
+    pub secret_type: SecretType,
+    pub fields: Vec<SecretField>,
+    pub notes: String,
+    pub url: String,
+    pub saved_at: String,
 }

@@ -7,8 +7,8 @@ pub fn generate_password(length: u32, upper: bool, digits: bool, symbols: bool) 
 
 use lockbox_core::{
     CoreError, Environment as CoreEnvironment, Secret as CoreSecret, SecretDraft as CoreDraft,
-    SecretField as CoreField, SecretSummary as CoreSummary, SecretType as CoreType, VaultService,
-    VaultStatus as CoreStatus,
+    SecretField as CoreField, SecretSummary as CoreSummary, SecretType as CoreType,
+    SecretVersion as CoreVersion, VaultService, VaultStatus as CoreStatus,
 };
 use parking_lot::Mutex;
 use std::sync::Arc;
@@ -110,6 +110,9 @@ pub struct SecretDraft {
     pub environment: Environment,
     pub secret_type: SecretType,
     pub fields: Vec<SecretField>,
+    pub notes: String,
+    pub url: String,
+    pub expires_at: Option<String>,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -119,8 +122,11 @@ pub struct SecretSummary {
     pub project: String,
     pub environment: Environment,
     pub secret_type: SecretType,
+    pub expires_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+    pub deleted_at: Option<String>,
+    pub archived_at: Option<String>,
 }
 
 impl From<CoreSummary> for SecretSummary {
@@ -131,8 +137,11 @@ impl From<CoreSummary> for SecretSummary {
             project: value.project,
             environment: value.environment.into(),
             secret_type: value.secret_type.into(),
+            expires_at: value.expires_at,
             created_at: value.created_at,
             updated_at: value.updated_at,
+            deleted_at: value.deleted_at,
+            archived_at: value.archived_at,
         }
     }
 }
@@ -145,8 +154,13 @@ pub struct Secret {
     pub environment: Environment,
     pub secret_type: SecretType,
     pub fields: Vec<SecretField>,
+    pub notes: String,
+    pub url: String,
+    pub expires_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+    pub deleted_at: Option<String>,
+    pub archived_at: Option<String>,
 }
 
 impl From<CoreSecret> for Secret {
@@ -158,8 +172,42 @@ impl From<CoreSecret> for Secret {
             environment: value.environment.into(),
             secret_type: value.secret_type.into(),
             fields: value.fields.into_iter().map(Into::into).collect(),
+            notes: value.notes,
+            url: value.url,
+            expires_at: value.expires_at,
             created_at: value.created_at,
             updated_at: value.updated_at,
+            deleted_at: value.deleted_at,
+            archived_at: value.archived_at,
+        }
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SecretVersion {
+    pub version: u32,
+    pub title: String,
+    pub project: String,
+    pub environment: Environment,
+    pub secret_type: SecretType,
+    pub fields: Vec<SecretField>,
+    pub notes: String,
+    pub url: String,
+    pub saved_at: String,
+}
+
+impl From<CoreVersion> for SecretVersion {
+    fn from(value: CoreVersion) -> Self {
+        Self {
+            version: value.version,
+            title: value.title,
+            project: value.project,
+            environment: value.environment.into(),
+            secret_type: value.secret_type.into(),
+            fields: value.fields.into_iter().map(Into::into).collect(),
+            notes: value.notes,
+            url: value.url,
+            saved_at: value.saved_at,
         }
     }
 }
@@ -369,6 +417,9 @@ impl Vault {
             environment: draft.environment.into(),
             secret_type: draft.secret_type.into(),
             fields: draft.fields.into_iter().map(Into::into).collect(),
+            notes: draft.notes,
+            url: draft.url,
+            expires_at: draft.expires_at,
         };
         Ok(self
             .inner
@@ -383,5 +434,79 @@ impl Vault {
             .lock()
             .delete_secret(&id)
             .map_err(VaultError::from)
+    }
+
+    pub fn list_trash(&self) -> Result<Vec<SecretSummary>, VaultError> {
+        Ok(self
+            .inner
+            .lock()
+            .list_trash()
+            .map_err(VaultError::from)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn restore_secret(&self, id: String) -> Result<(), VaultError> {
+        self.inner
+            .lock()
+            .restore_secret(&id)
+            .map_err(VaultError::from)
+    }
+
+    pub fn list_archive(&self) -> Result<Vec<SecretSummary>, VaultError> {
+        Ok(self
+            .inner
+            .lock()
+            .list_archive()
+            .map_err(VaultError::from)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn archive_secret(&self, id: String) -> Result<(), VaultError> {
+        self.inner
+            .lock()
+            .archive_secret(&id)
+            .map_err(VaultError::from)
+    }
+
+    pub fn unarchive_secret(&self, id: String) -> Result<(), VaultError> {
+        self.inner
+            .lock()
+            .unarchive_secret(&id)
+            .map_err(VaultError::from)
+    }
+
+    pub fn delete_forever(&self, id: String) -> Result<(), VaultError> {
+        self.inner
+            .lock()
+            .delete_forever(&id)
+            .map_err(VaultError::from)
+    }
+
+    pub fn empty_trash(&self) -> Result<u32, VaultError> {
+        self.inner.lock().empty_trash().map_err(VaultError::from)
+    }
+
+    pub fn list_versions(&self, id: String) -> Result<Vec<SecretVersion>, VaultError> {
+        Ok(self
+            .inner
+            .lock()
+            .list_versions(&id)
+            .map_err(VaultError::from)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    pub fn restore_version(&self, id: String, version: u32) -> Result<Secret, VaultError> {
+        Ok(self
+            .inner
+            .lock()
+            .restore_version(&id, version)
+            .map_err(VaultError::from)?
+            .into())
     }
 }

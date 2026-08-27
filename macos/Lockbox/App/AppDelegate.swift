@@ -97,6 +97,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keyEquivalent: "d"
         )
         fileMenu.addItem(
+            withTitle: String(localized: "History…"),
+            action: #selector(MainWindowController.showHistory(_:)),
+            keyEquivalent: "y"
+        )
+        fileMenu.addItem(
             withTitle: String(localized: "Save"),
             action: #selector(MainWindowController.saveSecret(_:)),
             keyEquivalent: "s"
@@ -114,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         fileMenu.addItem(.separator())
         let deleteItem = NSMenuItem(
-            title: String(localized: "Delete Secret…"),
+            title: String(localized: "Move to Trash"),
             action: #selector(MainWindowController.deleteSecret(_:)),
             keyEquivalent: String(UnicodeScalar(8)!)
         )
