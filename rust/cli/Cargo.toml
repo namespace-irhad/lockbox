@@ -1,0 +1,14 @@
+[package]
+name = "lockbox_cli"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "lockbox"
+path = "src/main.rs"
+
+[dependencies]
+libc.workspace = true
+serde_json.workspace = true

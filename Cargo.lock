@@ -638,6 +638,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lockbox_cli"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde_json",
+]
+
+[[package]]
 name = "lockbox_core"
 version = "0.1.0"
 dependencies = [

@@ -4,6 +4,7 @@ members = [
   "rust/store",
   "rust/core",
   "rust/ffi",
+  "rust/cli",
 ]
 resolver = "2"
 

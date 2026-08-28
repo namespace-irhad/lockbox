@@ -63,6 +63,7 @@
 		A1000000000000000000003C /* EditorMetadataSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000035 /* EditorMetadataSection.swift */; };
 		A1000000000000000000003D /* GlobalAccessController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000036 /* GlobalAccessController.swift */; };
 		A1000000000000000000003E /* EmergencyKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000037 /* EmergencyKit.swift */; };
+		A1000000000000000000003F /* CLIServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000038 /* CLIServer.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -133,6 +134,7 @@
 		B10000000000000000000035 /* EditorMetadataSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorMetadataSection.swift; sourceTree = "<group>"; };
 		B10000000000000000000036 /* GlobalAccessController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalAccessController.swift; sourceTree = "<group>"; };
 		B10000000000000000000037 /* EmergencyKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmergencyKit.swift; sourceTree = "<group>"; };
+		B10000000000000000000038 /* CLIServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLIServer.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXResourcesBuildPhase section */
@@ -213,6 +215,7 @@
 				B10000000000000000000027 /* MainWindowController.swift */,
 				B10000000000000000000032 /* StatusItemController.swift */,
 				B10000000000000000000036 /* GlobalAccessController.swift */,
+				B10000000000000000000038 /* CLIServer.swift */,
 				B10000000000000000000004 /* WorkspaceSplitController.swift */,
 			);
 			path = Shell;
@@ -424,6 +427,7 @@
 				A1000000000000000000003C /* EditorMetadataSection.swift in Sources */,
 				A1000000000000000000003D /* GlobalAccessController.swift in Sources */,
 				A1000000000000000000003E /* EmergencyKit.swift in Sources */,
+				A1000000000000000000003F /* CLIServer.swift in Sources */,
 				A10000000000000000000038 /* QuickOpenView.swift in Sources */,
 				A10000000000000000000039 /* StatusItemController.swift in Sources */,
 				A10000000000000000000021 /* ClipboardService.swift in Sources */,

@@ -47,7 +47,7 @@ private struct RecoveryKeySheet: View {
         VStack(alignment: .leading, spacing: 16) {
             Label("Your Recovery Key", systemImage: "key.horizontal.fill")
                 .font(.headline)
-            Text("This is the only way back in if you forget your master password. It is shown once — store it somewhere safe, outside this Mac.")
+            Text("This is the only way back in if you forget your master password. It is shown once, so store it somewhere safe, outside this Mac.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
