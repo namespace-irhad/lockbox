@@ -98,13 +98,14 @@ final class MainWindowController: NSWindowController {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func start() {
+    func start(showWindow: Bool = true) {
         appState.bootstrap()
         apply(appState.security.stage)
         syncWindowTitle()
         window?.center()
         window?.setFrameAutosaveName("LockboxMain")
-        showWindow(nil)
+        guard showWindow else { return }
+        self.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 

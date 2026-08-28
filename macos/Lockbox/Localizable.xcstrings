@@ -1651,17 +1651,6 @@
         }
       }
     },
-    "This is the only way back in if you forget your master password. It is shown once — store it somewhere safe, outside this Mac." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ovo je jedini način povratka ako zaboraviš glavnu lozinku. Prikazuje se samo jednom — pohrani ga na sigurno, izvan ovog Maca."
-          }
-        }
-      }
-    },
     "This vault already exists." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2906,16 +2895,6 @@
         }
       }
     },
-    "If you forget your master password, this recovery key is the only way back into your vault. Print this page and keep it somewhere safe — a drawer next to your Mac does not count." : {
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ako zaboravite glavnu lozinku, ovaj ključ za oporavak je jedini povratak u vaš trezor. Odštampajte ovu stranicu i čuvajte je na sigurnom — ladica pored vašeg Maca se ne računa."
-          }
-        }
-      }
-    },
     "Recovery Key" : {
       "localizations" : {
         "bs" : {
@@ -2942,16 +2921,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Glavna lozinka"
-          }
-        }
-      }
-    },
-    "You can write your master password here for a complete kit. Anyone holding this page can then open your vault — store it accordingly." : {
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ovdje možete zapisati glavnu lozinku za potpun komplet. Svako ko drži ovu stranicu tada može otvoriti vaš trezor — čuvajte je u skladu s tim."
           }
         }
       }
@@ -3006,22 +2975,92 @@
         }
       }
     },
-    "A safe deposit box, a home safe, or with documents like your passport. You can also give a copy to someone you trust. Lockbox stores your vault only on this Mac — there is no company that can recover it for you." : {
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sef u banci, kućni sef ili uz dokumente poput pasoša. Kopiju možete dati i nekome kome vjerujete. Lockbox čuva vaš trezor samo na ovom Macu — ne postoji kompanija koja ga može oporaviti umjesto vas."
-          }
-        }
-      }
-    },
     "Created for %@ on %@" : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kreirano za %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "Launch at login" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokreni pri prijavi"
+          }
+        }
+      }
+    },
+    "Approve Lockbox in System Settings → Login Items." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odobrite Lockbox u System Settings → Login Items."
+          }
+        }
+      }
+    },
+    "This is the only way back in if you forget your master password. It is shown once, so store it somewhere safe, outside this Mac." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ovo je jedini povratak ako zaboravite glavnu lozinku. Prikazuje se samo jednom, zato je sačuvajte na sigurnom, izvan ovog Maca."
+          }
+        }
+      }
+    },
+    "If you forget your master password, this recovery key is the only way back into your vault. Print this page and keep it somewhere safe. A drawer next to your Mac does not count." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ako zaboravite glavnu lozinku, ovaj ključ za oporavak je jedini povratak u vaš trezor. Odštampajte ovu stranicu i čuvajte je na sigurnom. Ladica pored vašeg Maca se ne računa."
+          }
+        }
+      }
+    },
+    "You can write your master password here for a complete kit. Anyone holding this page can then open your vault, so store it accordingly." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ovdje možete zapisati glavnu lozinku za potpun komplet. Svako ko drži ovu stranicu tada može otvoriti vaš trezor, zato je čuvajte u skladu s tim."
+          }
+        }
+      }
+    },
+    "A safe deposit box, a home safe, or with documents like your passport. You can also give a copy to someone you trust. Lockbox keeps your vault only on this Mac, and no company can recover it for you." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sef u banci, kućni sef ili uz dokumente poput pasoša. Kopiju možete dati i nekome kome vjerujete. Lockbox čuva vaš trezor samo na ovom Macu i ne postoji kompanija koja ga može oporaviti umjesto vas."
+          }
+        }
+      }
+    },
+    "Enable command-line access" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omogući pristup iz komandne linije"
+          }
+        }
+      }
+    },
+    "The lockbox tool answers only while the vault is unlocked. Build it with cargo and put target/release/lockbox on your PATH." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alat lockbox odgovara samo dok je trezor otključan. Izgradite ga sa cargo i stavite target/release/lockbox na svoj PATH."
           }
         }
       }

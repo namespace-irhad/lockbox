@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowController: MainWindowController?
     private var statusItemController: StatusItemController?
     private var globalAccessController: GlobalAccessController?
+    private var cliServer: CLIServer?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         AppearanceMode.saved.apply()
@@ -29,13 +30,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let controller = MainWindowController(appState: appState)
         windowController = controller
-        controller.start()
+        controller.start(showWindow: !LoginLaunch.wasLaunchedAtLogin)
         statusItemController = StatusItemController(appState: appState) { [weak self] in
             self?.windowController?.bringToFront()
         }
         globalAccessController = GlobalAccessController(appState: appState) { [weak self] in
             self?.windowController?.bringToFront()
         }
+        cliServer = CLIServer(appState: appState)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -52,7 +54,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        cliServer?.stop()
         appState.handleTermination()
+    }
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        let unlocked = appState.security.stage == .unlocked
+
+        let newSecret = NSMenuItem(
+            title: String(localized: "New Secret"),
+            action: #selector(dockNewSecret),
+            keyEquivalent: ""
+        )
+        newSecret.target = self
+        newSecret.isEnabled = unlocked
+        menu.addItem(newSecret)
+
+        let lock = NSMenuItem(
+            title: String(localized: "Lock Vault"),
+            action: #selector(dockLockVault),
+            keyEquivalent: ""
+        )
+        lock.target = self
+        lock.isEnabled = unlocked
+        menu.addItem(lock)
+        return menu
+    }
+
+    @objc private func dockNewSecret() {
+        windowController?.bringToFront()
+        appState.newSecret()
+    }
+
+    @objc private func dockLockVault() {
+        appState.forceLock(reason: .screenLock)
     }
 
     private func makeMainMenu() -> NSMenu {

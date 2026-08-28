@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 
 enum AppearanceMode: String, CaseIterable, Identifiable {
@@ -54,6 +55,33 @@ enum DockVisibility {
     }
 }
 
+enum LoginLaunch {
+    static var isEnabled: Bool {
+        SMAppService.mainApp.status == .enabled
+    }
+
+    static var requiresApproval: Bool {
+        SMAppService.mainApp.status == .requiresApproval
+    }
+
+    static func set(_ enabled: Bool) {
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {}
+    }
+
+    static var wasLaunchedAtLogin: Bool {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        return event?.eventID == kAEOpenApplication
+            && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue
+                == keyAELaunchedAsLogInItem
+    }
+}
+
 enum SettingsAction {
     case changePassword
     case regenerateRecovery
@@ -64,6 +92,18 @@ struct GeneralSettingsView: View {
     @AppStorage(StatusItemController.enabledKey) private var menuBarEnabled = true
     @AppStorage(GlobalAccessController.enabledKey) private var globalAccessEnabled = true
     @AppStorage(DockVisibility.hiddenKey) private var dockHiddenRaw = false
+    @State private var launchState = LoginLaunch.isEnabled
+    @SwiftUI.Environment(\.appearsActive) private var appearsActive
+
+    private var launchAtLogin: Binding<Bool> {
+        Binding(
+            get: { launchState },
+            set: { enabled in
+                LoginLaunch.set(enabled)
+                launchState = LoginLaunch.isEnabled
+            }
+        )
+    }
 
     private var dockHidden: Binding<Bool> {
         Binding(
@@ -102,6 +142,20 @@ struct GeneralSettingsView: View {
                     .disabled(dockHiddenRaw)
                 Toggle("Hide Dock icon (menu bar only)", isOn: dockHidden)
                 Toggle("Global quick access (⇧⌘Space)", isOn: $globalAccessEnabled)
+                Toggle("Launch at login", isOn: launchAtLogin)
+                if LoginLaunch.requiresApproval {
+                    Text("Approve Lockbox in System Settings → Login Items.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .onAppear {
+            launchState = LoginLaunch.isEnabled
+        }
+        .onChange(of: appearsActive) { _, active in
+            if active {
+                launchState = LoginLaunch.isEnabled
             }
         }
         .formStyle(.grouped)
@@ -117,6 +171,7 @@ struct SecuritySettingsView: View {
     @AppStorage(AutoLockController.timeoutKey) private var autoLockSeconds = AutoLockController.defaultTimeout
     @AppStorage(ClipboardService.clearSecondsKey) private var clipboardClearSeconds =
         ClipboardService.defaultClearSeconds
+    @AppStorage(CLIServer.enabledKey) private var cliEnabled = false
 
     private var touchID: Binding<Bool> {
         Binding(
@@ -160,6 +215,12 @@ struct SecuritySettingsView: View {
                     }
                 } else {
                     Text("Unlock the vault to change security settings.")
+                        .foregroundStyle(.secondary)
+                }
+                Toggle("Enable command-line access", isOn: $cliEnabled)
+                if cliEnabled {
+                    Text("The lockbox tool answers only while the vault is unlocked. Build it with cargo and put target/release/lockbox on your PATH.")
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Text("Lockbox always locks when the screen locks or the Mac goes to sleep.")
