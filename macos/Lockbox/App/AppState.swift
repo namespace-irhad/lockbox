@@ -393,6 +393,7 @@ final class AppState: ObservableObject {
         security.needsPasswordReset = false
         security.pendingLock = nil
         security.activeSheet = nil
+        security.hasAutoPrompted = true
         clipboard.clearIfOurs()
         library.stashSessionState()
         session.vault?.lock()

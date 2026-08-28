@@ -37,7 +37,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     private var enabled: Bool {
-        UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true
+        DockVisibility.hidden
+            || (UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true)
     }
 
     @objc private func defaultsChanged() {

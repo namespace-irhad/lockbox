@@ -36,6 +36,24 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
     }
 }
 
+enum DockVisibility {
+    static let hiddenKey = "dockIconHidden"
+
+    static var hidden: Bool {
+        UserDefaults.standard.bool(forKey: hiddenKey)
+    }
+
+    static func apply() {
+        let target: NSApplication.ActivationPolicy = hidden ? .accessory : .regular
+        if NSApp.activationPolicy() != target {
+            NSApp.setActivationPolicy(target)
+            if !hidden {
+                NSApp.activate(ignoringOtherApps: true)
+            }
+        }
+    }
+}
+
 enum SettingsAction {
     case changePassword
     case regenerateRecovery
@@ -45,6 +63,20 @@ struct GeneralSettingsView: View {
     @AppStorage(AppearanceMode.defaultsKey) private var appearanceRaw = AppearanceMode.system.rawValue
     @AppStorage(StatusItemController.enabledKey) private var menuBarEnabled = true
     @AppStorage(GlobalAccessController.enabledKey) private var globalAccessEnabled = true
+    @AppStorage(DockVisibility.hiddenKey) private var dockHiddenRaw = false
+
+    private var dockHidden: Binding<Bool> {
+        Binding(
+            get: { dockHiddenRaw },
+            set: { hidden in
+                dockHiddenRaw = hidden
+                if hidden {
+                    menuBarEnabled = true
+                }
+                DockVisibility.apply()
+            }
+        )
+    }
 
     private var appearance: Binding<AppearanceMode> {
         Binding(
@@ -67,6 +99,8 @@ struct GeneralSettingsView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 Toggle("Show menu bar icon", isOn: $menuBarEnabled)
+                    .disabled(dockHiddenRaw)
+                Toggle("Hide Dock icon (menu bar only)", isOn: dockHidden)
                 Toggle("Global quick access (⇧⌘Space)", isOn: $globalAccessEnabled)
             }
         }

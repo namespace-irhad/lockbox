@@ -2875,6 +2875,16 @@
           }
         }
       }
+    },
+    "Hide Dock icon (menu bar only)" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sakrij ikonu u Docku (samo traka menija)"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
