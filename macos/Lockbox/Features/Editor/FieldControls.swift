@@ -79,6 +79,38 @@ struct SecretFieldRow: View {
         field.hidden && !valueFocused && !field.value.isEmpty
     }
 
+    @ViewBuilder
+    private var fieldMenuItems: some View {
+        Button {
+            if field.hidden, !revealed {
+                onToggleReveal()
+            }
+            DispatchQueue.main.async { valueFocused = true }
+        } label: {
+            Label("Edit", systemImage: "pencil")
+        }
+        if field.hidden {
+            Button {
+                showingGenerator = true
+            } label: {
+                Label("Generate Password", systemImage: "wand.and.stars")
+            }
+        }
+        if !field.value.isEmpty {
+            Button(action: onLargeType) {
+                Label("Large Type", systemImage: "textformat.size")
+            }
+        }
+        Button(action: onExpand) {
+            Label("Expand", systemImage: "arrow.up.left.and.arrow.down.right")
+        }
+        Toggle("Hidden by default", isOn: $field.hidden)
+        Divider()
+        Button(role: .destructive, action: onRemove) {
+            Label("Remove", systemImage: "trash")
+        }
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             AdornedField {
@@ -110,6 +142,7 @@ struct SecretFieldRow: View {
                             .contentShape(Rectangle())
                             .onTapGesture(perform: onCopy)
                             .help("Click to copy")
+                            .contextMenu { fieldMenuItems }
                     } else if field.hidden && !effectiveRevealed {
                         SecureField("Value", text: $field.value)
                             .focused($valueFocused)
@@ -144,26 +177,7 @@ struct SecretFieldRow: View {
                         action: onCopy
                     )
                     Menu {
-                        if field.hidden {
-                            Button {
-                                showingGenerator = true
-                            } label: {
-                                Label("Generate Password", systemImage: "wand.and.stars")
-                            }
-                        }
-                        if !field.value.isEmpty {
-                            Button(action: onLargeType) {
-                                Label("Large Type", systemImage: "textformat.size")
-                            }
-                        }
-                        Button(action: onExpand) {
-                            Label("Expand", systemImage: "arrow.up.left.and.arrow.down.right")
-                        }
-                        Toggle("Hidden by default", isOn: $field.hidden)
-                        Divider()
-                        Button(role: .destructive, action: onRemove) {
-                            Label("Remove", systemImage: "trash")
-                        }
+                        fieldMenuItems
                     } label: {
                         Image(systemName: "ellipsis")
                             .font(.system(size: 11, weight: .medium))

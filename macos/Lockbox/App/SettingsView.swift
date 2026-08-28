@@ -44,6 +44,7 @@ enum SettingsAction {
 struct GeneralSettingsView: View {
     @AppStorage(AppearanceMode.defaultsKey) private var appearanceRaw = AppearanceMode.system.rawValue
     @AppStorage(StatusItemController.enabledKey) private var menuBarEnabled = true
+    @AppStorage(GlobalAccessController.enabledKey) private var globalAccessEnabled = true
 
     private var appearance: Binding<AppearanceMode> {
         Binding(
@@ -66,6 +67,7 @@ struct GeneralSettingsView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 Toggle("Show menu bar icon", isOn: $menuBarEnabled)
+                Toggle("Global quick access (⇧⌘Space)", isOn: $globalAccessEnabled)
             }
         }
         .formStyle(.grouped)

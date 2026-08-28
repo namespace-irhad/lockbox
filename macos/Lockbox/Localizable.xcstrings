@@ -2765,6 +2765,116 @@
           }
         }
       }
+    },
+    "Just now" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upravo sada"
+          }
+        }
+      }
+    },
+    "Current version" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trenutna verzija"
+          }
+        }
+      }
+    },
+    "Changed: %@" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izmijenjeno: %@"
+          }
+        }
+      }
+    },
+    "Restoring keeps the current version in history. The last 10 versions are kept." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vraćanje čuva trenutnu verziju u historiji. Čuva se posljednjih 10 verzija."
+          }
+        }
+      }
+    },
+    "Expiring Soon" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uskoro ističe"
+          }
+        }
+      }
+    },
+    "Nothing expiring soon" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ništa ne ističe uskoro"
+          }
+        }
+      }
+    },
+    "Secrets expiring within 14 days appear here." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tajne koje ističu u roku od 14 dana pojavljuju se ovdje."
+          }
+        }
+      }
+    },
+    "Search secrets…" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pretraži tajne…"
+          }
+        }
+      }
+    },
+    "Lockbox is locked." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lockbox je zaključan."
+          }
+        }
+      }
+    },
+    "Open in Lockbox" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otvori u Lockboxu"
+          }
+        }
+      }
+    },
+    "Global quick access (⇧⌘Space)" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Globalni brzi pristup (⇧⌘Space)"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

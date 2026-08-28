@@ -5,6 +5,7 @@ enum SidebarFilter: Hashable {
     case favorites
     case type(SecretType)
     case folder(String)
+    case expiring
     case archive
     case trash
 }
@@ -41,6 +42,8 @@ final class SecretLibraryStore: ObservableObject {
             items = secrets.filter { $0.secretType == type }
         case .folder(let folder):
             items = secrets.filter { $0.project == folder }
+        case .expiring:
+            items = secrets.filter(Self.isExpiringSoon)
         case .archive:
             items = archived
         case .trash:
@@ -94,11 +97,42 @@ final class SecretLibraryStore: ObservableObject {
             return secrets.filter { $0.secretType == type }.count
         case .folder(let folder):
             return secrets.filter { $0.project == folder }.count
+        case .expiring:
+            return secrets.filter(Self.isExpiringSoon).count
         case .archive:
             return archived.count
         case .trash:
             return trashed.count
         }
+    }
+
+    func quickMatches(_ query: String) -> [SecretSummary] {
+        let trimmed = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !trimmed.isEmpty else {
+            return Array(secrets.prefix(8))
+        }
+        return Array(
+            secrets
+                .filter {
+                    $0.title.lowercased().contains(trimmed)
+                        || $0.project.lowercased().contains(trimmed)
+                }
+                .prefix(8)
+        )
+    }
+
+    static let expiryWarningDays = 14
+
+    static func daysUntilExpiry(_ secret: SecretSummary) -> Int? {
+        guard let expires = secret.expiresAt, let date = DisplayDate.parse(expires) else {
+            return nil
+        }
+        return Int((date.timeIntervalSinceNow / 86_400).rounded(.up))
+    }
+
+    static func isExpiringSoon(_ secret: SecretSummary) -> Bool {
+        guard let days = daysUntilExpiry(secret) else { return false }
+        return days <= expiryWarningDays
     }
 
     func isFavorite(_ id: String) -> Bool {
@@ -142,6 +176,8 @@ final class SecretLibraryStore: ObservableObject {
     private func resetStrandedFilter() {
         switch filter {
         case .archive where archived.isEmpty:
+            filter = .all
+        case .expiring where count(for: .expiring) == 0:
             filter = .all
         case .type(let type) where count(for: .type(type)) == 0:
             filter = .all

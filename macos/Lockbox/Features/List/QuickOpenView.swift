@@ -9,18 +9,7 @@ struct QuickOpenView: View {
     @FocusState private var focused: Bool
 
     private var matches: [SecretSummary] {
-        let trimmed = query.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !trimmed.isEmpty else {
-            return Array(library.secrets.prefix(8))
-        }
-        return Array(
-            library.secrets
-                .filter {
-                    $0.title.lowercased().contains(trimmed)
-                        || $0.project.lowercased().contains(trimmed)
-                }
-                .prefix(8)
-        )
+        library.quickMatches(query)
     }
 
     var body: some View {

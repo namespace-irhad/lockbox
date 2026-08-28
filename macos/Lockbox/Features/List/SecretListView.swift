@@ -51,7 +51,7 @@ struct SecretListView: View {
                 ForEach(library.visibleSecrets, id: \.id) { secret in
                     archiveRow(secret)
                 }
-            case .folder:
+            case .folder, .expiring:
                 ForEach(library.visibleSecrets, id: \.id) { secret in
                     row(secret)
                 }
@@ -125,14 +125,11 @@ struct SecretListView: View {
     }
 
     private func expiryHint(_ secret: SecretSummary) -> (text: String, tint: Color)? {
-        guard let expires = secret.expiresAt, let date = DisplayDate.parse(expires) else {
-            return nil
-        }
-        let days = Int((date.timeIntervalSinceNow / 86_400).rounded(.up))
+        guard let days = SecretLibraryStore.daysUntilExpiry(secret) else { return nil }
         if days <= 0 {
             return (String(localized: "Expired"), Theme.production)
         }
-        if days <= 14 {
+        if days <= SecretLibraryStore.expiryWarningDays {
             return (String(localized: "Expires in \(days) days"), Theme.staging)
         }
         return nil
@@ -269,6 +266,13 @@ struct SecretListView: View {
                     systemImage: "star",
                     title: "No favorites",
                     message: "Right-click a secret to add it.",
+                    iconSize: 24
+                )
+            case .expiring:
+                EmptyStateView(
+                    systemImage: "clock.badge.exclamationmark",
+                    title: "Nothing expiring soon",
+                    message: "Secrets expiring within 14 days appear here.",
                     iconSize: 24
                 )
             case .type(let type):

@@ -29,6 +29,20 @@ enum DisplayDate {
         isoWithFraction.date(from: rfc3339) ?? iso.date(from: rfc3339)
     }
 
+    private static let relativeFormatter: RelativeDateTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        return formatter
+    }()
+
+    static func relative(_ rfc3339: String) -> String {
+        guard let date = parse(rfc3339) else { return rfc3339 }
+        if Date().timeIntervalSince(date) < 60 {
+            return String(localized: "Just now")
+        }
+        return relativeFormatter.localizedString(for: date, relativeTo: Date())
+    }
+
     static func daysUntilPurge(deletedAt: String, retentionDays: Int = 30) -> Int {
         guard let deleted = parse(deletedAt) else { return retentionDays }
         let expiry = deleted.addingTimeInterval(TimeInterval(retentionDays) * 86_400)

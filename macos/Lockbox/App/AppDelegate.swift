@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let appState = AppState()
     private var windowController: MainWindowController?
     private var statusItemController: StatusItemController?
+    private var globalAccessController: GlobalAccessController?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         AppearanceMode.saved.apply()
@@ -29,6 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         windowController = controller
         controller.start()
         statusItemController = StatusItemController(appState: appState) { [weak self] in
+            self?.windowController?.bringToFront()
+        }
+        globalAccessController = GlobalAccessController(appState: appState) { [weak self] in
             self?.windowController?.bringToFront()
         }
     }

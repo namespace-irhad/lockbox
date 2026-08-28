@@ -6,7 +6,6 @@ struct SecretEditorView: View {
     @ObservedObject var library: SecretLibraryStore
     @ObservedObject var clipboard: ClipboardService
     @State private var revealedFieldId: UUID?
-    @State private var trashHovering = false
     @State private var focusedFieldId: UUID?
     @State private var expandedFieldId: UUID?
     @State private var largeTypeField: EditorField?
@@ -250,29 +249,50 @@ struct SecretEditorView: View {
             .disabled(!editor.canCopyAll)
             .help("Copy the whole secret")
 
-            if !isTrashed {
-                FieldIconButton(systemName: "clock.arrow.circlepath", help: "History") {
-                    editor.showingHistory = true
+            Menu {
+                if isTrashed {
+                    Button("Restore") {
+                        appState.restoreFromTrash()
+                    }
+                    Divider()
+                    Button("Delete Forever…", role: .destructive) {
+                        appState.deleteSelected()
+                    }
+                } else {
+                    Button {
+                        appState.duplicate()
+                    } label: {
+                        Label("Duplicate", systemImage: "plus.square.on.square")
+                    }
+                    Button {
+                        editor.showingHistory = true
+                    } label: {
+                        Label("History…", systemImage: "clock.arrow.circlepath")
+                    }
+                    Divider()
+                    Button(role: .destructive, action: appState.deleteSelected) {
+                        Label("Move to Trash", systemImage: "trash")
+                    }
                 }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
             }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("More")
 
-            Button(role: .destructive, action: appState.deleteSelected) {
-                Image(systemName: "trash")
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(trashHovering ? .red : .secondary)
-            .onHover { trashHovering = $0 }
-            .help(isTrashed ? "Delete Forever" : "Move to Trash")
-
-            if !isTrashed {
+            if !isTrashed, editor.isDirty {
                 Button("Save") {
                     appState.saveCurrentDraft()
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(
-                    !editor.isDirty
-                        || editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty
-                )
+                .disabled(editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
     }

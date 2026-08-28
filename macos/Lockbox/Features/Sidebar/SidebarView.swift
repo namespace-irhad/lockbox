@@ -14,6 +14,16 @@ struct SidebarView: View {
                 Label("Favorites", systemImage: "star")
                     .badge(library.count(for: .favorites))
                     .tag(SidebarFilter.favorites)
+                if library.count(for: .expiring) > 0 {
+                    Label {
+                        Text("Expiring Soon")
+                    } icon: {
+                        Image(systemName: "clock.badge.exclamationmark")
+                            .foregroundStyle(Theme.staging)
+                    }
+                    .badge(library.count(for: .expiring))
+                    .tag(SidebarFilter.expiring)
+                }
             }
             Section("Types") {
                 ForEach(SecretType.all, id: \.self) { type in

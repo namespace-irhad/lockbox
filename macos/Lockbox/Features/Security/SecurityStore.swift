@@ -221,6 +221,7 @@ final class SecurityStore: ObservableObject {
         guard !hasRecovery,
               !UserDefaults.standard.bool(forKey: Self.recoveryPromptDismissedKey)
         else { return }
+        NSApp.activate(ignoringOtherApps: true)
         guard let wantsSetup = MacAlerts.confirmRecoverySetup() else { return }
         if wantsSetup {
             generateRecoveryCode()

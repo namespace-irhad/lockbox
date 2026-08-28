@@ -367,6 +367,18 @@ final class AppState: ObservableObject {
         copyField(field)
     }
 
+    func copyPrimary(id: String) {
+        session.perform {
+            let secret = try self.session.require().getSecret(id: id)
+            guard let field = secret.fields.map(EditorField.init).first(where: { !$0.value.isEmpty })
+            else { return }
+            let label = secret.secretType.usesTextEditor
+                ? secret.secretType.bodyLabel
+                : field.displayName
+            self.clipboard.copy(field.value, mark: .none, label: label)
+        }
+    }
+
     var selectedTOTPConfig: TOTPConfig? {
         guard library.selectedId != nil else { return nil }
         return editor.draft.fields.lazy.compactMap { TOTP.config(for: $0) }.first
