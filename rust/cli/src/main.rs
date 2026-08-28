@@ -10,7 +10,14 @@ Usage:
   lockbox get <name> [--field <name>]   Print a secret value (pipe it, or pass --reveal)
   lockbox totp <name>                   Print the current one-time code
   lockbox run <name> -- <cmd> [args]    Run a command with the secret's fields as env vars
+  lockbox create <name> [--type <t>] [--folder <f>] [--env <e>]
+                                        Create a secret; values are read from stdin
+                                        (env-file type parses KEY=VALUE lines)
+  lockbox set <name> <field>            Set one field; the value is read from stdin
+  lockbox rm <name>                     Move a secret to the trash
 
+Types: api-key, token, ssh-key, env-file, secure-item. Environments: dev, staging, prod.
+Secret values never pass through arguments, only stdin.
 The Lockbox app must be running with command-line access enabled in Settings.";
 
 fn main() -> ExitCode {
@@ -20,6 +27,9 @@ fn main() -> ExitCode {
         Some("get") => get(&args[1..]),
         Some("totp") => totp(&args[1..]),
         Some("run") => run(&args[1..]),
+        Some("create") => create(&args[1..]),
+        Some("set") => set(&args[1..]),
+        Some("rm") => remove(&args[1..]),
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);
@@ -121,6 +131,130 @@ fn run(args: &[String]) -> Result<(), String> {
     Err(format!("failed to run {command}: {}", child.exec()))
 }
 
+fn create(args: &[String]) -> Result<(), String> {
+    let mut name = None;
+    let mut kind = "secure-item".to_string();
+    let mut folder = None;
+    let mut environment = "dev".to_string();
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        match arg.as_str() {
+            "--type" => kind = iter.next().ok_or("--type needs a value")?.clone(),
+            "--folder" => folder = Some(iter.next().ok_or("--folder needs a value")?.clone()),
+            "--env" => environment = iter.next().ok_or("--env needs a value")?.clone(),
+            other if name.is_none() => name = Some(other.to_string()),
+            other => return Err(format!("unexpected argument: {other}")),
+        }
+    }
+    let name = name.ok_or(USAGE)?;
+
+    let fields = if unsafe { libc::isatty(0) } == 1 {
+        Vec::new()
+    } else {
+        let mut input = String::new();
+        std::io::stdin()
+            .read_to_string(&mut input)
+            .map_err(|error| error.to_string())?;
+        if kind == "env-file" {
+            parse_env(&input)
+        } else {
+            let value = input.trim_end_matches('\n');
+            if value.is_empty() {
+                Vec::new()
+            } else {
+                vec![(default_field_name(&kind).to_string(), value.to_string())]
+            }
+        }
+    };
+
+    let mut payload = json!({
+        "cmd": "create",
+        "title": name,
+        "type": kind,
+        "environment": environment,
+        "fields": fields
+            .iter()
+            .map(|(key, value)| json!({"name": key, "value": value}))
+            .collect::<Vec<_>>(),
+    });
+    if let Some(folder) = folder {
+        payload["folder"] = Value::String(folder);
+    }
+    let response = request(payload)?;
+    eprintln!("created {}", response["value"].as_str().unwrap_or(&name));
+    Ok(())
+}
+
+fn set(args: &[String]) -> Result<(), String> {
+    let [name, field] = args else {
+        return Err(USAGE.into());
+    };
+    if unsafe { libc::isatty(0) } == 1 {
+        return Err(
+            "pipe the value on stdin, for example: pbpaste | lockbox set name field".into(),
+        );
+    }
+    let mut value = String::new();
+    std::io::stdin()
+        .read_to_string(&mut value)
+        .map_err(|error| error.to_string())?;
+    let value = value.trim_end_matches('\n');
+    let response = request(json!({
+        "cmd": "set", "query": name, "field": field, "value": value,
+    }))?;
+    eprintln!("updated {}", response["value"].as_str().unwrap_or(name));
+    Ok(())
+}
+
+fn remove(args: &[String]) -> Result<(), String> {
+    let name = args.first().ok_or(USAGE)?;
+    if args.len() > 1 {
+        return Err(format!("unexpected argument: {}", args[1]));
+    }
+    let response = request(json!({"cmd": "trash", "query": name}))?;
+    eprintln!(
+        "moved {} to the trash",
+        response["value"].as_str().unwrap_or(name)
+    );
+    Ok(())
+}
+
+fn default_field_name(kind: &str) -> &'static str {
+    match kind {
+        "api-key" | "ssh-key" => "key",
+        "token" => "token",
+        _ => "secret",
+    }
+}
+
+fn parse_env(input: &str) -> Vec<(String, String)> {
+    input
+        .lines()
+        .filter_map(|line| {
+            let line = line.trim().strip_prefix("export ").unwrap_or(line.trim());
+            if line.is_empty() || line.starts_with('#') {
+                return None;
+            }
+            let (key, value) = line.split_once('=')?;
+            let key = key.trim();
+            if key.is_empty() {
+                return None;
+            }
+            let value = value.trim();
+            let value = value
+                .strip_prefix('"')
+                .and_then(|rest| rest.strip_suffix('"'))
+                .or_else(|| {
+                    value
+                        .strip_prefix('\'')
+                        .and_then(|rest| rest.strip_suffix('\''))
+                })
+                .unwrap_or(value);
+            Some((key.to_string(), value.to_string()))
+        })
+        .collect()
+}
+
 fn socket_path() -> Result<String, String> {
     let home = std::env::var("HOME").map_err(|_| "HOME is not set")?;
     Ok(format!(
@@ -169,6 +303,20 @@ fn request(payload: Value) -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn parses_env_lines() {
+        let parsed =
+            super::parse_env("# comment\nexport A=1\nB = \"two\"\n\nC='three'\nbroken\n=nokey\n");
+        assert_eq!(
+            parsed,
+            vec![
+                ("A".to_string(), "1".to_string()),
+                ("B".to_string(), "two".to_string()),
+                ("C".to_string(), "three".to_string()),
+            ]
+        );
+    }
+
     #[test]
     fn socket_path_uses_home() {
         std::env::set_var("HOME", "/tmp/testhome");

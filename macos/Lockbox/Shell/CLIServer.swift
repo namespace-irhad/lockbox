@@ -30,9 +30,7 @@ final class CLIServer {
     }
 
     private var socketPath: String {
-        (appState.vaultPath as NSString)
-            .deletingLastPathComponent
-            .appending("/cli.sock")
+        AppPaths.cliSocket.path
     }
 
     @objc private func defaultsChanged() {
@@ -196,11 +194,127 @@ final class CLIServer {
                 case .match(let secret):
                     return respond(command: command, secret: secret, request: request)
                 }
+            case "create":
+                return try create(request, vault: vault)
+            case "set":
+                return try setField(request, vault: vault)
+            case "trash":
+                guard let query = request["query"] as? String else {
+                    return ["ok": false, "error": "bad-request"]
+                }
+                switch try resolve(query, vault: vault) {
+                case .none:
+                    return ["ok": false, "error": "not-found"]
+                case .ambiguous(let titles):
+                    return ["ok": false, "error": "ambiguous", "candidates": titles]
+                case .match(let secret):
+                    try vault.deleteSecret(id: secret.id)
+                    try? appState.library.reload()
+                    return ["ok": true, "value": secret.title]
+                }
             default:
                 return ["ok": false, "error": "bad-request"]
             }
         } catch {
             return ["ok": false, "error": VaultSession.message(for: error)]
+        }
+    }
+
+    private func create(_ request: [String: Any], vault: Vault) throws -> [String: Any] {
+        guard let title = request["title"] as? String,
+              !title.trimmingCharacters(in: .whitespaces).isEmpty
+        else {
+            return ["ok": false, "error": "bad-request"]
+        }
+        guard let type = secretType(request["type"] as? String) else {
+            return ["ok": false, "error": "unknown type. Use api-key, token, ssh-key, env-file or secure-item"]
+        }
+        guard let environment = environment(request["environment"] as? String) else {
+            return ["ok": false, "error": "unknown environment. Use dev, staging or prod"]
+        }
+        let rawFields = request["fields"] as? [[String: Any]] ?? []
+        let fields = rawFields.compactMap { raw -> SecretField? in
+            guard let name = raw["name"] as? String, let value = raw["value"] as? String else {
+                return nil
+            }
+            return SecretField(name: name, value: value, hidden: true)
+        }
+        let draft = SecretDraft(
+            id: nil,
+            title: title,
+            project: (request["folder"] as? String) ?? "Personal",
+            environment: environment,
+            secretType: type,
+            fields: fields.isEmpty ? type.starterFields : fields,
+            notes: "",
+            url: "",
+            expiresAt: nil
+        )
+        let saved = try vault.saveSecret(draft: draft)
+        try? appState.library.reload()
+        return ["ok": true, "value": saved.title]
+    }
+
+    private func setField(_ request: [String: Any], vault: Vault) throws -> [String: Any] {
+        guard let query = request["query"] as? String,
+              let name = request["field"] as? String,
+              !name.isEmpty,
+              let value = request["value"] as? String
+        else {
+            return ["ok": false, "error": "bad-request"]
+        }
+        switch try resolve(query, vault: vault) {
+        case .none:
+            return ["ok": false, "error": "not-found"]
+        case .ambiguous(let titles):
+            return ["ok": false, "error": "ambiguous", "candidates": titles]
+        case .match(let secret):
+            var fields = secret.fields
+            if let index = fields.firstIndex(where: {
+                $0.name.lowercased() == name.lowercased()
+            }) {
+                fields[index] = SecretField(
+                    name: fields[index].name,
+                    value: value,
+                    hidden: fields[index].hidden
+                )
+            } else {
+                fields.append(SecretField(name: name, value: value, hidden: true))
+            }
+            let draft = SecretDraft(
+                id: secret.id,
+                title: secret.title,
+                project: secret.project,
+                environment: secret.environment,
+                secretType: secret.secretType,
+                fields: fields,
+                notes: secret.notes,
+                url: secret.url,
+                expiresAt: secret.expiresAt
+            )
+            _ = try vault.saveSecret(draft: draft)
+            try? appState.library.reload()
+            return ["ok": true, "value": secret.title]
+        }
+    }
+
+    private func secretType(_ raw: String?) -> SecretType? {
+        switch raw {
+        case nil, "secure-item": return .secureItem
+        case "api-key": return .apiKey
+        case "token": return .token
+        case "ssh-key": return .sshKey
+        case "env-file": return .envFile
+        default: return nil
+        }
+    }
+
+    private func environment(_ raw: String?) -> Environment? {
+        switch raw {
+        case nil, "dev": return .development
+        case "staging": return .staging
+        case "prod": return .production
+        default: return nil
         }
     }
 

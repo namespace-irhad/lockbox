@@ -36,12 +36,11 @@ final class AppState: ObservableObject {
 
     func bootstrap() {
         do {
-            let support = FileManager.default.urls(
-                for: .applicationSupportDirectory,
-                in: .userDomainMask
-            )[0].appendingPathComponent("Lockbox", isDirectory: true)
-            try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
-            vaultPath = support.appendingPathComponent("vault.db").path
+            try FileManager.default.createDirectory(
+                at: AppPaths.supportDirectory,
+                withIntermediateDirectories: true
+            )
+            vaultPath = AppPaths.vaultFile.path
             try session.open(path: vaultPath)
             try security.refreshStage()
         } catch {

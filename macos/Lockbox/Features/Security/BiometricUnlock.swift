@@ -9,9 +9,7 @@ enum BiometricError: Error {
 
 enum BiometricUnlock {
     private static var blobURL: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Lockbox", isDirectory: true)
-            .appendingPathComponent("biometric.blob")
+        AppPaths.biometricBlob
     }
 
     static var isAvailable: Bool {
