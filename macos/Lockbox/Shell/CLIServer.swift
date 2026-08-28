@@ -8,20 +8,17 @@ final class CLIServer {
     private var listenFD: Int32 = -1
     private var source: DispatchSourceRead?
     private var boundPath: String?
+    private var defaultsObserver: DefaultsChangeObserver?
 
     init(appState: AppState) {
         self.appState = appState
-        update()
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(defaultsChanged),
-            name: UserDefaults.didChangeNotification,
-            object: nil
-        )
+        apply()
+        defaultsObserver = DefaultsChangeObserver { [weak self] in
+            self?.apply()
+        }
     }
 
     deinit {
-        NotificationCenter.default.removeObserver(self)
         stop()
     }
 
@@ -33,13 +30,7 @@ final class CLIServer {
         AppPaths.cliSocket.path
     }
 
-    @objc private func defaultsChanged() {
-        DispatchQueue.main.async { [weak self] in
-            self?.update()
-        }
-    }
-
-    private func update() {
+    private func apply() {
         if enabled, listenFD < 0, appState.session.vault != nil {
             start()
         } else if !enabled, listenFD >= 0 {
@@ -173,41 +164,17 @@ final class CLIServer {
         do {
             switch command {
             case "list":
-                let secrets = try vault.listSecrets().map { summary in
-                    [
-                        "title": summary.title,
-                        "type": summary.secretType.singular,
-                        "folder": summary.project,
-                    ]
-                }
-                return ["ok": true, "secrets": secrets]
+                return try list(vault: vault)
             case "get", "fields", "totp":
-                guard let query = request["query"] as? String else {
-                    return ["ok": false, "error": "bad-request"]
-                }
-                let secret = try resolve(query, vault: vault)
-                switch secret {
-                case .none:
-                    return ["ok": false, "error": "not-found"]
-                case .ambiguous(let titles):
-                    return ["ok": false, "error": "ambiguous", "candidates": titles]
-                case .match(let secret):
-                    return respond(command: command, secret: secret, request: request)
+                return try withResolved(request["query"], vault: vault) { secret in
+                    respond(command: command, secret: secret, request: request)
                 }
             case "create":
                 return try create(request, vault: vault)
             case "set":
                 return try setField(request, vault: vault)
             case "trash":
-                guard let query = request["query"] as? String else {
-                    return ["ok": false, "error": "bad-request"]
-                }
-                switch try resolve(query, vault: vault) {
-                case .none:
-                    return ["ok": false, "error": "not-found"]
-                case .ambiguous(let titles):
-                    return ["ok": false, "error": "ambiguous", "candidates": titles]
-                case .match(let secret):
+                return try withResolved(request["query"], vault: vault) { secret in
                     try vault.deleteSecret(id: secret.id)
                     try? appState.library.reload()
                     return ["ok": true, "value": secret.title]
@@ -220,16 +187,45 @@ final class CLIServer {
         }
     }
 
+    private func withResolved(
+        _ query: Any?,
+        vault: Vault,
+        _ body: (Secret) throws -> [String: Any]
+    ) throws -> [String: Any] {
+        guard let query = query as? String else {
+            return ["ok": false, "error": "bad-request"]
+        }
+        switch try resolve(query, vault: vault) {
+        case .none:
+            return ["ok": false, "error": "not-found"]
+        case .ambiguous(let titles):
+            return ["ok": false, "error": "ambiguous", "candidates": titles]
+        case .match(let secret):
+            return try body(secret)
+        }
+    }
+
+    private func list(vault: Vault) throws -> [String: Any] {
+        let secrets = try vault.listSecrets().map { summary in
+            [
+                "title": summary.title,
+                "type": summary.secretType.cliName,
+                "folder": summary.project,
+            ]
+        }
+        return ["ok": true, "secrets": secrets]
+    }
+
     private func create(_ request: [String: Any], vault: Vault) throws -> [String: Any] {
         guard let title = request["title"] as? String,
               !title.trimmingCharacters(in: .whitespaces).isEmpty
         else {
             return ["ok": false, "error": "bad-request"]
         }
-        guard let type = secretType(request["type"] as? String) else {
+        guard let type = SecretType(cliName: request["type"] as? String ?? "secure-item") else {
             return ["ok": false, "error": "unknown type. Use api-key, token, ssh-key, env-file or secure-item"]
         }
-        guard let environment = environment(request["environment"] as? String) else {
+        guard let environment = Environment(cliName: request["environment"] as? String ?? "dev") else {
             return ["ok": false, "error": "unknown environment. Use dev, staging or prod"]
         }
         let rawFields = request["fields"] as? [[String: Any]] ?? []
@@ -256,19 +252,13 @@ final class CLIServer {
     }
 
     private func setField(_ request: [String: Any], vault: Vault) throws -> [String: Any] {
-        guard let query = request["query"] as? String,
-              let name = request["field"] as? String,
+        guard let name = request["field"] as? String,
               !name.isEmpty,
               let value = request["value"] as? String
         else {
             return ["ok": false, "error": "bad-request"]
         }
-        switch try resolve(query, vault: vault) {
-        case .none:
-            return ["ok": false, "error": "not-found"]
-        case .ambiguous(let titles):
-            return ["ok": false, "error": "ambiguous", "candidates": titles]
-        case .match(let secret):
+        return try withResolved(request["query"], vault: vault) { secret in
             var fields = secret.fields
             if let index = fields.firstIndex(where: {
                 $0.name.lowercased() == name.lowercased()
@@ -281,40 +271,9 @@ final class CLIServer {
             } else {
                 fields.append(SecretField(name: name, value: value, hidden: true))
             }
-            let draft = SecretDraft(
-                id: secret.id,
-                title: secret.title,
-                project: secret.project,
-                environment: secret.environment,
-                secretType: secret.secretType,
-                fields: fields,
-                notes: secret.notes,
-                url: secret.url,
-                expiresAt: secret.expiresAt
-            )
-            _ = try vault.saveSecret(draft: draft)
+            _ = try vault.saveSecret(draft: secret.makeDraft(id: secret.id, fields: fields))
             try? appState.library.reload()
             return ["ok": true, "value": secret.title]
-        }
-    }
-
-    private func secretType(_ raw: String?) -> SecretType? {
-        switch raw {
-        case nil, "secure-item": return .secureItem
-        case "api-key": return .apiKey
-        case "token": return .token
-        case "ssh-key": return .sshKey
-        case "env-file": return .envFile
-        default: return nil
-        }
-    }
-
-    private func environment(_ raw: String?) -> Environment? {
-        switch raw {
-        case nil, "dev": return .development
-        case "staging": return .staging
-        case "prod": return .production
-        default: return nil
         }
     }
 
@@ -346,7 +305,7 @@ final class CLIServer {
         secret: Secret,
         request: [String: Any]
     ) -> [String: Any] {
-        let fields = secret.fields.map(EditorField.init)
+        let fields = secret.editorFields
         switch command {
         case "fields":
             return [
@@ -367,7 +326,7 @@ final class CLIServer {
                 }
                 return ["ok": true, "value": field.value]
             }
-            guard let field = fields.first(where: { !$0.value.isEmpty }) else {
+            guard let field = secret.primaryField else {
                 return ["ok": false, "error": "that secret is empty"]
             }
             return ["ok": true, "value": field.value]

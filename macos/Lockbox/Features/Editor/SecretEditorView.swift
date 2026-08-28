@@ -239,17 +239,18 @@ struct SecretEditorView: View {
 
             Spacer(minLength: 12)
 
-            Button {
+            CopyTextButton(
+                copied: clipboard.copiedAll,
+                title: String(localized: "Copy All"),
+                minWidth: 70
+            ) {
                 appState.copyAll()
-            } label: {
-                Text(clipboard.copiedAll ? String(localized: "Copied") : String(localized: "Copy All"))
-                    .frame(minWidth: 70)
             }
             .buttonStyle(.bordered)
             .disabled(!editor.canCopyAll)
             .help("Copy the whole secret")
 
-            Menu {
+            MoreMenu(systemName: "ellipsis.circle", iconSize: 16, side: 28) {
                 if isTrashed {
                     Button("Restore") {
                         appState.restoreFromTrash()
@@ -274,18 +275,7 @@ struct SecretEditorView: View {
                         Label("Move to Trash", systemImage: "trash")
                     }
                 }
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
             }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("More")
 
             if !isTrashed, editor.isDirty {
                 Button("Save") {
@@ -375,17 +365,9 @@ struct SecretEditorView: View {
                     editor.draft.bodyHidden.toggle()
                 }
                 if editor.draft.bodyHidden {
-                    FieldIconButton(
-                        systemName: bodyRevealed ? "eye.slash" : "eye",
-                        help: bodyRevealed ? "Hide" : "Show",
-                        action: toggleBodyReveal
-                    )
+                    RevealToggleButton(revealed: bodyRevealed, action: toggleBodyReveal)
                 }
-                FieldIconButton(
-                    systemName: bodyCopied ? "checkmark" : "square.on.square",
-                    help: "Copy",
-                    action: copyBody
-                )
+                CopyIconButton(copied: bodyCopied, action: copyBody)
             }
 
             Group {

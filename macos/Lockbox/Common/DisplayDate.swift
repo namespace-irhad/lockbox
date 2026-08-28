@@ -29,6 +29,10 @@ enum DisplayDate {
         isoWithFraction.date(from: rfc3339) ?? iso.date(from: rfc3339)
     }
 
+    static func iso8601(_ date: Date) -> String {
+        iso.string(from: date)
+    }
+
     private static let relativeFormatter: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .full

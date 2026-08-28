@@ -59,15 +59,12 @@ private struct RecoveryKeySheet: View {
                 .bezel()
 
             HStack(spacing: 10) {
-                Button {
+                CopyTextButton(copied: copied) {
                     appState.copyTransient(code)
                     copied = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {
                         copied = false
                     }
-                } label: {
-                    Text(copied ? String(localized: "Copied") : String(localized: "Copy"))
-                        .frame(minWidth: 56)
                 }
                 Button("Save Emergency Kit…") {
                     EmergencyKit.save(code: code, vaultPath: appState.vaultPath)
@@ -89,7 +86,6 @@ private struct RecoveryKeySheet: View {
         .padding(24)
         .frame(width: 480)
     }
-
 }
 
 private struct RecoveryUnlockSheet: View {

@@ -2815,12 +2815,12 @@
         }
       }
     },
-    "Secrets expiring within 14 days appear here." : {
+    "Secrets expiring within %lld days appear here." : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tajne koje ističu u roku od 14 dana pojavljuju se ovdje."
+            "value" : "Tajne koje ističu u roku od %lld dana pojavljuju se ovdje."
           }
         }
       }

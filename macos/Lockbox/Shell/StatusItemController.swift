@@ -18,22 +18,16 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let appState: AppState
     private let openWindow: () -> Void
     private var statusItem: NSStatusItem?
+    private var defaultsObserver: DefaultsChangeObserver?
 
     init(appState: AppState, openWindow: @escaping () -> Void) {
         self.appState = appState
         self.openWindow = openWindow
         super.init()
-        updateVisibility()
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(defaultsChanged),
-            name: UserDefaults.didChangeNotification,
-            object: nil
-        )
-    }
-
-    deinit {
-        NotificationCenter.default.removeObserver(self)
+        apply()
+        defaultsObserver = DefaultsChangeObserver { [weak self] in
+            self?.apply()
+        }
     }
 
     private var enabled: Bool {
@@ -41,13 +35,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             || (UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true)
     }
 
-    @objc private func defaultsChanged() {
-        DispatchQueue.main.async { [weak self] in
-            self?.updateVisibility()
-        }
-    }
-
-    private func updateVisibility() {
+    private func apply() {
         if enabled, statusItem == nil {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
             item.button?.image = NSImage(
@@ -128,7 +116,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         guard let secret = try? appState.session.require().getSecret(id: summary.id) else {
             return menu
         }
-        let fields = secret.fields.map(EditorField.init)
+        let fields = secret.editorFields
         for (index, field) in fields.enumerated() {
             menu.addItem(makeItem(
                 field.displayName,
@@ -185,7 +173,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
               appState.security.stage == .unlocked,
               let secret = try? appState.session.require().getSecret(id: ref.secretId)
         else { return }
-        let fields = secret.fields.map(EditorField.init)
+        let fields = secret.editorFields
         switch ref.kind {
         case .field(let index):
             guard fields.indices.contains(index) else { return }

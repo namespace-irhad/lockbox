@@ -499,7 +499,7 @@ impl VaultService {
             archived_at: existing.archived_at,
         };
         self.store.update_secret(&record)?;
-        decrypt_secret(self.require_key()?, record)
+        decrypt_secret(key, record)
     }
 
     fn decrypt_existing(&self, existing: &EncryptedSecretRecord) -> CoreResult<Decrypted> {

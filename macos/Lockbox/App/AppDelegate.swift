@@ -62,25 +62,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.autoenablesItems = false
         let unlocked = appState.security.stage == .unlocked
-
-        let newSecret = NSMenuItem(
-            title: String(localized: "New Secret"),
+        menu.addItem(dockItem(
+            String(localized: "New Secret"),
             action: #selector(dockNewSecret),
-            keyEquivalent: ""
-        )
-        newSecret.target = self
-        newSecret.isEnabled = unlocked
-        menu.addItem(newSecret)
-
-        let lock = NSMenuItem(
-            title: String(localized: "Lock Vault"),
+            enabled: unlocked
+        ))
+        menu.addItem(dockItem(
+            String(localized: "Lock Vault"),
             action: #selector(dockLockVault),
-            keyEquivalent: ""
-        )
-        lock.target = self
-        lock.isEnabled = unlocked
-        menu.addItem(lock)
+            enabled: unlocked
+        ))
         return menu
+    }
+
+    private func dockItem(_ title: String, action: Selector, enabled: Bool) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        item.isEnabled = enabled
+        return item
     }
 
     @objc private func dockNewSecret() {

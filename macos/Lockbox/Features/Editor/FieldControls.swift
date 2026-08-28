@@ -165,31 +165,15 @@ struct SecretFieldRow: View {
             } trailing: {
                 HStack(spacing: 0) {
                     if field.hidden {
-                        FieldIconButton(
-                            systemName: effectiveRevealed ? "eye.slash" : "eye",
-                            help: effectiveRevealed ? "Hide" : "Show",
+                        RevealToggleButton(
+                            revealed: effectiveRevealed,
                             action: onToggleReveal
                         )
                     }
-                    FieldIconButton(
-                        systemName: copied ? "checkmark" : "square.on.square",
-                        help: "Copy",
-                        action: onCopy
-                    )
-                    Menu {
+                    CopyIconButton(copied: copied, action: onCopy)
+                    MoreMenu {
                         fieldMenuItems
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(Color.secondary)
-                            .frame(width: 22, height: 22)
-                            .contentShape(Rectangle())
                     }
-                    .menuStyle(.button)
-                    .buttonStyle(.plain)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .help("More")
                     .popover(isPresented: $showingGenerator, arrowEdge: .bottom) {
                         PasswordGeneratorPopover(
                             onUse: { generated in
@@ -376,16 +360,64 @@ struct AdornedField<Field: View, Trailing: View>: View {
     }
 }
 
+struct MoreMenu<Content: View>: View {
+    var systemName = "ellipsis"
+    var iconSize: CGFloat = 11
+    var side: CGFloat = 22
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        Menu {
+            content()
+        } label: {
+            Image(systemName: systemName)
+                .font(.system(size: iconSize, weight: .medium))
+                .foregroundStyle(Color.secondary)
+                .frame(width: side, height: side)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("More")
+    }
+}
+
+struct RevealToggleButton: View {
+    let revealed: Bool
+    let action: () -> Void
+
+    var body: some View {
+        FieldIconButton(
+            systemName: revealed ? "eye.slash" : "eye",
+            help: revealed ? "Hide" : "Show",
+            action: action
+        )
+    }
+}
+
+struct CopyIconButton: View {
+    let copied: Bool
+    var help: LocalizedStringKey = "Copy"
+    let action: () -> Void
+
+    var body: some View {
+        FieldIconButton(
+            systemName: copied ? "checkmark" : "square.on.square",
+            help: help,
+            action: action
+        )
+    }
+}
+
 struct CopyFlashButton: View {
     let help: LocalizedStringKey
     let action: () -> Void
     @State private var copied = false
 
     var body: some View {
-        FieldIconButton(
-            systemName: copied ? "checkmark" : "square.on.square",
-            help: help
-        ) {
+        CopyIconButton(copied: copied, help: help) {
             action()
             copied = true
             DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {

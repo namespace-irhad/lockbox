@@ -9,6 +9,23 @@ extension Environment {
         }
     }
 
+    var cliName: String {
+        switch self {
+        case .development: return "dev"
+        case .staging: return "staging"
+        case .production: return "prod"
+        }
+    }
+
+    init?(cliName: String) {
+        switch cliName {
+        case "dev": self = .development
+        case "staging": self = .staging
+        case "prod": self = .production
+        default: return nil
+        }
+    }
+
     var tint: Color {
         switch self {
         case .development: return .secondary

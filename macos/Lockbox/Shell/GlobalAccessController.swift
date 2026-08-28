@@ -67,16 +67,17 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
     static let enabledKey = "globalQuickAccessEnabled"
 
     private let appState: AppState
-    private let openMain: () -> Void
+    private let openWindow: () -> Void
     private var hotKey: GlobalHotKey?
     private var panel: KeyablePanel?
     private var stageCancellable: AnyCancellable?
+    private var defaultsObserver: DefaultsChangeObserver?
 
-    init(appState: AppState, openMain: @escaping () -> Void) {
+    init(appState: AppState, openWindow: @escaping () -> Void) {
         self.appState = appState
-        self.openMain = openMain
+        self.openWindow = openWindow
         super.init()
-        updateRegistration()
+        apply()
         stageCancellable = appState.security.$stage
             .receive(on: DispatchQueue.main)
             .sink { [weak self] stage in
@@ -84,29 +85,16 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
                       stage == .unlocked else { return }
                 panel.makeKeyAndOrderFront(nil)
             }
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(defaultsChanged),
-            name: UserDefaults.didChangeNotification,
-            object: nil
-        )
-    }
-
-    deinit {
-        NotificationCenter.default.removeObserver(self)
+        defaultsObserver = DefaultsChangeObserver { [weak self] in
+            self?.apply()
+        }
     }
 
     private var enabled: Bool {
         UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true
     }
 
-    @objc private func defaultsChanged() {
-        DispatchQueue.main.async { [weak self] in
-            self?.updateRegistration()
-        }
-    }
-
-    private func updateRegistration() {
+    private func apply() {
         if enabled, hotKey == nil {
             hotKey = GlobalHotKey { [weak self] in
                 self?.toggle()
@@ -127,27 +115,31 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
 
     private func show() {
         close()
-        let hosting = NSHostingController(
-            rootView: QuickAccessView(
-                appState: appState,
-                library: appState.library,
-                security: appState.security,
-                onDismiss: { [weak self] in self?.close() },
-                onOpen: { [weak self] id in self?.openInApp(id) },
-                onOpenApp: { [weak self] in
-                    self?.close()
-                    NSApp.activate(ignoringOtherApps: true)
-                    self?.openMain()
-                }
-            )
-        )
+        let panel = makePanel(content: QuickAccessView(
+            appState: appState,
+            library: appState.library,
+            security: appState.security,
+            onDismiss: { [weak self] in self?.close() },
+            onOpen: { [weak self] id in self?.openInApp(id) },
+            onOpenApp: { [weak self] in
+                self?.close()
+                NSApp.activate(ignoringOtherApps: true)
+                self?.openWindow()
+            }
+        ))
+        center(panel)
+        panel.makeKeyAndOrderFront(nil)
+        self.panel = panel
+    }
+
+    private func makePanel(content: some View) -> KeyablePanel {
         let panel = KeyablePanel(
             contentRect: .zero,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
-        panel.contentViewController = hosting
+        panel.contentViewController = NSHostingController(rootView: content)
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = true
@@ -158,19 +150,18 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
         panel.delegate = self
         panel.onCancel = { [weak self] in self?.close() }
         panel.layoutIfNeeded()
+        return panel
+    }
 
+    private func center(_ panel: KeyablePanel) {
         let screen = NSScreen.screens.first {
             NSMouseInRect(NSEvent.mouseLocation, $0.frame, false)
         } ?? NSScreen.main
-        if let screen {
-            let frame = panel.frame
-            panel.setFrameOrigin(NSPoint(
-                x: screen.frame.midX - frame.width / 2,
-                y: screen.frame.midY + screen.frame.height * 0.12
-            ))
-        }
-        panel.makeKeyAndOrderFront(nil)
-        self.panel = panel
+        guard let screen else { return }
+        panel.setFrameOrigin(NSPoint(
+            x: screen.frame.midX - panel.frame.width / 2,
+            y: screen.frame.midY + screen.frame.height * 0.12
+        ))
     }
 
     private func close() {
@@ -182,12 +173,8 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
     private func openInApp(_ id: String) {
         close()
         NSApp.activate(ignoringOtherApps: true)
-        openMain()
-        if !appState.library.visibleSecrets.contains(where: { $0.id == id }) {
-            appState.library.filter = .all
-            appState.library.searchQuery = ""
-        }
-        appState.requestSelect(id)
+        openWindow()
+        appState.revealAndSelect(id)
     }
 
     func windowDidResignKey(_ notification: Notification) {
@@ -301,7 +288,7 @@ private struct QuickAccessView: View {
                 Divider()
                 VStack(spacing: 2) {
                     ForEach(Array(matches.enumerated()), id: \.element.id) { index, secret in
-                        row(secret, isHighlighted: index == highlighted)
+                        PaletteRow(secret: secret, isHighlighted: index == highlighted)
                             .onTapGesture {
                                 appState.copyPrimary(id: secret.id)
                                 onDismiss()
@@ -339,32 +326,6 @@ private struct QuickAccessView: View {
                 .font(.caption)
         }
         .foregroundStyle(.secondary)
-    }
-
-    private func row(_ secret: SecretSummary, isHighlighted: Bool) -> some View {
-        HStack(spacing: 8) {
-            MonogramTile(
-                title: secret.title,
-                type: secret.secretType,
-                side: 22,
-                inverted: isHighlighted
-            )
-            Text(secret.title)
-                .lineLimit(1)
-            Spacer(minLength: 8)
-            Text(secret.project)
-                .font(.caption)
-                .foregroundStyle(isHighlighted ? Color.white.opacity(0.85) : Color.secondary)
-                .lineLimit(1)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .foregroundStyle(isHighlighted ? Color.white : Color.primary)
-        .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(isHighlighted ? Color.accentColor : Color.clear)
-        )
-        .contentShape(Rectangle())
     }
 
     private func copyHighlighted() {

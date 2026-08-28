@@ -247,12 +247,8 @@ final class MainWindowController: NSWindowController {
                 onSelect: { [weak self] id in
                     guard let self else { return }
                     self.dismissPalette()
-                    if !self.appState.library.visibleSecrets.contains(where: { $0.id == id }) {
-                        self.appState.library.filter = .all
-                        self.appState.library.searchQuery = ""
-                        self.searchItem?.searchField.stringValue = ""
-                    }
-                    self.appState.requestSelect(id)
+                    self.appState.revealAndSelect(id)
+                    self.searchItem?.searchField.stringValue = self.appState.library.searchQuery
                 },
                 onDismiss: { [weak self] in
                     self?.dismissPalette()

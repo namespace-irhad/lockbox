@@ -31,24 +31,27 @@ final class SecretLibraryStore: ObservableObject {
         favoriteIds = Set(UserDefaults.standard.stringArray(forKey: Self.favoritesKey) ?? [])
     }
 
-    var visibleSecrets: [SecretSummary] {
-        var items: [SecretSummary]
+    private func items(for filter: SidebarFilter) -> [SecretSummary] {
         switch filter {
         case .all:
-            items = secrets
+            return secrets
         case .favorites:
-            items = secrets.filter { favoriteIds.contains($0.id) }
+            return secrets.filter { favoriteIds.contains($0.id) }
         case .type(let type):
-            items = secrets.filter { $0.secretType == type }
+            return secrets.filter { $0.secretType == type }
         case .folder(let folder):
-            items = secrets.filter { $0.project == folder }
+            return secrets.filter { $0.project == folder }
         case .expiring:
-            items = secrets.filter(Self.isExpiringSoon)
+            return secrets.filter(Self.isExpiringSoon)
         case .archive:
-            items = archived
+            return archived
         case .trash:
-            items = trashed
+            return trashed
         }
+    }
+
+    var visibleSecrets: [SecretSummary] {
+        var items = items(for: filter)
         let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if !query.isEmpty {
             items = items.filter { secret in
@@ -88,22 +91,7 @@ final class SecretLibraryStore: ObservableObject {
     }
 
     func count(for filter: SidebarFilter) -> Int {
-        switch filter {
-        case .all:
-            return secrets.count
-        case .favorites:
-            return secrets.filter { favoriteIds.contains($0.id) }.count
-        case .type(let type):
-            return secrets.filter { $0.secretType == type }.count
-        case .folder(let folder):
-            return secrets.filter { $0.project == folder }.count
-        case .expiring:
-            return secrets.filter(Self.isExpiringSoon).count
-        case .archive:
-            return archived.count
-        case .trash:
-            return trashed.count
-        }
+        items(for: filter).count
     }
 
     func quickMatches(_ query: String) -> [SecretSummary] {

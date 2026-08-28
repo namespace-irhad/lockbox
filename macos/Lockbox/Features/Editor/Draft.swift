@@ -18,7 +18,7 @@ struct Draft: Equatable {
             project: secret.project,
             environment: secret.environment,
             secretType: secret.secretType,
-            fields: secret.fields.map(EditorField.init),
+            fields: secret.editorFields,
             notes: secret.notes,
             url: secret.url,
             expiresAt: secret.expiresAt
@@ -88,17 +88,30 @@ struct Draft: Equatable {
 }
 
 extension Secret {
-    func makeDraft(id: String?, title: String? = nil, project: String? = nil) -> SecretDraft {
+    func makeDraft(
+        id: String?,
+        title: String? = nil,
+        project: String? = nil,
+        fields: [SecretField]? = nil
+    ) -> SecretDraft {
         SecretDraft(
             id: id,
             title: title ?? self.title,
             project: project ?? self.project,
             environment: environment,
             secretType: secretType,
-            fields: fields,
+            fields: fields ?? self.fields,
             notes: notes,
             url: url,
             expiresAt: expiresAt
         )
+    }
+
+    var editorFields: [EditorField] {
+        fields.map(EditorField.init)
+    }
+
+    var primaryField: EditorField? {
+        editorFields.first { !$0.value.isEmpty }
     }
 }

@@ -1,25 +1,4 @@
-import CoreImage
 import SwiftUI
-
-enum SecretGlyphs {
-    static func color(for character: Character) -> Color? {
-        if character.isNumber { return Theme.digitGlyph }
-        if !character.isLetter, !character.isWhitespace { return Theme.symbolGlyph }
-        return nil
-    }
-
-    static func attributed(_ value: String) -> AttributedString {
-        var result = AttributedString()
-        for character in value {
-            var piece = AttributedString(String(character))
-            if let color = color(for: character) {
-                piece.foregroundColor = color
-            }
-            result += piece
-        }
-        return result
-    }
-}
 
 struct LargeTypeSheet: View {
     let name: String
@@ -107,22 +86,5 @@ struct LargeTypeSheet: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: 300)
-    }
-
-}
-
-enum QRCode {
-    static func image(for value: String) -> NSImage? {
-        let data = Data(value.utf8)
-        guard data.count <= 2000 else { return nil }
-        let filter = CIFilter(name: "CIQRCodeGenerator")
-        filter?.setValue(data, forKey: "inputMessage")
-        filter?.setValue("M", forKey: "inputCorrectionLevel")
-        guard let output = filter?.outputImage else { return nil }
-        let scaled = output.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
-        let rep = NSCIImageRep(ciImage: scaled)
-        let image = NSImage(size: rep.size)
-        image.addRepresentation(rep)
-        return image
     }
 }

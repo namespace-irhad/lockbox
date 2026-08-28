@@ -115,6 +115,22 @@ pub struct SecretDraft {
     pub expires_at: Option<String>,
 }
 
+impl From<SecretDraft> for CoreDraft {
+    fn from(value: SecretDraft) -> Self {
+        Self {
+            id: value.id,
+            title: value.title,
+            project: value.project,
+            environment: value.environment.into(),
+            secret_type: value.secret_type.into(),
+            fields: value.fields.into_iter().map(Into::into).collect(),
+            notes: value.notes,
+            url: value.url,
+            expires_at: value.expires_at,
+        }
+    }
+}
+
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct SecretSummary {
     pub id: String,
@@ -374,18 +390,7 @@ impl Vault {
     }
 
     pub fn save_secret(&self, draft: SecretDraft) -> Result<Secret, VaultError> {
-        let core_draft = CoreDraft {
-            id: draft.id,
-            title: draft.title,
-            project: draft.project,
-            environment: draft.environment.into(),
-            secret_type: draft.secret_type.into(),
-            fields: draft.fields.into_iter().map(Into::into).collect(),
-            notes: draft.notes,
-            url: draft.url,
-            expires_at: draft.expires_at,
-        };
-        Ok(self.inner.lock().save_secret(core_draft)?.into())
+        Ok(self.inner.lock().save_secret(draft.into())?.into())
     }
 
     pub fn delete_secret(&self, id: String) -> Result<(), VaultError> {

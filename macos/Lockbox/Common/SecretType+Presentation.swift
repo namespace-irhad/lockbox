@@ -21,6 +21,27 @@ extension SecretType {
         }
     }
 
+    var cliName: String {
+        switch self {
+        case .apiKey: return "api-key"
+        case .token: return "token"
+        case .sshKey: return "ssh-key"
+        case .envFile: return "env-file"
+        case .secureItem: return "secure-item"
+        }
+    }
+
+    init?(cliName: String) {
+        switch cliName {
+        case "api-key": self = .apiKey
+        case "token": self = .token
+        case "ssh-key": self = .sshKey
+        case "env-file": self = .envFile
+        case "secure-item": self = .secureItem
+        default: return nil
+        }
+    }
+
     var bodyLabel: String {
         self == .sshKey
             ? String(localized: "Private Key")

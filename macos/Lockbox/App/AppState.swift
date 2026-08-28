@@ -54,6 +54,14 @@ final class AppState: ObservableObject {
         library.applySelect(id)
     }
 
+    func revealAndSelect(_ id: String) {
+        if !library.visibleSecrets.contains(where: { $0.id == id }) {
+            library.filter = .all
+            library.searchQuery = ""
+        }
+        requestSelect(id)
+    }
+
     func newSecret(type: SecretType = .secureItem) {
         guard security.stage == .unlocked else { return }
         guard confirmLeaveEditor() else { return }
@@ -347,7 +355,7 @@ final class AppState: ObservableObject {
             let secret = try self.session.require().getSecret(id: targetId)
             let text = EditorStore.textForCopy(
                 type: secret.secretType,
-                fields: secret.fields.map(EditorField.init)
+                fields: secret.editorFields
             )
             guard !text.isEmpty else { return }
             self.clipboard.copy(text, mark: .none, label: label)
@@ -369,8 +377,7 @@ final class AppState: ObservableObject {
     func copyPrimary(id: String) {
         session.perform {
             let secret = try self.session.require().getSecret(id: id)
-            guard let field = secret.fields.map(EditorField.init).first(where: { !$0.value.isEmpty })
-            else { return }
+            guard let field = secret.primaryField else { return }
             let label = secret.secretType.usesTextEditor
                 ? secret.secretType.bodyLabel
                 : field.displayName

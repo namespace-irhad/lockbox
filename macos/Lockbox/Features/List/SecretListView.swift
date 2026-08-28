@@ -113,18 +113,10 @@ struct SecretListView: View {
         .buttonStyle(.plain)
         .listRowSeparator(.hidden)
         .selectionDisabled()
-        .dropDestination(for: String.self) { ids, _ in
-            library.acceptDrop(ids: ids, into: name)
-        } isTargeted: { over in
-            if over {
-                dropTargetFolder = name
-            } else if dropTargetFolder == name {
-                dropTargetFolder = nil
-            }
-        }
+        .folderDropTarget(name, library: library, highlighted: $dropTargetFolder)
     }
 
-    private func expiryHint(_ secret: SecretSummary) -> (text: String, tint: Color)? {
+    private func expiryHint(_ secret: SecretSummary) -> (text: String, tint: Color?)? {
         guard let days = SecretLibraryStore.daysUntilExpiry(secret) else { return nil }
         if days <= 0 {
             return (String(localized: "Expired"), Theme.production)
@@ -136,12 +128,10 @@ struct SecretListView: View {
     }
 
     private func row(_ secret: SecretSummary) -> some View {
-        let expiry = expiryHint(secret)
-        return SecretRow(
+        SecretRow(
             secret: secret,
             isFavorite: library.isFavorite(secret.id),
-            subtitle: expiry?.text,
-            subtitleTint: expiry?.tint
+            subtitle: expiryHint(secret)
         )
             .draggable(secret.id)
             .tag(secret.id)
@@ -199,8 +189,11 @@ struct SecretListView: View {
     private func trashRow(_ secret: SecretSummary) -> some View {
         SecretRow(
             secret: secret,
-            subtitle: String(
-                localized: "\(DisplayDate.daysUntilPurge(deletedAt: secret.deletedAt ?? "")) days left"
+            subtitle: (
+                text: String(
+                    localized: "\(DisplayDate.daysUntilPurge(deletedAt: secret.deletedAt ?? "")) days left"
+                ),
+                tint: nil
             )
         )
         .tag(secret.id)
@@ -217,8 +210,7 @@ struct SecretListView: View {
     }
 
     private func archiveRow(_ secret: SecretSummary) -> some View {
-        let expiry = expiryHint(secret)
-        return SecretRow(secret: secret, subtitle: expiry?.text, subtitleTint: expiry?.tint)
+        SecretRow(secret: secret, subtitle: expiryHint(secret))
             .tag(secret.id)
             .listRowSeparator(.hidden)
             .contextMenu {
@@ -272,7 +264,7 @@ struct SecretListView: View {
                 EmptyStateView(
                     systemImage: "clock.badge.exclamationmark",
                     title: "Nothing expiring soon",
-                    message: "Secrets expiring within 14 days appear here.",
+                    message: "Secrets expiring within \(SecretLibraryStore.expiryWarningDays) days appear here.",
                     iconSize: 24
                 )
             case .type(let type):
@@ -301,8 +293,7 @@ struct SecretListView: View {
 private struct SecretRow: View {
     let secret: SecretSummary
     var isFavorite = false
-    var subtitle: String?
-    var subtitleTint: Color?
+    var subtitle: (text: String, tint: Color?)?
 
     var body: some View {
         HStack(spacing: 9) {
@@ -310,10 +301,10 @@ private struct SecretRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(secret.title)
                     .lineLimit(1)
-                Text(subtitle ?? secret.secretType.singular)
+                Text(subtitle?.text ?? secret.secretType.singular)
                     .font(.caption)
                     .foregroundStyle(EmphasisStyle(
-                        standard: subtitleTint ?? Color.secondary,
+                        standard: subtitle?.tint ?? Color.secondary,
                         emphasized: Color.white.opacity(0.85)
                     ))
                     .lineLimit(1)

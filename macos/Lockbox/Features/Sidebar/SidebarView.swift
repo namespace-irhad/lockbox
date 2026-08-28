@@ -44,15 +44,7 @@ struct SidebarView: View {
                     Label(folder, systemImage: dropTarget == folder ? "folder.fill" : "folder")
                         .badge(library.count(for: .folder(folder)))
                         .tag(SidebarFilter.folder(folder))
-                        .dropDestination(for: String.self) { ids, _ in
-                            library.acceptDrop(ids: ids, into: folder)
-                        } isTargeted: { over in
-                            if over {
-                                dropTarget = folder
-                            } else if dropTarget == folder {
-                                dropTarget = nil
-                            }
-                        }
+                        .folderDropTarget(folder, library: library, highlighted: $dropTarget)
                         .contextMenu {
                             Button("Rename…") {
                                 if let name = MacAlerts.promptText(

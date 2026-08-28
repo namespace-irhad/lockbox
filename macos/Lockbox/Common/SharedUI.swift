@@ -1,3 +1,4 @@
+import CoreImage
 import SwiftUI
 
 enum FieldLayout {
@@ -20,6 +21,22 @@ extension View {
                     lineWidth: focused ? 1.5 : 1
                 )
         )
+    }
+
+    func folderDropTarget(
+        _ name: String,
+        library: SecretLibraryStore,
+        highlighted: Binding<String?>
+    ) -> some View {
+        dropDestination(for: String.self) { ids, _ in
+            library.acceptDrop(ids: ids, into: name)
+        } isTargeted: { over in
+            if over {
+                highlighted.wrappedValue = name
+            } else if highlighted.wrappedValue == name {
+                highlighted.wrappedValue = nil
+            }
+        }
     }
 }
 
@@ -173,6 +190,37 @@ struct MonogramTile: View {
     }
 }
 
+struct PaletteRow: View {
+    let secret: SecretSummary
+    let isHighlighted: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            MonogramTile(
+                title: secret.title,
+                type: secret.secretType,
+                side: 22,
+                inverted: isHighlighted
+            )
+            Text(secret.title)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Text(secret.project)
+                .font(.caption)
+                .foregroundStyle(isHighlighted ? Color.white.opacity(0.85) : Color.secondary)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .foregroundStyle(isHighlighted ? Color.white : Color.primary)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(isHighlighted ? Color.accentColor : Color.clear)
+        )
+        .contentShape(Rectangle())
+    }
+}
+
 struct NewSecretMenuItems: View {
     let appState: AppState
 
@@ -220,6 +268,20 @@ struct EmptyStateView: View {
     }
 }
 
+struct CopyTextButton: View {
+    let copied: Bool
+    var title: String = String(localized: "Copy")
+    var minWidth: CGFloat = 56
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(copied ? String(localized: "Copied") : title)
+                .frame(minWidth: minWidth)
+        }
+    }
+}
+
 struct MonospacedTextEditor: View {
     @Binding var text: String
     var placeholder: String?
@@ -250,5 +312,41 @@ struct MonospacedTextEditor: View {
         } else {
             base
         }
+    }
+}
+
+enum SecretGlyphs {
+    static func color(for character: Character) -> Color? {
+        if character.isNumber { return Theme.digitGlyph }
+        if !character.isLetter, !character.isWhitespace { return Theme.symbolGlyph }
+        return nil
+    }
+
+    static func attributed(_ value: String) -> AttributedString {
+        var result = AttributedString()
+        for character in value {
+            var piece = AttributedString(String(character))
+            if let color = color(for: character) {
+                piece.foregroundColor = color
+            }
+            result += piece
+        }
+        return result
+    }
+}
+
+enum QRCode {
+    static func image(for value: String) -> NSImage? {
+        let data = Data(value.utf8)
+        guard data.count <= 2000 else { return nil }
+        let filter = CIFilter(name: "CIQRCodeGenerator")
+        filter?.setValue(data, forKey: "inputMessage")
+        filter?.setValue("M", forKey: "inputCorrectionLevel")
+        guard let output = filter?.outputImage else { return nil }
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
+        let rep = NSCIImageRep(ciImage: scaled)
+        let image = NSImage(size: rep.size)
+        image.addRepresentation(rep)
+        return image
     }
 }

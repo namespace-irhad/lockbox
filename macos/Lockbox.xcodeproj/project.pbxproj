@@ -65,6 +65,8 @@
 		A1000000000000000000003E /* EmergencyKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000037 /* EmergencyKit.swift */; };
 		A1000000000000000000003F /* CLIServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000038 /* CLIServer.swift */; };
 		A10000000000000000000040 /* AppPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000039 /* AppPaths.swift */; };
+		A10000000000000000000041 /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000003A /* AppPreferences.swift */; };
+		A10000000000000000000042 /* HistorySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000003B /* HistorySheet.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -137,6 +139,8 @@
 		B10000000000000000000037 /* EmergencyKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmergencyKit.swift; sourceTree = "<group>"; };
 		B10000000000000000000038 /* CLIServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLIServer.swift; sourceTree = "<group>"; };
 		B10000000000000000000039 /* AppPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPaths.swift; sourceTree = "<group>"; };
+		B1000000000000000000003A /* AppPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPreferences.swift; sourceTree = "<group>"; };
+		B1000000000000000000003B /* HistorySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistorySheet.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXResourcesBuildPhase section */
@@ -203,6 +207,7 @@
 				B10000000000000000000022 /* VaultSession.swift */,
 				B10000000000000000000001 /* AppDelegate.swift */,
 				B10000000000000000000002 /* AppState.swift */,
+				B1000000000000000000003A /* AppPreferences.swift */,
 				B10000000000000000000011 /* MacAlerts.swift */,
 				B10000000000000000000012 /* PasswordStrength.swift */,
 				B10000000000000000000014 /* SettingsView.swift */,
@@ -269,6 +274,7 @@
 				B10000000000000000000019 /* EditorField.swift */,
 				B1000000000000000000001A /* EnvFormat.swift */,
 				B1000000000000000000001B /* EditorSheets.swift */,
+				B1000000000000000000003B /* HistorySheet.swift */,
 				B1000000000000000000001C /* FieldControls.swift */,
 				B10000000000000000000008 /* SecretEditorView.swift */,
 				B10000000000000000000035 /* EditorMetadataSection.swift */,
@@ -432,6 +438,8 @@
 				A1000000000000000000003E /* EmergencyKit.swift in Sources */,
 				A1000000000000000000003F /* CLIServer.swift in Sources */,
 				A10000000000000000000040 /* AppPaths.swift in Sources */,
+				A10000000000000000000041 /* AppPreferences.swift in Sources */,
+				A10000000000000000000042 /* HistorySheet.swift in Sources */,
 				A10000000000000000000038 /* QuickOpenView.swift in Sources */,
 				A10000000000000000000039 /* StatusItemController.swift in Sources */,
 				A10000000000000000000021 /* ClipboardService.swift in Sources */,

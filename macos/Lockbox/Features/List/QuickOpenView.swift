@@ -43,7 +43,7 @@ struct QuickOpenView: View {
                 Divider()
                 VStack(spacing: 2) {
                     ForEach(Array(matches.enumerated()), id: \.element.id) { index, secret in
-                        row(secret, isHighlighted: index == highlighted)
+                        PaletteRow(secret: secret, isHighlighted: index == highlighted)
                             .onTapGesture {
                                 onSelect(secret.id)
                             }
@@ -58,32 +58,6 @@ struct QuickOpenView: View {
             highlighted = 0
         }
         .onExitCommand(perform: onDismiss)
-    }
-
-    private func row(_ secret: SecretSummary, isHighlighted: Bool) -> some View {
-        HStack(spacing: 8) {
-            MonogramTile(
-                title: secret.title,
-                type: secret.secretType,
-                side: 22,
-                inverted: isHighlighted
-            )
-            Text(secret.title)
-                .lineLimit(1)
-            Spacer(minLength: 8)
-            Text(secret.project)
-                .font(.caption)
-                .foregroundStyle(isHighlighted ? Color.white.opacity(0.85) : Color.secondary)
-                .lineLimit(1)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .foregroundStyle(isHighlighted ? Color.white : Color.primary)
-        .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(isHighlighted ? Color.accentColor : Color.clear)
-        )
-        .contentShape(Rectangle())
     }
 
     private func openHighlighted() {

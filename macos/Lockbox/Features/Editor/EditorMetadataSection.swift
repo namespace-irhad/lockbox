@@ -135,8 +135,8 @@ struct EditorMetadataSection: View {
             editor.draft.expiresAt = nil
             return
         }
-        editor.draft.expiresAt = ISO8601DateFormatter().string(
-            from: Date().addingTimeInterval(Double(days) * 86_400)
+        editor.draft.expiresAt = DisplayDate.iso8601(
+            Date().addingTimeInterval(Double(days) * 86_400)
         )
     }
 
