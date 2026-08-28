@@ -90,7 +90,7 @@ struct LargeTypeSheet: View {
 
     private var qrPane: some View {
         Group {
-            if let image = Self.qrImage(for: value) {
+            if let image = QRCode.image(for: value) {
                 Image(nsImage: image)
                     .interpolation(.none)
                     .resizable()
@@ -109,7 +109,10 @@ struct LargeTypeSheet: View {
         .frame(maxWidth: .infinity, minHeight: 300)
     }
 
-    private static func qrImage(for value: String) -> NSImage? {
+}
+
+enum QRCode {
+    static func image(for value: String) -> NSImage? {
         let data = Data(value.utf8)
         guard data.count <= 2000 else { return nil }
         let filter = CIFilter(name: "CIQRCodeGenerator")

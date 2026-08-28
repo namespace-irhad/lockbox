@@ -69,8 +69,8 @@ private struct RecoveryKeySheet: View {
                     Text(copied ? String(localized: "Copied") : String(localized: "Copy"))
                         .frame(minWidth: 56)
                 }
-                Button("Save to File…") {
-                    saveToFile()
+                Button("Save Emergency Kit…") {
+                    EmergencyKit.save(code: code, vaultPath: appState.vaultPath)
                 }
                 Spacer()
             }
@@ -90,12 +90,6 @@ private struct RecoveryKeySheet: View {
         .frame(width: 480)
     }
 
-    private func saveToFile() {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = "lockbox-recovery-key.txt"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        try? Data((code + "\n").utf8).write(to: url, options: .atomic)
-    }
 }
 
 private struct RecoveryUnlockSheet: View {
