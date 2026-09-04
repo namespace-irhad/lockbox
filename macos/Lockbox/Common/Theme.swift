@@ -19,6 +19,7 @@ private func rgb(_ red: Int, _ green: Int, _ blue: Int) -> NSColor {
 }
 
 enum Theme {
+    static let seal = Color(light: rgb(47, 111, 90), dark: rgb(139, 196, 173))
     static let apiKey = Color(light: rgb(21, 101, 209), dark: rgb(110, 178, 255))
     static let token = Color(light: rgb(116, 58, 202), dark: rgb(192, 154, 255))
     static let sshKey = Color(light: rgb(11, 116, 129), dark: rgb(90, 208, 222))

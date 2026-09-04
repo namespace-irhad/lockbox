@@ -30,12 +30,13 @@ struct AuthView: View {
             Spacer()
 
             VStack(spacing: 14) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable()
-                    .frame(width: 64, height: 64)
+                SealMark(visible: !appState.isBusy, width: 104, revealDuration: 1.4)
+                    .padding(.bottom, 6)
 
-                Text(isSetup ? String(localized: "Create your vault") : String(localized: "Unlock Lockbox"))
-                    .font(.title3.weight(.semibold))
+                if isSetup {
+                    Text("Create your vault")
+                        .font(.title3.weight(.semibold))
+                }
 
                 if isSetup {
                     Text("Pick a master password. It is never stored.")

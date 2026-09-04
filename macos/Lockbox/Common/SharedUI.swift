@@ -239,7 +239,7 @@ struct NewSecretMenuItems: View {
 }
 
 struct EmptyStateView: View {
-    let systemImage: String
+    let systemImage: String?
     let title: LocalizedStringKey
     let message: LocalizedStringKey
     var iconSize: CGFloat = 28
@@ -248,10 +248,14 @@ struct EmptyStateView: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: systemImage)
-                .font(.system(size: iconSize, weight: .light))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.tertiary)
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.system(size: iconSize, weight: .light))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.tertiary)
+            } else {
+                SealMark(width: iconSize * 2.4, opacity: 0.4)
+            }
             Text(title)
                 .font(.headline)
             Text(message)

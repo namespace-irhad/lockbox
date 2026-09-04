@@ -163,13 +163,7 @@ struct SecretEditorView: View {
             .padding(.horizontal, 24)
             .padding(.top, 24)
             .padding(.bottom, 16)
-            .background(
-                LinearGradient(
-                    colors: [editor.draft.secretType.tint.opacity(0.06), .clear],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            )
+            .background(DitheredGradient(tint: editor.draft.secretType.tint))
 
             Divider()
 

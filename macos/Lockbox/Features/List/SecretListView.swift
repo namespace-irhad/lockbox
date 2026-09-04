@@ -278,7 +278,7 @@ struct SecretListView: View {
                 )
             case .all:
                 EmptyStateView(
-                    systemImage: "lock.shield",
+                    systemImage: nil,
                     title: "No secrets",
                     message: "Create one with ⌘N.",
                     iconSize: 34,
