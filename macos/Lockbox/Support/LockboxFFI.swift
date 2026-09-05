@@ -611,6 +611,8 @@ public protocol VaultProtocol: AnyObject, Sendable {
     
     func saveSecret(draft: SecretDraft) throws  -> Secret
     
+    func searchSecretText(query: String) throws  -> [String]
+    
     func status() throws  -> VaultStatus
     
     func unarchiveSecret(id: String) throws 
@@ -864,6 +866,16 @@ open func saveSecret(draft: SecretDraft)throws  -> Secret  {
     uniffi_lockbox_ffi_fn_method_vault_save_secret(
             self.uniffiCloneHandle(),
         FfiConverterTypeSecretDraft_lower(draft),uniffiCallStatus
+    )
+})
+}
+    
+open func searchSecretText(query: String)throws  -> [String]  {
+    return try  FfiConverterSequenceString.lift(try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_method_vault_search_secret_text(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(query),uniffiCallStatus
     )
 })
 }
@@ -1760,6 +1772,31 @@ fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
+    typealias SwiftType = [String]
+
+    public static func write(_ value: [String], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterString.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [String] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [String]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterString.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeSecretField: FfiConverterRustBuffer {
     typealias SwiftType = [SecretField]
 
@@ -1919,6 +1956,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_lockbox_ffi_checksum_method_vault_save_secret() != 60073) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_lockbox_ffi_checksum_method_vault_search_secret_text() != 55571) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_lockbox_ffi_checksum_method_vault_status() != 37316) {

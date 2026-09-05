@@ -358,6 +358,11 @@ RustBuffer uniffi_lockbox_ffi_fn_method_vault_restore_version(uint64_t ptr, Rust
 RustBuffer uniffi_lockbox_ffi_fn_method_vault_save_secret(uint64_t ptr, RustBuffer draft, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_SEARCH_SECRET_TEXT
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_SEARCH_SECRET_TEXT
+RustBuffer uniffi_lockbox_ffi_fn_method_vault_search_secret_text(uint64_t ptr, RustBuffer query, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_STATUS
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_METHOD_VAULT_STATUS
 RustBuffer uniffi_lockbox_ffi_fn_method_vault_status(uint64_t ptr, RustCallStatus *_Nonnull out_status
@@ -771,6 +776,12 @@ uint16_t uniffi_lockbox_ffi_checksum_method_vault_restore_version(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_SAVE_SECRET
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_SAVE_SECRET
 uint16_t uniffi_lockbox_ffi_checksum_method_vault_save_secret(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_SEARCH_SECRET_TEXT
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_METHOD_VAULT_SEARCH_SECRET_TEXT
+uint16_t uniffi_lockbox_ffi_checksum_method_vault_search_secret_text(void
     
 );
 #endif

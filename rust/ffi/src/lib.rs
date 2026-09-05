@@ -385,6 +385,10 @@ impl Vault {
             .collect())
     }
 
+    pub fn search_secret_text(&self, query: String) -> Result<Vec<String>, VaultError> {
+        Ok(self.inner.lock().search_secret_text(&query)?)
+    }
+
     pub fn get_secret(&self, id: String) -> Result<Secret, VaultError> {
         Ok(self.inner.lock().get_secret(&id)?.into())
     }

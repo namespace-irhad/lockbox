@@ -254,6 +254,21 @@ impl VaultService {
         self.summaries(self.store.list_archived()?)
     }
 
+    pub fn search_secret_text(&self, query: &str) -> CoreResult<Vec<String>> {
+        let key = self.require_key()?;
+        let needle = query.trim().to_lowercase();
+        if needle.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut ids = Vec::new();
+        for record in self.store.list_all_secrets()? {
+            if matches_secret_text(key, &record, &needle)? {
+                ids.push(record.id);
+            }
+        }
+        Ok(ids)
+    }
+
     pub fn archive_secret(&self, id: &str) -> CoreResult<()> {
         self.require_key()?;
         self.store.archive_secret(id, &now_iso())?;
@@ -689,6 +704,40 @@ fn decrypt_secret(key: &[u8; KEY_LEN], record: EncryptedSecretRecord) -> CoreRes
     })
 }
 
+fn contains_lowercased(haystack: &str, needle: &str) -> bool {
+    Zeroizing::new(haystack.to_lowercase()).contains(needle)
+}
+
+fn matches_secret_text(
+    key: &[u8; KEY_LEN],
+    record: &EncryptedSecretRecord,
+    needle: &str,
+) -> CoreResult<bool> {
+    let notes = Zeroizing::new(decrypt_opt(
+        key,
+        &record.encrypted_notes,
+        &aad_for(&record.id, "notes"),
+    )?);
+    if contains_lowercased(&notes, needle) {
+        return Ok(true);
+    }
+    let content = Zeroizing::new(decrypt_utf8(
+        key,
+        &record.encrypted_content,
+        &record.id,
+        "content",
+    )?);
+    let mut fields = decode_fields(&content)?;
+    let hit = fields
+        .iter()
+        .any(|field| contains_lowercased(&field.name, needle));
+    for field in &mut fields {
+        field.name.zeroize();
+        field.value.zeroize();
+    }
+    Ok(hit)
+}
+
 fn encrypt_utf8(key: &[u8; KEY_LEN], value: &str, aad: &str) -> CoreResult<Vec<u8>> {
     Ok(encrypt(key, value.as_bytes(), aad.as_bytes())?)
 }
@@ -839,6 +888,58 @@ mod tests {
             vault.list_versions(&saved.id).unwrap()[0].notes,
             "rotate quarterly"
         );
+    }
+
+    #[test]
+    fn search_matches_notes_and_field_names_but_not_values() {
+        let (_dir, mut vault) = open_temp();
+        vault.create("super-secret-password").unwrap();
+        let noted = vault
+            .save_secret(SecretDraft {
+                title: "Alpha".into(),
+                notes: "Rotate before the Audit".into(),
+                ..sample_draft()
+            })
+            .unwrap();
+        let named = vault
+            .save_secret(SecretDraft {
+                title: "Beta".into(),
+                fields: vec![SecretField {
+                    name: "Webhook Signing Secret".into(),
+                    value: "whsec_zzz".into(),
+                    hidden: true,
+                }],
+                ..sample_draft()
+            })
+            .unwrap();
+
+        assert_eq!(
+            vault.search_secret_text("audit").unwrap(),
+            vec![noted.id.clone()]
+        );
+        assert_eq!(
+            vault.search_secret_text("AUDIT").unwrap(),
+            vec![noted.id.clone()]
+        );
+        assert_eq!(
+            vault.search_secret_text("webhook").unwrap(),
+            vec![named.id.clone()]
+        );
+        assert_eq!(
+            vault.search_secret_text("WeBhOoK").unwrap(),
+            vec![named.id.clone()]
+        );
+        assert!(vault.search_secret_text("whsec_zzz").unwrap().is_empty());
+        assert!(vault.search_secret_text("sk_live_123").unwrap().is_empty());
+        assert!(vault.search_secret_text("   ").unwrap().is_empty());
+
+        vault.archive_secret(&named.id).unwrap();
+        vault.delete_secret(&noted.id).unwrap();
+        assert_eq!(vault.search_secret_text("audit").unwrap(), vec![noted.id]);
+        assert_eq!(vault.search_secret_text("webhook").unwrap(), vec![named.id]);
+
+        vault.lock();
+        assert!(vault.search_secret_text("audit").is_err());
     }
 
     #[test]
