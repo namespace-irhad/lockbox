@@ -85,8 +85,8 @@ struct SecretListView: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(.tertiary)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
                     .rotationEffect(.degrees(collapsedFolders.contains(name) ? 0 : 90))
                     .frame(width: 10)
                 Image(systemName: "folder.fill")
@@ -97,8 +97,8 @@ struct SecretListView: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 Text("\(count)")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
             .padding(.vertical, 2)
@@ -116,22 +116,18 @@ struct SecretListView: View {
         .folderDropTarget(name, library: library, highlighted: $dropTargetFolder)
     }
 
-    private func expiryHint(_ secret: SecretSummary) -> (text: String, tint: Color?)? {
-        guard let days = SecretLibraryStore.daysUntilExpiry(secret) else { return nil }
-        if days <= 0 {
-            return (String(localized: "Expired"), Theme.production)
+    private func subtitle(_ secret: SecretSummary) -> (text: String, tint: Color?) {
+        if let hint = ExpiryHint(expiresAt: secret.expiresAt) {
+            return (hint.text, hint.tint)
         }
-        if days <= SecretLibraryStore.expiryWarningDays {
-            return (String(localized: "Expires in \(days) days"), Theme.staging)
-        }
-        return nil
+        return (DisplayDate.relative(secret.updatedAt), nil)
     }
 
     private func row(_ secret: SecretSummary) -> some View {
         SecretRow(
             secret: secret,
             isFavorite: library.isFavorite(secret.id),
-            subtitle: expiryHint(secret)
+            subtitle: subtitle(secret)
         )
             .draggable(secret.id)
             .tag(secret.id)
@@ -210,7 +206,7 @@ struct SecretListView: View {
     }
 
     private func archiveRow(_ secret: SecretSummary) -> some View {
-        SecretRow(secret: secret, subtitle: expiryHint(secret))
+        SecretRow(secret: secret, subtitle: subtitle(secret))
             .tag(secret.id)
             .listRowSeparator(.hidden)
             .contextMenu {
@@ -224,7 +220,12 @@ struct SecretListView: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        if !library.searchQuery.isEmpty {
+        if library.isDeepSearching {
+            EmptyStateView(
+                systemImage: "magnifyingglass",
+                title: "Searching…"
+            )
+        } else if !library.searchQuery.isEmpty {
             EmptyStateView(
                 systemImage: "magnifyingglass",
                 title: "No matches for “\(library.searchQuery)”",
@@ -249,9 +250,11 @@ struct SecretListView: View {
             case .folder:
                 EmptyStateView(
                     systemImage: "folder",
-                    title: "Empty folder",
+                    title: "No secrets in this folder",
                     message: "Create one with ⌘N.",
-                    iconSize: 24
+                    iconSize: 24,
+                    buttonTitle: "New Secret",
+                    action: { appState.newSecret() }
                 )
             case .favorites:
                 EmptyStateView(
@@ -271,7 +274,6 @@ struct SecretListView: View {
                 EmptyStateView(
                     systemImage: type.symbol,
                     title: "No \(type.label.lowercased()) yet",
-                    message: "They will show up here once you add one.",
                     iconSize: 28,
                     buttonTitle: "Add \(type.singular)",
                     action: { appState.newSecret(type: type) }
@@ -293,18 +295,18 @@ struct SecretListView: View {
 private struct SecretRow: View {
     let secret: SecretSummary
     var isFavorite = false
-    var subtitle: (text: String, tint: Color?)?
+    let subtitle: (text: String, tint: Color?)
 
     var body: some View {
         HStack(spacing: 9) {
-            MonogramTile(title: secret.title, type: secret.secretType, side: 28)
+            SecretTypeTile(type: secret.secretType, side: 28)
             VStack(alignment: .leading, spacing: 1) {
                 Text(secret.title)
                     .lineLimit(1)
-                Text(subtitle?.text ?? secret.secretType.singular)
+                Text(subtitle.text)
                     .font(.caption)
                     .foregroundStyle(EmphasisStyle(
-                        standard: subtitle?.tint ?? Color.secondary,
+                        standard: subtitle.tint ?? Color.secondary,
                         emphasized: Color.white.opacity(0.85)
                     ))
                     .lineLimit(1)
@@ -318,7 +320,9 @@ private struct SecretRow: View {
                         emphasized: Color.white.opacity(0.9)
                     ))
             }
-            EnvBadge(environment: secret.environment)
+            if secret.environment != .development {
+                EnvBadge(environment: secret.environment)
+            }
         }
         .padding(.vertical, 3)
     }

@@ -49,6 +49,8 @@ struct AuthView: View {
 
                 passwordField
 
+                LockNoticeText(notice: appState.lockNotice)
+
                 if isSetup {
                     confirmField
                     PasswordStrengthMeter(password: password)
@@ -143,6 +145,7 @@ struct AuthView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Unlock")
                     .help("Unlock with Touch ID")
                 }
                 if !isSetup {
@@ -181,7 +184,7 @@ struct AuthView: View {
     private var footer: some View {
         HStack(spacing: 10) {
             if !isSetup {
-                Button("Forgot password? Use recovery key") {
+                Button("Use Recovery Key…") {
                     appState.errorMessage = nil
                     security.activeSheet = .recoveryUnlock
                 }

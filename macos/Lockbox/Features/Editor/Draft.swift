@@ -12,6 +12,10 @@ struct Draft: Equatable {
 
     static let empty = Draft()
 
+    var primaryField: EditorField? {
+        fields.first { !$0.value.isEmpty }
+    }
+
     static func from(_ secret: Secret) -> Draft {
         Draft(
             title: secret.title,
@@ -23,6 +27,13 @@ struct Draft: Equatable {
             url: secret.url,
             expiresAt: secret.expiresAt
         )
+    }
+
+    mutating func changeType(to type: SecretType) {
+        if title == secretType.defaultTitle {
+            title = type.defaultTitle
+        }
+        secretType = type
     }
 
     func isDirty(against secret: Secret?) -> Bool {

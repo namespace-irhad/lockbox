@@ -19,10 +19,18 @@ final class SecretLibraryStore: ObservableObject {
     @Published var selectedId: String?
     @Published var selected: Secret?
     @Published var filter: SidebarFilter = .all
-    @Published var searchQuery = ""
+    @Published var searchQuery = "" {
+        didSet { refreshDeepMatches(for: searchQuery) }
+    }
     @Published var pendingFolders: [String] = []
     @Published var favoriteIds: Set<String>
+    @Published private var deepMatchIds: Set<String> = []
+    @Published private(set) var isDeepSearching = false
 
+    private static let deepSearchDelay = 0.15
+    private let deepSearchQueue = DispatchQueue(label: "ba.lockbox.deep-search", qos: .userInitiated)
+    private var deepSearchWork: DispatchWorkItem?
+    private var deepSearchGeneration = 0
     private var stashedSelectedId: String?
     private unowned let appState: AppState
 
@@ -52,15 +60,45 @@ final class SecretLibraryStore: ObservableObject {
 
     var visibleSecrets: [SecretSummary] {
         var items = items(for: filter)
-        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let query = Self.normalize(searchQuery)
         if !query.isEmpty {
             items = items.filter { secret in
-                secret.title.lowercased().contains(query)
+                deepMatchIds.contains(secret.id)
+                    || secret.title.lowercased().contains(query)
                     || secret.project.lowercased().contains(query)
                     || secret.secretType.singular.lowercased().contains(query)
             }
         }
         return items
+    }
+
+    private static func normalize(_ query: String) -> String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    private func refreshDeepMatches(for query: String) {
+        deepSearchWork?.cancel()
+        deepSearchGeneration &+= 1
+        let normalized = Self.normalize(query)
+        guard !normalized.isEmpty, let vault = try? appState.session.require() else {
+            deepMatchIds = []
+            isDeepSearching = false
+            return
+        }
+        isDeepSearching = true
+        let generation = deepSearchGeneration
+        let work = DispatchWorkItem { [weak self] in
+            let ids = try? vault.searchSecretText(query: normalized)
+            DispatchQueue.main.async {
+                guard let self, self.deepSearchGeneration == generation else { return }
+                if let ids {
+                    self.deepMatchIds = Set(ids)
+                }
+                self.isDeepSearching = false
+            }
+        }
+        deepSearchWork = work
+        deepSearchQueue.asyncAfter(deadline: .now() + Self.deepSearchDelay, execute: work)
     }
 
     var folders: [String] {
@@ -95,7 +133,7 @@ final class SecretLibraryStore: ObservableObject {
     }
 
     func quickMatches(_ query: String) -> [SecretSummary] {
-        let trimmed = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let trimmed = Self.normalize(query)
         guard !trimmed.isEmpty else {
             return Array(secrets.prefix(8))
         }
@@ -111,15 +149,13 @@ final class SecretLibraryStore: ObservableObject {
 
     static let expiryWarningDays = 14
 
-    static func daysUntilExpiry(_ secret: SecretSummary) -> Int? {
-        guard let expires = secret.expiresAt, let date = DisplayDate.parse(expires) else {
-            return nil
-        }
+    static func daysUntilExpiry(_ expiresAt: String?) -> Int? {
+        guard let expires = expiresAt, let date = DisplayDate.parse(expires) else { return nil }
         return Int((date.timeIntervalSinceNow / 86_400).rounded(.up))
     }
 
     static func isExpiringSoon(_ secret: SecretSummary) -> Bool {
-        guard let days = daysUntilExpiry(secret) else { return false }
+        guard let days = daysUntilExpiry(secret.expiresAt) else { return false }
         return days <= expiryWarningDays
     }
 
@@ -136,10 +172,12 @@ final class SecretLibraryStore: ObservableObject {
 
     func stashSessionState() {
         stashedSelectedId = selectedId
+        refreshDeepMatches(for: "")
     }
 
     func restoreSessionState() {
         defer { stashedSelectedId = nil }
+        refreshDeepMatches(for: searchQuery)
         if let id = stashedSelectedId, secrets.contains(where: { $0.id == id }) {
             applySelect(id)
         }

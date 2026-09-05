@@ -23,3 +23,15 @@ struct DitheredGlow: View {
             .colorEffect(ShaderLibrary.ditherGradient(.float(cell), .float(strength)))
     }
 }
+
+struct DitheredRule: View {
+    let tint: Color
+    var strength = 0.22
+
+    var body: some View {
+        LinearGradient(colors: [tint.opacity(0.6), tint.opacity(0.1)], startPoint: .top, endPoint: .bottom)
+            .colorEffect(ShaderLibrary.ditherGradient(.float(1), .float(strength)))
+            .frame(height: 2)
+            .padding(.vertical, 2)
+    }
+}

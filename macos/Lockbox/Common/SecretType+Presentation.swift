@@ -21,6 +21,10 @@ extension SecretType {
         }
     }
 
+    var defaultTitle: String {
+        String(localized: "New \(singular.lowercased())")
+    }
+
     var cliName: String {
         switch self {
         case .apiKey: return "api-key"
@@ -80,7 +84,7 @@ extension SecretType {
         case .token: return "key.fill"
         case .sshKey: return "terminal.fill"
         case .envFile: return "doc.plaintext.fill"
-        case .secureItem: return "lock.fill"
+        case .secureItem: return "shield.fill"
         }
     }
 

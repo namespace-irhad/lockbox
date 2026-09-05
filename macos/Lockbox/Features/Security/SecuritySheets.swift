@@ -203,7 +203,7 @@ private struct PasswordSheet: View {
                 if !confirm.isEmpty, confirm != newPassword {
                     Text("Passwords do not match.")
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.production)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }

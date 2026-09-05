@@ -3,95 +3,90 @@ import SwiftUI
 struct EditorMetadataSection: View {
     @ObservedObject var editor: EditorStore
     @ObservedObject var library: SecretLibraryStore
-    @State private var showingExpiryPicker = false
-    @State private var pickedExpiry = Date()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            metadata
-            linkRow
+        HStack(spacing: 10) {
+            typePicker
+            environmentPicker
+            folderPicker
         }
+        .controlSize(.small)
     }
 
-    private var metadata: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 16) {
-                typeColumn
-                environmentColumn
-                folderColumn
-            }
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 16) {
-                    typeColumn
-                    environmentColumn
-                }
-                folderColumn
+    private var typePicker: some View {
+        Picker("Type", selection: Binding(
+            get: { editor.draft.secretType },
+            set: { editor.draft.changeType(to: $0) }
+        )) {
+            ForEach(SecretType.all, id: \.self) { type in
+                Text(type.singular).tag(type)
             }
         }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .fixedSize()
+        .help("Type")
     }
 
-    private var typeColumn: some View {
-        metaColumn("Type") {
-            Picker("Type", selection: $editor.draft.secretType) {
-                ForEach(SecretType.all, id: \.self) { type in
-                    Text(type.singular).tag(type)
+    private var environmentPicker: some View {
+        Picker("Environment", selection: $editor.draft.environment) {
+            ForEach([Environment.development, .staging, .production], id: \.self) { environment in
+                Label { Text(environment.label) } icon: { Image(nsImage: environment.menuDot) }
+                    .tag(environment)
+            }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .fixedSize()
+        .help("Environment")
+    }
+
+    private var folderPicker: some View {
+        HStack(spacing: 2) {
+            Picker("Folder", selection: $editor.draft.project) {
+                ForEach(folderOptions, id: \.self) { folder in
+                    Text(folder).tag(folder)
                 }
             }
             .pickerStyle(.menu)
             .labelsHidden()
             .fixedSize()
-        }
-    }
-
-    private var environmentColumn: some View {
-        metaColumn("Environment") {
-            Picker("Environment", selection: $editor.draft.environment) {
-                Text("Dev").tag(Environment.development)
-                Text("Staging").tag(Environment.staging)
-                Text("Prod").tag(Environment.production)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 180)
-        }
-    }
-
-    private var folderColumn: some View {
-        metaColumn("Folder") {
-            HStack(spacing: 2) {
-                Picker("Folder", selection: $editor.draft.project) {
-                    ForEach(folderOptions, id: \.self) { folder in
-                        Text(folder).tag(folder)
-                    }
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .fixedSize()
-                FieldIconButton(systemName: "plus", help: "New Folder…") {
-                    if let name = MacAlerts.promptText(
-                        title: String(localized: "New Folder"),
-                        message: String(localized: "Name the folder."),
-                        initial: ""
-                    ) {
-                        library.addFolder(name)
-                        editor.draft.project = name
-                    }
+            .help("Folder")
+            FieldIconButton(systemName: "plus", help: "New Folder…") {
+                if let name = MacAlerts.promptText(
+                    title: String(localized: "New Folder"),
+                    message: String(localized: "Name the folder."),
+                    initial: ""
+                ) {
+                    library.addFolder(name)
+                    editor.draft.project = name
                 }
             }
         }
     }
 
-    private var linkRow: some View {
-        HStack(alignment: .top, spacing: 16) {
-            metaColumn("URL") {
-                HStack(spacing: 2) {
-                    AdornedField {
-                        TextField("https://…", text: $editor.draft.url)
-                            .font(.system(.callout, design: .monospaced))
-                    } trailing: {
-                        EmptyView()
-                    }
-                    .frame(width: 260)
+    private var folderOptions: [String] {
+        var options = library.folders
+        if !options.contains(editor.draft.project) {
+            options.append(editor.draft.project)
+            options.sort { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        }
+        return options
+    }
+}
+
+struct EditorDetailRows: View {
+    @ObservedObject var editor: EditorStore
+    @State private var showingExpiryPicker = false
+    @State private var pickedExpiry = Date()
+
+    var body: some View {
+        HStack(spacing: 12) {
+            detailRow("URL") {
+                AdornedField {
+                    TextField("https://…", text: $editor.draft.url)
+                        .font(.system(.body, design: .monospaced))
+                } trailing: {
                     if let target = openableURL {
                         FieldIconButton(systemName: "arrow.up.right.square", help: "Open URL") {
                             NSWorkspace.shared.open(target)
@@ -99,27 +94,37 @@ struct EditorMetadataSection: View {
                     }
                 }
             }
-            metaColumn("Expires") {
-                Menu {
-                    Button("Never") { setExpiry(days: nil) }
-                    Divider()
-                    Button("In 30 days") { setExpiry(days: 30) }
-                    Button("In 60 days") { setExpiry(days: 60) }
-                    Button("In 90 days") { setExpiry(days: 90) }
-                    Button("In 1 year") { setExpiry(days: 365) }
-                    Divider()
-                    Button("Custom Date…") { openExpiryPicker() }
-                } label: {
-                    Text(expiryLabel)
-                }
-                .fixedSize()
-                .popover(isPresented: $showingExpiryPicker, arrowEdge: .bottom) {
-                    CalendarPicker(date: $pickedExpiry, minimum: Date())
-                        .padding(12)
-                        .onChange(of: pickedExpiry) { _, date in
-                            setExpiry(on: date)
-                        }
-                }
+            HStack(spacing: 8) {
+                Text("Expires")
+                    .foregroundStyle(.secondary)
+                expiryField
+            }
+            .fixedSize()
+        }
+    }
+
+    private var expiryField: some View {
+        AdornedField {
+            Text(expiryLabel)
+                .foregroundStyle(expiryTint)
+                .frame(minWidth: 88, alignment: .leading)
+        } trailing: {
+            MoreMenu(systemName: "chevron.down", help: "Expires") {
+                Button("Never") { setExpiry(days: nil) }
+                Divider()
+                Button("In 30 days") { setExpiry(days: 30) }
+                Button("In 60 days") { setExpiry(days: 60) }
+                Button("In 90 days") { setExpiry(days: 90) }
+                Button("In 1 year") { setExpiry(days: 365) }
+                Divider()
+                Button("Custom Date…") { openExpiryPicker() }
+            }
+            .popover(isPresented: $showingExpiryPicker, arrowEdge: .bottom) {
+                CalendarPicker(date: $pickedExpiry, minimum: Date())
+                    .padding(12)
+                    .onChange(of: pickedExpiry) { _, date in
+                        setExpiry(on: date)
+                    }
             }
         }
     }
@@ -139,6 +144,13 @@ struct EditorMetadataSection: View {
         return DisplayDate.parse(expires).map { date in
             date.formatted(date: .abbreviated, time: .omitted)
         } ?? expires
+    }
+
+    private var expiryTint: Color {
+        if let hint = ExpiryHint(expiresAt: editor.draft.expiresAt) {
+            return hint.tint
+        }
+        return editor.draft.expiresAt == nil ? .secondary : .primary
     }
 
     private func openExpiryPicker() {
@@ -163,22 +175,14 @@ struct EditorMetadataSection: View {
         )
     }
 
-    private var folderOptions: [String] {
-        var options = library.folders
-        if !options.contains(editor.draft.project) {
-            options.append(editor.draft.project)
-            options.sort { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
-        }
-        return options
-    }
-
-    private func metaColumn(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+    private func detailRow(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
+        HStack(spacing: 8) {
             Text(title)
-                .font(.caption.weight(.semibold))
-                .tracking(0.4)
                 .foregroundStyle(.secondary)
+                .padding(.leading, 8)
+                .frame(width: FieldLayout.nameColumnWidth, alignment: .leading)
             content()
+                .frame(maxWidth: .infinity)
         }
     }
 }

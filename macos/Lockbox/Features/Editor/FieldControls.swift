@@ -8,7 +8,7 @@ struct TOTPCodeRow: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let code = TOTP.code(config, at: context.date)
             let remaining = TOTP.secondsRemaining(config, at: context.date)
-            let tint: Color = remaining <= 3 ? .red : (remaining <= 7 ? .orange : .accentColor)
+            let tint: Color = remaining <= 3 ? Theme.production : (remaining <= 7 ? Theme.staging : .accentColor)
             HStack(spacing: 8) {
                 Image(systemName: "clock")
                     .font(.system(size: 11))
@@ -17,32 +17,28 @@ struct TOTPCodeRow: View {
                     .font(.system(.title3, design: .monospaced).weight(.medium))
                     .contentTransition(.numericText())
                     .animation(.spring(duration: 0.35, bounce: 0.15), value: code)
-                ZStack {
-                    Circle()
-                        .stroke(Color(nsColor: .quaternaryLabelColor), lineWidth: 2.5)
-                    Circle()
-                        .trim(from: 0, to: Double(remaining) / Double(config.period))
-                        .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .animation(.linear(duration: 1), value: remaining)
-                }
-                .frame(width: 16, height: 16)
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) { copy(at: context.date) }
+                    .help("Double-click to copy")
+                CountdownRing(fraction: Double(remaining) / Double(config.period), tint: tint)
                 Text("\(remaining)s")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(remaining <= 7 ? tint : .secondary)
                     .contentTransition(.numericText(countsDown: true))
                     .animation(.snappy, value: remaining)
                 CopyFlashButton(help: "Copy Code") {
-                    let graceNext = remaining < 5
-                    let fresh = graceNext
-                        ? TOTP.code(config, at: context.date.addingTimeInterval(Double(config.period)))
-                        : code
-                    onCopy(fresh, graceNext)
+                    copy(at: context.date)
                 }
                 Spacer()
             }
             .padding(.leading, FieldLayout.nameColumnWidth + 16)
         }
+    }
+
+    private func copy(at date: Date) {
+        let graceNext = TOTP.secondsRemaining(config, at: date) < 5
+        let at = graceNext ? date.addingTimeInterval(Double(config.period)) : date
+        onCopy(TOTP.code(config, at: at), graceNext)
     }
 
     private func formatted(_ code: String) -> String {
@@ -51,11 +47,30 @@ struct TOTPCodeRow: View {
     }
 }
 
+struct CountdownRing: View {
+    let fraction: Double
+    let tint: Color
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(Color(nsColor: .quaternaryLabelColor), lineWidth: 2.5)
+            Circle()
+                .trim(from: 0, to: fraction)
+                .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.linear(duration: 1), value: fraction)
+        }
+        .frame(width: 16, height: 16)
+    }
+}
+
 struct SecretFieldRow: View {
     @Binding var field: EditorField
     let revealed: Bool
     var holdReveal = false
     let copied: Bool
+    let countdown: ClipboardService.Countdown?
     let onToggleReveal: () -> Void
     let onCopy: () -> Void
     let onExpand: () -> Void
@@ -77,6 +92,10 @@ struct SecretFieldRow: View {
 
     private var showsColoredValue: Bool {
         field.hidden && !valueFocused && !field.value.isEmpty
+    }
+
+    private var showsSecondaryControls: Bool {
+        hovering || valueFocused || showingGenerator
     }
 
     @ViewBuilder
@@ -169,8 +188,10 @@ struct SecretFieldRow: View {
                             revealed: effectiveRevealed,
                             action: onToggleReveal
                         )
+                        .opacity(showsSecondaryControls ? 1 : 0)
+                        .allowsHitTesting(showsSecondaryControls)
                     }
-                    CopyIconButton(copied: copied, action: onCopy)
+                    CopyIconButton(copied: copied, countdown: countdown, action: onCopy)
                     MoreMenu {
                         fieldMenuItems
                     }
@@ -183,10 +204,10 @@ struct SecretFieldRow: View {
                             onCopy: onCopyText
                         )
                     }
+                    .opacity(showsSecondaryControls ? 1 : 0)
+                    .allowsHitTesting(showsSecondaryControls)
                 }
-                .opacity(hovering || showingGenerator ? 1 : 0)
-                .allowsHitTesting(hovering || showingGenerator)
-                .animation(.easeOut(duration: 0.13), value: hovering)
+                .animation(.easeOut(duration: 0.13), value: showsSecondaryControls)
             }
             .frame(maxWidth: .infinity)
 
@@ -245,9 +266,9 @@ struct PasswordGeneratorPopover: View {
     }
 
     private var entropyTint: Color {
-        if entropyBits < 64 { return .red }
-        if entropyBits < 96 { return .orange }
-        return .green
+        if entropyBits < 64 { return Theme.production }
+        if entropyBits < 96 { return Theme.staging }
+        return Theme.success
     }
 
     var body: some View {
@@ -255,11 +276,13 @@ struct PasswordGeneratorPopover: View {
             HStack(alignment: .top, spacing: 6) {
                 Text(password)
                     .font(.system(.body, design: .monospaced))
-                    .textSelection(.enabled)
                     .lineLimit(3)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentTransition(.opacity)
                     .animation(.spring(duration: 0.35, bounce: 0.15), value: password)
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) { onCopy(password) }
+                    .help("Double-click to copy")
                 CopyFlashButton(help: "Copy") {
                     onCopy(password)
                 }
@@ -345,18 +368,20 @@ enum SecretMask {
 struct AdornedField<Field: View, Trailing: View>: View {
     @ViewBuilder var field: () -> Field
     @ViewBuilder var trailing: () -> Trailing
+    @FocusState private var focused: Bool
 
     var body: some View {
         HStack(spacing: 0) {
             field()
                 .textFieldStyle(.plain)
+                .focused($focused)
                 .padding(.leading, 8)
                 .padding(.trailing, 4)
                 .padding(.vertical, 5)
             trailing()
                 .padding(.trailing, 4)
         }
-        .bezel(cornerRadius: 6)
+        .bezel(cornerRadius: 6, focused: focused)
     }
 }
 
@@ -364,6 +389,7 @@ struct MoreMenu<Content: View>: View {
     var systemName = "ellipsis"
     var iconSize: CGFloat = 11
     var side: CGFloat = 22
+    var help: LocalizedStringKey = "More"
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -380,7 +406,8 @@ struct MoreMenu<Content: View>: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("More")
+        .help(help)
+        .accessibilityLabel(Text(help))
     }
 }
 
@@ -400,14 +427,28 @@ struct RevealToggleButton: View {
 struct CopyIconButton: View {
     let copied: Bool
     var help: LocalizedStringKey = "Copy"
+    var countdown: ClipboardService.Countdown?
     let action: () -> Void
 
     var body: some View {
-        FieldIconButton(
-            systemName: copied ? "checkmark" : "square.on.square",
-            help: help,
-            action: action
-        )
+        if let countdown {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let remaining = max(countdown.clearsAt.timeIntervalSince(context.date), 0)
+                FieldIconButton(
+                    systemName: "checkmark",
+                    help: help,
+                    ring: remaining / countdown.total,
+                    action: action
+                )
+                .accessibilityValue(Text("Clears in \(Int(remaining.rounded(.up)))s"))
+            }
+        } else {
+            FieldIconButton(
+                systemName: copied ? "checkmark" : "square.on.square",
+                help: help,
+                action: action
+            )
+        }
     }
 }
 
@@ -430,20 +471,27 @@ struct CopyFlashButton: View {
 struct FieldIconButton: View {
     let systemName: String
     let help: LocalizedStringKey
+    var ring: Double?
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 11, weight: .medium))
-                .symbolRenderingMode(.monochrome)
-                .foregroundStyle(hovering ? Color.primary : Color.secondary)
-                .frame(width: 22, height: 22)
-                .contentShape(Rectangle())
+            ZStack {
+                if let ring {
+                    CountdownRing(fraction: ring, tint: .accentColor)
+                }
+                Image(systemName: systemName)
+                    .font(ring == nil ? .system(size: 12, weight: .medium) : .system(size: 7, weight: .bold))
+                    .symbolRenderingMode(.monochrome)
+                    .foregroundStyle(hovering ? Color.primary : Color.secondary)
+            }
+            .frame(width: 22, height: 22)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(help)
+        .accessibilityLabel(Text(help))
         .onHover { hovering = $0 }
     }
 }

@@ -88,7 +88,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func dockLockVault() {
-        appState.forceLock(reason: .screenLock)
+        NSApp.activate(ignoringOtherApps: true)
+        appState.lock()
     }
 
     private func makeMainMenu() -> NSMenu {
@@ -177,6 +178,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func editMenu() -> NSMenu {
         let menu = NSMenu(title: String(localized: "Edit"))
+        menu.delegate = self
         menu.addItem(withTitle: String(localized: "Undo"), action: Selector(("undo:")), keyEquivalent: "z")
         menu.addItem(withTitle: String(localized: "Redo"), action: Selector(("redo:")), keyEquivalent: "Z")
         menu.addItem(.separator())
@@ -225,6 +227,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             modifiers: [.command, .control]
         )
         return menu
+    }
+}
+
+extension AppDelegate: NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.items.first { $0.action == #selector(NSText.copy(_:)) }?.title = String(localized: "Copy")
     }
 }
 

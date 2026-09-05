@@ -54,7 +54,7 @@ struct LargeTypeSheet: View {
                             .foregroundStyle(SecretGlyphs.color(for: character) ?? .primary)
                         Text("\(index + 1)")
                             .font(.caption2.monospacedDigit())
-                            .foregroundStyle(.quaternary)
+                            .foregroundStyle(.tertiary)
                     }
                     .frame(minWidth: 40, minHeight: 52)
                     .background(

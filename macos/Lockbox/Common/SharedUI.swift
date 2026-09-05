@@ -23,6 +23,14 @@ extension View {
         )
     }
 
+    func paletteChrome() -> some View {
+        background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.5), lineWidth: 1)
+            )
+    }
+
     func folderDropTarget(
         _ name: String,
         library: SecretLibraryStore,
@@ -42,7 +50,6 @@ extension View {
 
 struct CopyToastView: View {
     let toast: ClipboardService.Toast
-    @State private var remaining: CGFloat = 1
 
     private var message: String {
         if let label = toast.label, !label.isEmpty {
@@ -54,7 +61,7 @@ struct CopyToastView: View {
     var body: some View {
         HStack(spacing: 7) {
             Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+                .foregroundStyle(Theme.success)
             Text(message)
                 .fontWeight(.medium)
             if toast.clearSeconds > 0 {
@@ -68,26 +75,10 @@ struct CopyToastView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .background(.regularMaterial, in: Capsule())
-        .overlay(alignment: .bottom) {
-            if toast.clearSeconds > 0 {
-                Rectangle()
-                    .fill(Color.accentColor.opacity(0.55))
-                    .frame(height: 2)
-                    .scaleEffect(x: remaining, y: 1, anchor: .leading)
-                    .padding(.horizontal, 14)
-            }
-        }
-        .clipShape(Capsule())
         .overlay(
             Capsule().strokeBorder(Color(nsColor: .separatorColor).opacity(0.5), lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
-        .onAppear {
-            guard toast.clearSeconds > 0 else { return }
-            withAnimation(.linear(duration: Double(toast.clearSeconds))) {
-                remaining = 0
-            }
-        }
     }
 }
 
@@ -97,7 +88,20 @@ struct ErrorText: View {
     var body: some View {
         Label(message, systemImage: "exclamationmark.triangle.fill")
             .font(.callout)
-            .foregroundStyle(.red)
+            .foregroundStyle(Theme.production)
+    }
+}
+
+struct LockNoticeText: View {
+    let notice: String?
+
+    var body: some View {
+        if let notice {
+            Text(notice)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
     }
 }
 
@@ -163,29 +167,20 @@ struct SecretTypeTile: View {
     }
 }
 
-struct MonogramTile: View {
-    let title: String
-    let type: SecretType
-    let side: CGFloat
-    var inverted = false
+struct ExpiryHint {
+    let text: String
+    let tint: Color
 
-    private var initials: String {
-        let trimmed = title.trimmingCharacters(in: .whitespaces)
-        let words = trimmed.split(separator: " ").prefix(2)
-        if words.count >= 2 {
-            return words.compactMap { $0.first.map(String.init) }.joined().uppercased()
-        }
-        return String(trimmed.prefix(2)).uppercased()
-    }
-
-    var body: some View {
-        if initials.isEmpty {
-            SecretTypeTile(type: type, side: side, inverted: inverted)
+    init?(expiresAt: String?) {
+        guard let days = SecretLibraryStore.daysUntilExpiry(expiresAt) else { return nil }
+        if days <= 0 {
+            text = String(localized: "Expired")
+            tint = Theme.production
+        } else if days <= SecretLibraryStore.expiryWarningDays {
+            text = String(localized: "Expires in \(days) days")
+            tint = Theme.staging
         } else {
-            TileShell(type: type, side: side, inverted: inverted) {
-                Text(initials)
-                    .font(.system(size: side * 0.36, weight: .semibold, design: .rounded))
-            }
+            return nil
         }
     }
 }
@@ -196,14 +191,12 @@ struct PaletteRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            MonogramTile(
-                title: secret.title,
-                type: secret.secretType,
-                side: 22,
-                inverted: isHighlighted
-            )
+            SecretTypeTile(type: secret.secretType, side: 22, inverted: isHighlighted)
             Text(secret.title)
                 .lineLimit(1)
+            Circle()
+                .fill(isHighlighted ? Color.white.opacity(0.85) : secret.environment.tint)
+                .frame(width: 6, height: 6)
             Spacer(minLength: 8)
             Text(secret.project)
                 .font(.caption)
@@ -215,9 +208,11 @@ struct PaletteRow: View {
         .foregroundStyle(isHighlighted ? Color.white : Color.primary)
         .background(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(isHighlighted ? Color.accentColor : Color.clear)
+                .fill(isHighlighted ? Color(nsColor: .selectedContentBackgroundColor) : Color.clear)
         )
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: "\(secret.title), \(secret.secretType.singular), \(secret.environment.label), \(secret.project)"))
     }
 }
 
@@ -241,7 +236,7 @@ struct NewSecretMenuItems: View {
 struct EmptyStateView: View {
     let systemImage: String?
     let title: LocalizedStringKey
-    let message: LocalizedStringKey
+    var message: LocalizedStringKey?
     var iconSize: CGFloat = 28
     var markWidth: CGFloat = 80
     var buttonTitle: LocalizedStringKey?
@@ -260,11 +255,13 @@ struct EmptyStateView: View {
             Text(title)
                 .font(.headline)
                 .multilineTextAlignment(.center)
-            Text(message)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 260)
+            if let message {
+                Text(message)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 260)
+            }
             if let buttonTitle, let action {
                 Button(buttonTitle, action: action)
                     .buttonStyle(.borderedProminent)

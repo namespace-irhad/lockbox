@@ -96,6 +96,26 @@ import Testing
         #expect(sshDraft.fields[0].name == "key")
     }
 
+    @Test func changeTypeRenamesOnlyDefaultTitle() {
+        var fresh = Draft(title: SecretType.secureItem.defaultTitle, secretType: .secureItem)
+        fresh.changeType(to: .token)
+        #expect(fresh.title == SecretType.token.defaultTitle)
+        #expect(fresh.secretType == .token)
+
+        var named = Draft(title: "Stripe", secretType: .secureItem)
+        named.changeType(to: .token)
+        #expect(named.title == "Stripe")
+    }
+
+    @Test func primaryFieldSkipsEmptyValues() {
+        let draft = Draft(fields: [
+            EditorField(name: "user", value: "", hidden: false),
+            EditorField(name: "pass", value: "s3cret", hidden: true),
+        ])
+        #expect(draft.primaryField?.name == "pass")
+        #expect(Draft().primaryField == nil)
+    }
+
     @Test func bodyHidden() {
         var empty = Draft()
         #expect(empty.bodyHidden == true)

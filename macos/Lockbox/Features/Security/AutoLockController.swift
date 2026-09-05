@@ -9,6 +9,10 @@ final class AutoLockController {
     static let timeoutKey = "autoLockSeconds"
     static let defaultTimeout = 300
 
+    static var timeoutSeconds: Int {
+        UserDefaults.standard.object(forKey: timeoutKey) as? Int ?? defaultTimeout
+    }
+
     var onLockRequested: ((LockReason) -> Void)?
 
     private var timer: Timer?
@@ -82,8 +86,7 @@ final class AutoLockController {
 
     private func tick() {
         guard armed else { return }
-        let timeout = UserDefaults.standard.object(forKey: Self.timeoutKey) as? Int
-            ?? Self.defaultTimeout
+        let timeout = Self.timeoutSeconds
         guard timeout > 0 else { return }
         if Date().timeIntervalSince(lastActivity) >= TimeInterval(timeout) {
             onLockRequested?(.idle)

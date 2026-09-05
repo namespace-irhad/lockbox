@@ -61,6 +61,8 @@
 		A10000000000000000000047 /* SealMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000047 /* SealMark.swift */; };
 		A10000000000000000000048 /* DitheredGradient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000048 /* DitheredGradient.swift */; };
 		A10000000000000000000049 /* CalendarPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000049 /* CalendarPicker.swift */; };
+		A10000000000000000000050 /* SecretType+Presentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001F /* SecretType+Presentation.swift */; };
+		A10000000000000000000051 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000033 /* Theme.swift */; };
 		A10000000000000000000038 /* QuickOpenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000031 /* QuickOpenView.swift */; };
 		A10000000000000000000039 /* StatusItemController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000032 /* StatusItemController.swift */; };
 		A1000000000000000000003A /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000033 /* Theme.swift */; };
@@ -498,6 +500,8 @@
 				A1000000000000000000002D /* PasswordStrength.swift in Sources */,
 				A1000000000000000000002E /* DisplayDate.swift in Sources */,
 				A1000000000000000000002F /* LockboxFFI.swift in Sources */,
+				A10000000000000000000050 /* SecretType+Presentation.swift in Sources */,
+				A10000000000000000000051 /* Theme.swift in Sources */,
 				A10000000000000000000031 /* EnvFormatTests.swift in Sources */,
 				A10000000000000000000032 /* TOTPTests.swift in Sources */,
 				A10000000000000000000033 /* PasswordStrengthTests.swift in Sources */,
@@ -548,6 +552,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Lockbox/Lockbox.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
@@ -578,6 +583,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Lockbox/Lockbox.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;

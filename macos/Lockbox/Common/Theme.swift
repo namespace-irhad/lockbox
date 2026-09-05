@@ -27,6 +27,7 @@ enum Theme {
     static let secureItem = Color(light: rgb(70, 81, 178), dark: rgb(155, 165, 245))
     static let staging = Color(light: rgb(170, 100, 0), dark: rgb(255, 180, 84))
     static let production = Color(light: rgb(188, 36, 36), dark: rgb(255, 122, 110))
+    static let success = envFile
     static let digitGlyph = apiKey
     static let symbolGlyph = production
 }

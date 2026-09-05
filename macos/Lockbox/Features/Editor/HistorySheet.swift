@@ -60,7 +60,7 @@ struct HistorySheet: View {
                 Divider()
                 Text("Restoring keeps the current version in history. The last 10 versions are kept.")
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 10)
             }
@@ -153,29 +153,43 @@ struct HistorySheet: View {
     }
 
     private func row(_ version: SecretVersion, changes: String?) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "chevron.right")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(.tertiary)
-                .rotationEffect(.degrees(expanded.contains(version.version) ? 90 : 0))
-                .frame(width: 10)
-            SecretTypeTile(type: version.secretType, side: 26)
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
-                    Text(DisplayDate.relative(version.savedAt))
-                        .fontWeight(.medium)
-                    Text(DisplayDate.format(version.savedAt))
-                        .font(.caption)
+        let isExpanded = expanded.contains(version.version)
+        return HStack(spacing: 12) {
+            Button {
+                withAnimation(.snappy) {
+                    if !expanded.insert(version.version).inserted {
+                        expanded.remove(version.version)
+                    }
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .frame(width: 10)
+                    SecretTypeTile(type: version.secretType, side: 26)
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 6) {
+                            Text(DisplayDate.relative(version.savedAt))
+                                .fontWeight(.medium)
+                            Text(DisplayDate.format(version.savedAt))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        if let changes {
+                            Text("Changed: \(changes)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    Spacer()
                 }
-                if let changes {
-                    Text("Changed: \(changes)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
+                .contentShape(Rectangle())
             }
-            Spacer()
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isExpanded ? .isSelected : [])
             Button("Restore") {
                 appState.restoreVersion(version.version)
             }
@@ -183,14 +197,6 @@ struct HistorySheet: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            withAnimation(.snappy) {
-                if !expanded.insert(version.version).inserted {
-                    expanded.remove(version.version)
-                }
-            }
-        }
     }
 
     private func details(_ version: SecretVersion) -> some View {

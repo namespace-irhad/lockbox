@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 extension Environment {
@@ -28,9 +29,16 @@ extension Environment {
 
     var tint: Color {
         switch self {
-        case .development: return .secondary
+        case .development: return Theme.apiKey
         case .staging: return Theme.staging
         case .production: return Theme.production
         }
+    }
+
+    var menuDot: NSImage {
+        let dot = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil) ?? NSImage()
+        let configuration = NSImage.SymbolConfiguration(pointSize: 7, weight: .regular)
+            .applying(.init(paletteColors: [NSColor(tint)]))
+        return dot.withSymbolConfiguration(configuration) ?? dot
     }
 }

@@ -124,15 +124,17 @@ struct SecretEditorView: View {
     }
 
     private var emptyState: some View {
-        Image(systemName: "lock.rectangle.stack")
-            .font(.system(size: 46, weight: .light))
-            .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(.quaternary)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .contextMenu {
-                NewSecretMenuItems(appState: appState)
-            }
+        VStack(spacing: 10) {
+            SealMark(width: 80, opacity: 0.25)
+            Text("No Secret Selected")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .contextMenu {
+            NewSecretMenuItems(appState: appState)
+        }
     }
 
     private var editorContent: some View {
@@ -152,36 +154,38 @@ struct SecretEditorView: View {
                     action: { appState.unarchiveSecret() }
                 )
             }
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 12) {
                 if let errorMessage = appState.errorMessage {
                     ErrorText(message: errorMessage)
                 }
                 header
                 EditorMetadataSection(editor: editor, library: library)
+                    .padding(.leading, 50)
                     .disabled(isTrashed)
             }
             .padding(.horizontal, 24)
-            .padding(.top, 24)
-            .padding(.bottom, 16)
+            .padding(.top, 20)
+            .padding(.bottom, 14)
             .background(DitheredGradient(tint: editor.draft.secretType.tint))
 
             Divider()
 
             Group {
                 if usesTextEditor {
-                    bodyEditor
-                        .padding(.horizontal, 24)
-                        .padding(.top, 16)
-                    notesSection
-                        .padding(.horizontal, 24)
-                        .padding(.top, 12)
-                    timestamps
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 12)
+                    VStack(alignment: .leading, spacing: 16) {
+                        EditorDetailRows(editor: editor)
+                        bodyEditor
+                        DitheredRule(tint: editor.draft.secretType.tint)
+                        notesSection
+                        timestamps
+                    }
+                    .padding(24)
+                    .frame(maxHeight: .infinity, alignment: .top)
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 20) {
                             fieldsSection
+                            DitheredRule(tint: editor.draft.secretType.tint)
                             notesSection
                             timestamps
                         }
@@ -222,14 +226,6 @@ struct SecretEditorView: View {
                 .font(.title2.weight(.semibold))
                 .focused($titleFocused)
                 .disabled(isTrashed)
-            if editor.isDirty {
-                Text("Edited")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.orange)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(Color.orange.opacity(0.14)))
-            }
 
             Spacer(minLength: 12)
 
@@ -243,6 +239,12 @@ struct SecretEditorView: View {
             .buttonStyle(.bordered)
             .disabled(!editor.canCopyAll)
             .help("Copy the whole secret")
+
+            Button("Discard") { appState.discardChanges() }
+                .buttonStyle(.bordered)
+                .disabled(isTrashed || !editor.isDirty)
+
+            saveButton
 
             MoreMenu(systemName: "ellipsis.circle", iconSize: 16, side: 28) {
                 if isTrashed {
@@ -269,14 +271,6 @@ struct SecretEditorView: View {
                         Label("Move to Trash", systemImage: "trash")
                     }
                 }
-            }
-
-            if !isTrashed, editor.isDirty {
-                Button("Save") {
-                    appState.saveCurrentDraft()
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
     }
@@ -309,7 +303,7 @@ struct SecretEditorView: View {
             if let selected = library.selected {
                 Text("Created \(DisplayDate.format(selected.createdAt))  ·  Updated \(DisplayDate.format(selected.updatedAt))")
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -352,57 +346,88 @@ struct SecretEditorView: View {
     private var bodyEditor: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionHeader(editor.draft.secretType.bodyLabel) {
-                FieldIconButton(
-                    systemName: editor.draft.bodyHidden ? "lock.fill" : "lock.open",
-                    help: editor.draft.bodyHidden ? "Hidden by default" : "Visible by default"
-                ) {
-                    editor.draft.bodyHidden.toggle()
+                MoreMenu {
+                    Toggle("Hidden by default", isOn: $editor.draft.bodyHidden)
                 }
-                if editor.draft.bodyHidden {
-                    RevealToggleButton(revealed: bodyRevealed, action: toggleBodyReveal)
-                }
-                CopyIconButton(copied: bodyCopied, action: copyBody)
             }
 
             Group {
                 if bodyMasked {
-                    ScrollView {
-                        Text(maskedBody)
-                            .font(.system(.body, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                            .lineSpacing(2)
-                            .padding(.horizontal, 4)
-                            .background(
-                                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .fill(
-                                        bodyCopied
-                                            ? Color(nsColor: .selectedTextBackgroundColor)
-                                            : .clear
-                                    )
-                            )
-                            .animation(.easeOut(duration: 0.2), value: bodyCopied)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 13)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture(count: 2, perform: copyBody)
-                    .help("Double-click to copy · eye to reveal")
-                    .transition(.opacity)
+                    Text(maskedBody)
+                        .font(.system(.body, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .lineSpacing(2)
+                        .lineLimit(8)
+                        .padding(.horizontal, 4)
+                        .background(
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .fill(
+                                    bodyCopied
+                                        ? Color(nsColor: .selectedTextBackgroundColor)
+                                        : .clear
+                                )
+                        )
+                        .animation(.easeOut(duration: 0.2), value: bodyCopied)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 13)
+                        .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+                        .contentShape(Rectangle())
+                        .onTapGesture(count: 2, perform: copyBody)
+                        .help("Double-click to copy · eye to reveal")
+                        .transition(.opacity)
                 } else {
                     MonospacedTextEditor(
                         text: $editor.draft.body,
                         placeholder: editor.draft.secretType.bodyPlaceholder,
                         focus: $bodyFocused
                     )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(minHeight: 220)
                     .transition(.opacity)
                 }
             }
             .animation(.easeInOut(duration: 0.15), value: bodyMasked)
+            .overlay(alignment: .topTrailing) {
+                bodyControls.padding(6)
+            }
             .bezel()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .frame(minHeight: 220)
         }
+    }
+
+    private var canSave: Bool {
+        !isTrashed && editor.isDirty && !editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    @ViewBuilder
+    private var saveButton: some View {
+        let button = Button("Save") { appState.saveCurrentDraft() }.disabled(!canSave)
+        if canSave {
+            button.buttonStyle(.borderedProminent)
+        } else {
+            button.buttonStyle(.bordered)
+        }
+    }
+
+    private var bodyControls: some View {
+        HStack(spacing: 0) {
+            if editor.isDirty {
+                Button("Discard") { appState.discardChanges() }
+                    .buttonStyle(.plain)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+            } else {
+                if editor.draft.bodyHidden {
+                    RevealToggleButton(revealed: bodyRevealed, action: toggleBodyReveal)
+                }
+                CopyIconButton(copied: bodyCopied, action: copyBody)
+            }
+        }
+        .background(
+            Color(nsColor: .textBackgroundColor).opacity(0.85),
+            in: RoundedRectangle(cornerRadius: 5, style: .continuous)
+        )
     }
 
     private func toggleBodyReveal() {
@@ -436,6 +461,7 @@ struct SecretEditorView: View {
             }
 
             VStack(spacing: 8) {
+                EditorDetailRows(editor: editor)
                 ForEach($editor.draft.fields) { $field in
                     VStack(spacing: 4) {
                         SecretFieldRow(
@@ -443,6 +469,7 @@ struct SecretEditorView: View {
                             revealed: revealedFieldId == field.id,
                             holdReveal: optionHeld,
                             copied: clipboard.copiedFieldId == field.id,
+                            countdown: clipboard.countdown(for: .field(field.id)),
                             onToggleReveal: { toggleReveal(field.id) },
                             onCopy: { appState.copyField(field) },
                             onExpand: { expandedFieldId = field.id },

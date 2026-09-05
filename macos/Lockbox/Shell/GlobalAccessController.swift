@@ -53,7 +53,7 @@ private final class GlobalHotKey {
     }
 }
 
-private final class KeyablePanel: NSPanel {
+final class KeyablePanel: NSPanel {
     var onCancel: (() -> Void)?
 
     override var canBecomeKey: Bool { true }
@@ -209,11 +209,7 @@ private struct QuickAccessView: View {
             }
         }
         .frame(width: 560)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.5), lineWidth: 1)
-        )
+        .paletteChrome()
         .onExitCommand(perform: onDismiss)
         .onChange(of: security.stage) { _, stage in
             if stage == .unlocked {
@@ -288,11 +284,14 @@ private struct QuickAccessView: View {
                 Divider()
                 VStack(spacing: 2) {
                     ForEach(Array(matches.enumerated()), id: \.element.id) { index, secret in
-                        PaletteRow(secret: secret, isHighlighted: index == highlighted)
-                            .onTapGesture {
-                                appState.copyPrimary(id: secret.id)
-                                onDismiss()
-                            }
+                        Button {
+                            appState.copyPrimary(id: secret.id)
+                            onDismiss()
+                        } label: {
+                            PaletteRow(secret: secret, isHighlighted: index == highlighted)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(index == highlighted ? .isSelected : [])
                     }
                 }
                 .padding(8)

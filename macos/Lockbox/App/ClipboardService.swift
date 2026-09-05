@@ -1,7 +1,7 @@
 import AppKit
 
 final class ClipboardService: ObservableObject {
-    enum Mark {
+    enum Mark: Equatable {
         case none
         case field(UUID)
         case all
@@ -12,6 +12,12 @@ final class ClipboardService: ObservableObject {
         let clearSeconds: Int
     }
 
+    struct Countdown: Equatable {
+        let mark: Mark
+        let clearsAt: Date
+        let total: TimeInterval
+    }
+
     static let clearSecondsKey = "clipboardClearSeconds"
     static let defaultClearSeconds = 30
     static let flashSeconds: TimeInterval = 1.5
@@ -20,6 +26,7 @@ final class ClipboardService: ObservableObject {
     @Published private(set) var copiedFieldId: UUID?
     @Published private(set) var copiedAll = false
     @Published private(set) var toast: Toast?
+    @Published private(set) var countdown: Countdown?
 
     static var clearSeconds: Int {
         UserDefaults.standard.object(forKey: clearSecondsKey) as? Int ?? defaultClearSeconds
@@ -51,10 +58,13 @@ final class ClipboardService: ObservableObject {
         }
         let seconds = Self.clearSeconds
         if seconds > 0 {
-            schedule(&clearTimer, after: TimeInterval(seconds)) { [weak self] in
+            let total = TimeInterval(seconds)
+            countdown = Countdown(mark: mark, clearsAt: Date().addingTimeInterval(total), total: total)
+            schedule(&clearTimer, after: total) { [weak self] in
                 self?.clearIfOurs()
             }
         } else {
+            countdown = nil
             clearTimer?.invalidate()
         }
         schedule(&flashTimer, after: Self.flashSeconds) { [weak self] in
@@ -72,6 +82,11 @@ final class ClipboardService: ObservableObject {
         changeCount = 0
         clearTimer?.invalidate()
         clearTimer = nil
+        countdown = nil
+    }
+
+    func countdown(for mark: Mark) -> Countdown? {
+        countdown?.mark == mark ? countdown : nil
     }
 
     private func showToast(_ value: Toast) {

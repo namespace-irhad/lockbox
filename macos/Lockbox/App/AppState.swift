@@ -11,6 +11,7 @@ final class AppState: ObservableObject {
 
     @Published var isBusy = false
     @Published var errorMessage: String?
+    @Published private(set) var lockNotice: String?
 
     let clipboard = ClipboardService()
     let session = VaultSession()
@@ -62,12 +63,12 @@ final class AppState: ObservableObject {
         requestSelect(id)
     }
 
-    func newSecret(type: SecretType = .secureItem) {
+    func newSecret(type: SecretType = .secureItem, title: String? = nil) {
         guard security.stage == .unlocked else { return }
         guard confirmLeaveEditor() else { return }
         let draft = SecretDraft(
             id: nil,
-            title: String(localized: "New \(type.singular.lowercased())"),
+            title: title ?? type.defaultTitle,
             project: library.currentFolder ?? "Personal",
             environment: .development,
             secretType: type,
@@ -205,6 +206,11 @@ final class AppState: ObservableObject {
         }
     }
 
+    func discardChanges() {
+        guard let secret = library.selected else { return }
+        editor.load(from: secret)
+    }
+
     func confirmLeaveEditor() -> Bool {
         guard editor.isDirty else { return true }
         switch MacAlerts.unsaved(name: editor.draft.title) {
@@ -239,12 +245,31 @@ final class AppState: ObservableObject {
         if MacAlerts.isPresenting {
             NSApp.abortModal()
         }
+        var savedTitle: String?
         if editor.isDirty, library.selectedId != nil,
-           !editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty
+           !editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty,
+           saveCurrentDraft()
         {
-            saveCurrentDraft()
+            savedTitle = editor.draft.title.trimmingCharacters(in: .whitespaces)
         }
         performLock()
+        lockNotice = Self.lockNotice(reason: reason, savedTitle: savedTitle)
+    }
+
+    private static func lockNotice(reason: AutoLockController.LockReason, savedTitle: String?) -> String {
+        var lines: [String] = []
+        switch reason {
+        case .idle:
+            let idle = Duration.seconds(AutoLockController.timeoutSeconds)
+                .formatted(.units(allowed: [.hours, .minutes], width: .wide))
+            lines.append(String(localized: "Locked after \(idle) idle"))
+        case .screenLock:
+            lines.append(String(localized: "Locked when the screen locked"))
+        }
+        if let savedTitle {
+            lines.append(String(localized: "Your edits to “\(savedTitle)” were saved."))
+        }
+        return lines.joined(separator: "\n")
     }
 
     func handleTermination() {
@@ -362,16 +387,23 @@ final class AppState: ObservableObject {
         }
     }
 
-    func copyPrimary() {
-        guard security.stage == .unlocked, library.selectedId != nil else { return }
+    var primaryCopyLabel: String? {
+        guard security.stage == .unlocked, library.selectedId != nil else { return nil }
         let draft = editor.draft
         if draft.secretType.usesTextEditor {
-            guard !draft.body.isEmpty else { return }
-            clipboard.copy(draft.body, mark: .none, label: draft.secretType.bodyLabel)
-            return
+            return draft.body.isEmpty ? nil : draft.secretType.bodyLabel
         }
-        guard let field = draft.fields.first(where: { !$0.value.isEmpty }) else { return }
-        copyField(field)
+        return draft.primaryField?.displayName
+    }
+
+    func copyPrimary() {
+        guard let label = primaryCopyLabel else { return }
+        let draft = editor.draft
+        if draft.secretType.usesTextEditor {
+            clipboard.copy(draft.body, mark: .none, label: label)
+        } else if let field = draft.primaryField {
+            copyField(field)
+        }
     }
 
     func copyPrimary(id: String) {
@@ -409,6 +441,7 @@ final class AppState: ObservableObject {
         library.clearSelection()
         security.stage = .locked
         errorMessage = nil
+        lockNotice = nil
     }
 
     private func firePendingLock() {

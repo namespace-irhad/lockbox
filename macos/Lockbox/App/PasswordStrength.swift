@@ -23,10 +23,10 @@ enum PasswordStrength {
 
     var tint: Color {
         switch self {
-        case .weak: return Color(nsColor: .systemRed)
-        case .fair: return Color(nsColor: .systemOrange)
+        case .weak: return Theme.production
+        case .fair: return Theme.staging
         case .good: return Color(nsColor: .systemYellow)
-        case .strong: return Color(nsColor: .systemGreen)
+        case .strong: return Theme.success
         }
     }
 

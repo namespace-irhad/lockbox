@@ -122,17 +122,6 @@
         }
       }
     },
-    "Add Folder…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dodaj folder…"
-          }
-        }
-      }
-    },
     "All Secrets" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -305,6 +294,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kopiraj"
+          }
+        }
+      }
+    },
+    "Copy %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiraj %@"
           }
         }
       }
@@ -529,6 +529,28 @@
         }
       }
     },
+    "Custom Date…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prilagođeni datum…"
+          }
+        }
+      }
+    },
+    "Discard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odbaci"
+          }
+        }
+      }
+    },
     "Double-click to copy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -569,28 +591,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uredi"
-          }
-        }
-      }
-    },
-    "Edited" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Izmijenjeno"
-          }
-        }
-      }
-    },
-    "Empty folder" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prazan folder"
           }
         }
       }
@@ -723,17 +723,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Folderi"
-          }
-        }
-      }
-    },
-    "Forgot password? Use recovery key" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zaboravljena lozinka? Koristi ključ za oporavak"
           }
         }
       }
@@ -925,6 +914,28 @@
         }
       }
     },
+    "Locked after %@ idle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaključano nakon %@ neaktivnosti"
+          }
+        }
+      }
+    },
+    "Locked when the screen locked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaključano kada se ekran zaključao"
+          }
+        }
+      }
+    },
     "Master password" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1057,6 +1068,28 @@
         }
       }
     },
+    "New secret named “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nova tajna “%@”"
+          }
+        }
+      }
+    },
+    "No Secret Selected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nijedna tajna nije odabrana"
+          }
+        }
+      }
+    },
     "No recovery key is set for this vault." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1086,6 +1119,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nema tajni"
+          }
+        }
+      }
+    },
+    "No secrets in this folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nema tajni u ovom folderu"
           }
         }
       }
@@ -1449,6 +1493,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sigurne stavke"
+          }
+        }
+      }
+    },
+    "Searching…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pretražujem…"
           }
         }
       }
@@ -1860,6 +1915,17 @@
         }
       }
     },
+    "Use Recovery Key…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koristi ključ za oporavak…"
+          }
+        }
+      }
+    },
     "Use at least %lld characters." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1911,17 +1977,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prikaz"
-          }
-        }
-      }
-    },
-    "Visible by default" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vidljivo po zadanom"
           }
         }
       }
@@ -1988,6 +2043,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trenutni trezor ostaje sačuvan pored vraćenog kao sigurnosna kopija. Vraćeni trezor otključava se svojom glavnom lozinkom ili ključem za oporavak."
+          }
+        }
+      }
+    },
+    "Your edits to “%@” were saved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaše izmjene na “%@” su sačuvane."
           }
         }
       }
@@ -2691,16 +2757,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Još nema: %@"
-          }
-        }
-      }
-    },
-    "They will show up here once you add one." : {
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pojavit će se ovdje kada dodate prvu."
           }
         }
       }
