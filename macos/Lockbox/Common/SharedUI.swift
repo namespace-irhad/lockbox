@@ -243,6 +243,7 @@ struct EmptyStateView: View {
     let title: LocalizedStringKey
     let message: LocalizedStringKey
     var iconSize: CGFloat = 28
+    var markWidth: CGFloat = 80
     var buttonTitle: LocalizedStringKey?
     var action: (() -> Void)?
 
@@ -254,13 +255,16 @@ struct EmptyStateView: View {
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(.tertiary)
             } else {
-                SealMark(width: iconSize * 2.4, opacity: 0.4)
+                SealMark(width: markWidth, opacity: 0.4)
             }
             Text(title)
                 .font(.headline)
+                .multilineTextAlignment(.center)
             Text(message)
                 .font(.callout)
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 260)
             if let buttonTitle, let action {
                 Button(buttonTitle, action: action)
                     .buttonStyle(.borderedProminent)
@@ -268,6 +272,7 @@ struct EmptyStateView: View {
                     .padding(.top, 4)
             }
         }
+        .padding(.horizontal, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

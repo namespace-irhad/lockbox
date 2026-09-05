@@ -140,8 +140,8 @@ struct SecretFieldRow: View {
                             .padding(.horizontal, -3)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
-                            .onTapGesture(perform: onCopy)
-                            .help("Click to copy")
+                            .onTapGesture(count: 2, perform: onCopy)
+                            .help("Double-click to copy")
                             .contextMenu { fieldMenuItems }
                     } else if field.hidden && !effectiveRevealed {
                         SecureField("Value", text: $field.value)

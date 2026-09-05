@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct Dissolve: ViewModifier, @preconcurrency Animatable {
+struct Dissolve: ViewModifier, Animatable {
     var progress: Double
     var cell: Double
 
@@ -14,26 +14,9 @@ struct Dissolve: ViewModifier, @preconcurrency Animatable {
     }
 }
 
-struct DissolveIn: ViewModifier {
-    var duration: Double
-    var cell: Double
-
-    @State private var revealed = false
-
-    func body(content: Content) -> some View {
-        content
-            .dissolved(revealed, duration: duration, cell: cell)
-            .onAppear { revealed = true }
-    }
-}
-
 extension View {
-    func dissolved(_ visible: Bool, duration: Double = 0.45, delay: Double = 0, cell: Double = 3) -> some View {
+    func dissolved(_ visible: Bool, duration: Double = 0.45, cell: Double = 3) -> some View {
         modifier(Dissolve(progress: visible ? 1 : 0, cell: cell))
-            .animation(.easeInOut(duration: duration).delay(delay), value: visible)
-    }
-
-    func dissolvesIn(duration: Double = 0.45, cell: Double = 3) -> some View {
-        modifier(DissolveIn(duration: duration, cell: cell))
+            .animation(.easeInOut(duration: duration), value: visible)
     }
 }

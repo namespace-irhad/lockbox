@@ -17,6 +17,7 @@ struct SealMark: View {
             .opacity(opacity)
             .dissolved(visible && revealed, duration: visible ? revealDuration : revealDuration / 2)
             .allowsHitTesting(false)
+            .accessibilityHidden(true)
             .onAppear { revealed = true }
     }
 }

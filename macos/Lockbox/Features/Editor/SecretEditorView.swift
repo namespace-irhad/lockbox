@@ -386,8 +386,8 @@ struct SecretEditorView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .contentShape(Rectangle())
-                    .onTapGesture(perform: copyBody)
-                    .help("Click to copy · eye to reveal")
+                    .onTapGesture(count: 2, perform: copyBody)
+                    .help("Double-click to copy · eye to reveal")
                     .transition(.opacity)
                 } else {
                     MonospacedTextEditor(

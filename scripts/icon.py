@@ -1,12 +1,4 @@
-"""Renders the Lockbox app icon set.
-
-    python3 scripts/icon.py
-
-Pillow is the only dependency. Output is deterministic.
-Design: a wax seal with a dial index and a keyhole, drawn in four Bayer dither
-densities with a backlit rim, over dark slate with paper grain.
-"""
-
+import json
 import math
 import random
 from pathlib import Path
@@ -97,7 +89,6 @@ def tone_map(size):
     ImageDraw.Draw(plate).ellipse((size / 2 - radius, size / 2 - radius, size / 2 + radius, size / 2 + radius), fill=255)
     layer.paste(diagonal(size, PLATE_STEPS), mask=plate)
     tones = Image.new("L", (size, size), 0)
-    tones.paste(0, mask=shape.filter(ImageFilter.MaxFilter(2 * px + 1)))
     tones.paste(layer, mask=shape)
     tones.paste(4, mask=band_up(shape, px))
     tones.paste(2, mask=band_down(shape, 4 * px))
@@ -137,7 +128,11 @@ def paper(size):
 def mark_alpha(plate):
     if plate >= 512:
         factor = plate // GRID
-        return dither(tone_map(plate // factor)).resize((plate, plate), Image.NEAREST)
+        small = plate // factor
+        dots = dither(tone_map(small)).resize((small * factor, small * factor), Image.NEAREST)
+        out = Image.new("L", (plate, plate), 0)
+        out.paste(dots, ((plate - dots.width) // 2, (plate - dots.height) // 2))
+        return out
     if plate >= 96:
         return dither(tone_map(plate))
     return flat(tone_map(plate))
@@ -169,6 +164,14 @@ if __name__ == "__main__":
         icon(points).save(ICON_SET / f"icon_{points}x{points}.png")
         icon(points * 2).save(ICON_SET / f"icon_{points}x{points}@2x.png")
     MARK_SET.mkdir(exist_ok=True)
+    (MARK_SET / "Contents.json").write_text(json.dumps({
+        "images": [
+            {"filename": "SealMark1x.png", "idiom": "universal", "scale": "1x"},
+            {"filename": "SealMark.png", "idiom": "universal", "scale": "2x"},
+        ],
+        "info": {"author": "xcode", "version": 1},
+        "properties": {"template-rendering-intent": "template"},
+    }, indent=2) + "\n")
     mark(512).save(MARK_SET / "SealMark1x.png")
     mark(1024).save(MARK_SET / "SealMark.png")
     print("rendered")

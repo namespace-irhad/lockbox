@@ -30,7 +30,7 @@ struct AuthView: View {
             Spacer()
 
             VStack(spacing: 14) {
-                SealMark(visible: !appState.isBusy, width: 104, revealDuration: 1.4)
+                SealMark(visible: !appState.isBusy, width: 104, revealDuration: 0.7)
                     .padding(.bottom, 6)
 
                 if isSetup {
@@ -92,7 +92,10 @@ struct AuthView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, 32)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background {
+            Color(nsColor: .windowBackgroundColor)
+            DitheredGlow(tint: Theme.seal, center: UnitPoint(x: 0.5, y: 0.42))
+        }
         .onAppear {
             passwordFocused = true
             if biometricsReady, !security.hasAutoPrompted {

@@ -3,6 +3,8 @@ import SwiftUI
 struct EditorMetadataSection: View {
     @ObservedObject var editor: EditorStore
     @ObservedObject var library: SecretLibraryStore
+    @State private var showingExpiryPicker = false
+    @State private var pickedExpiry = Date()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -105,10 +107,19 @@ struct EditorMetadataSection: View {
                     Button("In 60 days") { setExpiry(days: 60) }
                     Button("In 90 days") { setExpiry(days: 90) }
                     Button("In 1 year") { setExpiry(days: 365) }
+                    Divider()
+                    Button("Custom Date…") { openExpiryPicker() }
                 } label: {
                     Text(expiryLabel)
                 }
                 .fixedSize()
+                .popover(isPresented: $showingExpiryPicker, arrowEdge: .bottom) {
+                    CalendarPicker(date: $pickedExpiry, minimum: Date())
+                        .padding(12)
+                        .onChange(of: pickedExpiry) { _, date in
+                            setExpiry(on: date)
+                        }
+                }
             }
         }
     }
@@ -128,6 +139,18 @@ struct EditorMetadataSection: View {
         return DisplayDate.parse(expires).map { date in
             date.formatted(date: .abbreviated, time: .omitted)
         } ?? expires
+    }
+
+    private func openExpiryPicker() {
+        let current = editor.draft.expiresAt.flatMap(DisplayDate.parse) ?? Date().addingTimeInterval(30 * 86_400)
+        pickedExpiry = max(current, Date())
+        showingExpiryPicker = true
+    }
+
+    private func setExpiry(on date: Date) {
+        let calendar = Calendar.current
+        let nextDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) ?? date
+        editor.draft.expiresAt = DisplayDate.iso8601(nextDay.addingTimeInterval(-1))
     }
 
     private func setExpiry(days: Int?) {
