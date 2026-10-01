@@ -42,6 +42,7 @@ private struct RecoveryKeySheet: View {
     @ObservedObject var security: SecurityStore
     @State private var stored = false
     @State private var copied = false
+    @State private var copyFlash: Task<Void, Never>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -53,7 +54,6 @@ private struct RecoveryKeySheet: View {
 
             Text(code)
                 .font(.system(.title3, design: .monospaced).weight(.medium))
-                .textSelection(.enabled)
                 .padding(14)
                 .frame(maxWidth: .infinity)
                 .bezel()
@@ -62,7 +62,10 @@ private struct RecoveryKeySheet: View {
                 CopyTextButton(copied: copied) {
                     appState.copyTransient(code)
                     copied = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {
+                    copyFlash?.cancel()
+                    copyFlash = Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(ClipboardService.flashSeconds))
+                        guard !Task.isCancelled else { return }
                         copied = false
                     }
                 }
@@ -85,6 +88,7 @@ private struct RecoveryKeySheet: View {
         }
         .padding(24)
         .frame(width: 480)
+        .onDisappear { copyFlash?.cancel() }
     }
 }
 
@@ -112,7 +116,7 @@ private struct RecoveryUnlockSheet: View {
                 .onSubmit(submit)
 
             HStack {
-                Text("\(min(cleanedCount, 32)) of 32 characters")
+                Text("\(min(cleanedCount, VaultLimits.recoveryCodeLength)) of \(VaultLimits.recoveryCodeLength) characters")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -140,7 +144,7 @@ private struct RecoveryUnlockSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
-                .disabled(cleanedCount != 32 || appState.isBusy)
+                .disabled(cleanedCount != VaultLimits.recoveryCodeLength || appState.isBusy)
             }
         }
         .padding(24)
@@ -148,7 +152,7 @@ private struct RecoveryUnlockSheet: View {
     }
 
     private func submit() {
-        guard cleanedCount == 32, !appState.isBusy else { return }
+        guard cleanedCount == VaultLimits.recoveryCodeLength, !appState.isBusy else { return }
         security.unlockWithRecovery(code)
     }
 }

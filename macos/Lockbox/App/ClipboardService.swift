@@ -40,8 +40,8 @@ final class ClipboardService: ObservableObject {
 
     func copy(_ text: String, mark: Mark, label: String? = nil) {
         let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.declareTypes([.string, concealedType], owner: nil)
+        // Clears and keeps the contents off Universal Clipboard; declareTypes would clear again and drop the option.
+        pasteboard.prepareForNewContents(with: .currentHostOnly)
         pasteboard.setString(text, forType: .string)
         pasteboard.setString("", forType: concealedType)
         changeCount = pasteboard.changeCount
@@ -66,6 +66,7 @@ final class ClipboardService: ObservableObject {
         } else {
             countdown = nil
             clearTimer?.invalidate()
+            clearTimer = nil
         }
         schedule(&flashTimer, after: Self.flashSeconds) { [weak self] in
             self?.copiedFieldId = nil
@@ -102,8 +103,8 @@ final class ClipboardService: ObservableObject {
         _ body: @escaping () -> Void
     ) {
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { _ in
-            DispatchQueue.main.async(execute: body)
-        }
+        let next = Timer(timeInterval: seconds, repeats: false) { _ in body() }
+        RunLoop.main.add(next, forMode: .common)
+        timer = next
     }
 }

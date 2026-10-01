@@ -154,7 +154,7 @@ struct EditorDetailRows: View {
     }
 
     private func openExpiryPicker() {
-        let current = editor.draft.expiresAt.flatMap(DisplayDate.parse) ?? Date().addingTimeInterval(30 * 86_400)
+        let current = editor.draft.expiresAt.flatMap(DisplayDate.parse) ?? Date().addingTimeInterval(30 * .day)
         pickedExpiry = max(current, Date())
         showingExpiryPicker = true
     }
@@ -171,7 +171,7 @@ struct EditorDetailRows: View {
             return
         }
         editor.draft.expiresAt = DisplayDate.iso8601(
-            Date().addingTimeInterval(Double(days) * 86_400)
+            Date().addingTimeInterval(Double(days) * .day)
         )
     }
 

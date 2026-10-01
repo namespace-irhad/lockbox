@@ -18,6 +18,9 @@ final class SecretLibraryStore: ObservableObject {
     @Published var trashed: [SecretSummary] = []
     @Published var selectedId: String?
     @Published var selected: Secret?
+    /// The selected secret changed outside the editor (CLI, menu bar) while the draft had unsaved edits.
+    /// Saving now would overwrite that change; cleared when the draft is reloaded.
+    @Published private(set) var selectedChangedExternally = false
     @Published var filter: SidebarFilter = .all
     @Published var searchQuery = "" {
         didSet { refreshDeepMatches(for: searchQuery) }
@@ -31,6 +34,7 @@ final class SecretLibraryStore: ObservableObject {
     private let deepSearchQueue = DispatchQueue(label: "ba.lockbox.deep-search", qos: .userInitiated)
     private var deepSearchWork: DispatchWorkItem?
     private var deepSearchGeneration = 0
+    private var deepSearchQuery = ""
     private var stashedSelectedId: String?
     private unowned let appState: AppState
 
@@ -72,6 +76,13 @@ final class SecretLibraryStore: ObservableObject {
         return items
     }
 
+    /// Drops the filter and search when `id` is not currently listed.
+    func reveal(_ id: String) {
+        guard !visibleSecrets.contains(where: { $0.id == id }) else { return }
+        filter = .all
+        searchQuery = ""
+    }
+
     private static func normalize(_ query: String) -> String {
         query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
@@ -80,6 +91,10 @@ final class SecretLibraryStore: ObservableObject {
         deepSearchWork?.cancel()
         deepSearchGeneration &+= 1
         let normalized = Self.normalize(query)
+        if normalized != deepSearchQuery {
+            deepSearchQuery = normalized
+            deepMatchIds = []
+        }
         guard !normalized.isEmpty, let vault = try? appState.session.require() else {
             deepMatchIds = []
             isDeepSearching = false
@@ -151,7 +166,7 @@ final class SecretLibraryStore: ObservableObject {
 
     static func daysUntilExpiry(_ expiresAt: String?) -> Int? {
         guard let expires = expiresAt, let date = DisplayDate.parse(expires) else { return nil }
-        return Int((date.timeIntervalSinceNow / 86_400).rounded(.up))
+        return Int((date.timeIntervalSinceNow / .day).rounded(.up))
     }
 
     static func isExpiringSoon(_ secret: SecretSummary) -> Bool {
@@ -189,14 +204,49 @@ final class SecretLibraryStore: ObservableObject {
         archived = try vault.listArchive()
         trashed = try vault.listTrash()
         pruneFavorites()
-        if let selectedId,
-           !secrets.contains(where: { $0.id == selectedId }),
-           !archived.contains(where: { $0.id == selectedId }),
-           !trashed.contains(where: { $0.id == selectedId })
-        {
-            clearSelection()
+        if let selectedId {
+            if let summary = summary(for: selectedId) {
+                try refreshSelected(vault, summary: summary)
+            } else {
+                clearSelection()
+            }
         }
         resetStrandedFilter()
+        refreshDeepMatches(for: searchQuery)
+    }
+
+    private func summary(for id: String) -> SecretSummary? {
+        for list in [secrets, archived, trashed] {
+            if let match = list.first(where: { $0.id == id }) {
+                return match
+            }
+        }
+        return nil
+    }
+
+    // Re-fetches the selection when the stored row changed under it. A clean draft follows the
+    // vault; a dirty one is kept and flagged so the editor can surface the conflict.
+    private func refreshSelected(_ vault: Vault, summary: SecretSummary) throws {
+        guard let selected, selected.updatedAt != summary.updatedAt
+            || selected.deletedAt != summary.deletedAt
+            || selected.archivedAt != summary.archivedAt
+        else { return }
+        let wasDirty = appState.editor.isDirty
+        let fresh = try vault.getSecret(id: summary.id)
+        self.selected = fresh
+        if !wasDirty || !appState.editor.isDirty {
+            appState.editor.load(from: fresh)
+            selectedChangedExternally = false
+        } else {
+            selectedChangedExternally = true
+        }
+    }
+
+    /// Adopts `secret` as the selection and reloads the draft from it, so `reload()` has nothing to re-fetch.
+    func syncEditor(to secret: Secret) {
+        selected = secret
+        selectedChangedExternally = false
+        appState.editor.load(from: secret)
     }
 
     private func resetStrandedFilter() {
@@ -206,6 +256,8 @@ final class SecretLibraryStore: ObservableObject {
         case .expiring where count(for: .expiring) == 0:
             filter = .all
         case .type(let type) where count(for: .type(type)) == 0:
+            filter = .all
+        case .folder(let folder) where !folders.contains(folder):
             filter = .all
         default:
             break
@@ -224,15 +276,15 @@ final class SecretLibraryStore: ObservableObject {
     }
 
     func applySelect(_ id: String?) {
-        selectedId = id
         guard let id else {
-            selected = nil
-            appState.editor.reset()
+            clearSelection()
             return
         }
         appState.session.perform {
             let secret = try self.appState.session.require().getSecret(id: id)
+            self.selectedId = id
             self.selected = secret
+            self.selectedChangedExternally = false
             self.appState.editor.load(from: secret)
         }
     }
@@ -246,6 +298,7 @@ final class SecretLibraryStore: ObservableObject {
     func clearSelection() {
         selectedId = nil
         selected = nil
+        selectedChangedExternally = false
         appState.editor.reset()
     }
 
@@ -259,9 +312,6 @@ final class SecretLibraryStore: ObservableObject {
         appState.session.perform {
             try self.saveWithProject(id: id, project: target)
             try self.reload()
-            if id == self.selectedId {
-                self.applySelect(id)
-            }
         }
     }
 
@@ -293,13 +343,10 @@ final class SecretLibraryStore: ObservableObject {
             for id in ids {
                 try self.saveWithProject(id: id, project: target)
             }
-            try self.reload()
             if case .folder(old) = self.filter {
                 self.filter = .folder(target)
             }
-            if let selectedId = self.selectedId, ids.contains(selectedId) {
-                self.applySelect(selectedId)
-            }
+            try self.reload()
         }
     }
 

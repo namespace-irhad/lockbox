@@ -3,7 +3,31 @@ import SwiftUI
 
 enum FieldLayout {
     static let nameColumnWidth: CGFloat = 148
-    static let revealNanoseconds: UInt64 = 10_000_000_000
+}
+
+/// One pending delayed action; scheduling again or cancelling drops the previous one.
+struct AutoHide {
+    static let revealDuration: Duration = .seconds(10)
+    static let flashDuration: Duration = .seconds(ClipboardService.flashSeconds)
+
+    private var task: Task<Void, Never>?
+
+    mutating func schedule(
+        after delay: Duration = AutoHide.revealDuration,
+        _ action: @escaping @MainActor () -> Void
+    ) {
+        task?.cancel()
+        task = Task { @MainActor in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            action()
+        }
+    }
+
+    mutating func cancel() {
+        task?.cancel()
+        task = nil
+    }
 }
 
 extension View {
@@ -238,7 +262,6 @@ struct EmptyStateView: View {
     let title: LocalizedStringKey
     var message: LocalizedStringKey?
     var iconSize: CGFloat = 28
-    var markWidth: CGFloat = 80
     var buttonTitle: LocalizedStringKey?
     var action: (() -> Void)?
 
@@ -250,7 +273,7 @@ struct EmptyStateView: View {
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(.tertiary)
             } else {
-                SealMark(width: markWidth, opacity: 0.4)
+                SealMark(width: 80, opacity: 0.4)
             }
             Text(title)
                 .font(.headline)

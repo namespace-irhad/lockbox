@@ -5,20 +5,9 @@ struct SecretEditorView: View {
     @ObservedObject var editor: EditorStore
     @ObservedObject var library: SecretLibraryStore
     @ObservedObject var clipboard: ClipboardService
-    @State private var revealedFieldId: UUID?
-    @State private var focusedFieldId: UUID?
-    @State private var expandedFieldId: UUID?
-    @State private var largeTypeField: EditorField?
     @State private var optionHeld = false
     @State private var flagsMonitor: Any?
-    @State private var showingPaste = false
-    @State private var pasteText = ""
-    @State private var revealTask: Task<Void, Never>?
-    @State private var bodyRevealed = false
-    @State private var bodyCopied = false
-    @State private var bodyRevealTask: Task<Void, Never>?
     @FocusState private var titleFocused: Bool
-    @FocusState private var bodyFocused: Bool
 
     private var usesTextEditor: Bool {
         editor.draft.secretType.usesTextEditor
@@ -41,14 +30,7 @@ struct SecretEditorView: View {
             }
         }
         .onChange(of: library.selected?.id) { _, _ in
-            revealedFieldId = nil
-            expandedFieldId = nil
-            largeTypeField = nil
             editor.showingHistory = false
-            showingPaste = false
-            revealTask?.cancel()
-            bodyRevealed = false
-            bodyRevealTask?.cancel()
             if editor.focusTitleOnNextLoad {
                 editor.focusTitleOnNextLoad = false
                 DispatchQueue.main.async { titleFocused = true }
@@ -63,7 +45,9 @@ struct SecretEditorView: View {
         }
         .onAppear {
             flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
+                // Option chords type characters on many layouts, so ignore it while editing text.
                 optionHeld = event.modifierFlags.contains(.option)
+                    && !(NSApp.keyWindow?.firstResponder is NSTextView)
                 return event
             }
         }
@@ -72,49 +56,12 @@ struct SecretEditorView: View {
         ) { _ in
             optionHeld = false
         }
-        .onChange(of: bodyFocused) { _, focused in
-            if focused {
-                bodyRevealTask?.cancel()
-            } else if bodyRevealed {
-                scheduleBodyHide()
-            }
-        }
-        .sheet(isPresented: Binding(
-            get: { expandedFieldId != nil },
-            set: { if !$0 { expandedFieldId = nil } }
-        )) {
-            if let id = expandedFieldId,
-               let index = editor.draft.fields.firstIndex(where: { $0.id == id })
-            {
-                FieldExpandSheet(
-                    field: $editor.draft.fields[index],
-                    copied: clipboard.copiedFieldId == id,
-                    onCopy: { appState.copyField(editor.draft.fields[index]) }
-                )
-            }
-        }
-        .sheet(isPresented: $showingPaste) {
-            SecretTextSheet(
-                text: $pasteText,
-                copied: clipboard.copiedAll,
-                onCopy: { appState.copyPlainText(pasteText) },
-                onApply: {
-                    editor.applyPastedText(pasteText)
-                    showingPaste = false
-                }
-            )
-        }
-        .sheet(item: $largeTypeField) { field in
-            LargeTypeSheet(name: field.displayName, value: field.value)
-        }
         .sheet(isPresented: $editor.showingHistory) {
             if let id = library.selected?.id {
-                HistorySheet(appState: appState, secretId: id)
+                HistorySheet(appState: appState, library: library, secretId: id)
             }
         }
         .onDisappear {
-            revealTask?.cancel()
-            bodyRevealTask?.cancel()
             if let flagsMonitor {
                 NSEvent.removeMonitor(flagsMonitor)
                 self.flagsMonitor = nil
@@ -153,6 +100,13 @@ struct SecretEditorView: View {
                     actionTitle: "Unarchive",
                     action: { appState.unarchiveSecret() }
                 )
+            } else if library.selectedChangedExternally {
+                banner(
+                    symbol: "exclamationmark.arrow.triangle.2.circlepath",
+                    text: "This secret was changed elsewhere. Saving will overwrite those changes.",
+                    actionTitle: "Load Latest",
+                    action: { appState.discardChanges() }
+                )
             }
             VStack(alignment: .leading, spacing: 12) {
                 if let errorMessage = appState.errorMessage {
@@ -174,7 +128,13 @@ struct SecretEditorView: View {
                 if usesTextEditor {
                     VStack(alignment: .leading, spacing: 16) {
                         EditorDetailRows(editor: editor)
-                        bodyEditor
+                        BodyEditorSection(
+                            appState: appState,
+                            editor: editor,
+                            optionHeld: optionHeld,
+                            updatedAt: library.selected?.updatedAt
+                        )
+                        .id(library.selected?.id)
                         DitheredRule(tint: editor.draft.secretType.tint)
                         notesSection
                         timestamps
@@ -184,7 +144,14 @@ struct SecretEditorView: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 20) {
-                            fieldsSection
+                            FieldsSection(
+                                appState: appState,
+                                editor: editor,
+                                clipboard: clipboard,
+                                optionHeld: optionHeld,
+                                updatedAt: library.selected?.updatedAt
+                            )
+                            .id(library.selected?.id)
                             DitheredRule(tint: editor.draft.secretType.tint)
                             notesSection
                             timestamps
@@ -277,7 +244,7 @@ struct SecretEditorView: View {
 
     private var notesSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeader(String(localized: "Notes")) {
+            EditorSectionHeader(title: String(localized: "Notes")) {
                 EmptyView()
             }
             ZStack(alignment: .topLeading) {
@@ -308,6 +275,46 @@ struct SecretEditorView: View {
         }
     }
 
+    @ViewBuilder
+    private var saveButton: some View {
+        let button = Button("Save") { appState.saveCurrentDraft() }.disabled(!editor.canSave)
+        if editor.canSave {
+            button.buttonStyle(.borderedProminent)
+        } else {
+            button.buttonStyle(.bordered)
+        }
+    }
+}
+
+struct EditorSectionHeader<Icons: View>: View {
+    let title: String
+    @ViewBuilder var icons: () -> Icons
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .tracking(0.4)
+                .foregroundStyle(.secondary)
+            Spacer()
+            icons()
+        }
+        .frame(height: 22)
+    }
+}
+
+/// The single text body of SSH keys and .env files. Reveal state resets with the view's identity.
+struct BodyEditorSection: View {
+    let appState: AppState
+    @ObservedObject var editor: EditorStore
+    let optionHeld: Bool
+    let updatedAt: String?
+    @State private var bodyRevealed = false
+    @State private var bodyCopied = false
+    @State private var revealTimer = AutoHide()
+    @State private var copyTimer = AutoHide()
+    @FocusState private var bodyFocused: Bool
+
     private var bodyMasked: Bool {
         editor.draft.bodyHidden && !bodyRevealed && !optionHeld && !bodyFocused
             && !editor.draft.body.isEmpty
@@ -320,32 +327,9 @@ struct SecretEditorView: View {
             .joined(separator: "\n")
     }
 
-    private func copyBody() {
-        appState.copyTransient(editor.draft.body, label: editor.draft.secretType.bodyLabel)
-        bodyCopied = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {
-            bodyCopied = false
-        }
-    }
-
-    private func sectionHeader(
-        _ title: String,
-        @ViewBuilder icons: () -> some View
-    ) -> some View {
-        HStack(spacing: 2) {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .tracking(0.4)
-                .foregroundStyle(.secondary)
-            Spacer()
-            icons()
-        }
-        .frame(height: 22)
-    }
-
-    private var bodyEditor: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeader(editor.draft.secretType.bodyLabel) {
+            EditorSectionHeader(title: editor.draft.secretType.bodyLabel) {
                 MoreMenu {
                     Toggle("Hidden by default", isOn: $editor.draft.bodyHidden)
                 }
@@ -374,6 +358,8 @@ struct SecretEditorView: View {
                         .contentShape(Rectangle())
                         .onTapGesture(count: 2, perform: copyBody)
                         .help("Double-click to copy · eye to reveal")
+                        .accessibilityLabel(Text("Hidden"))
+                        .accessibilityAction(named: Text("Copy"), copyBody)
                         .transition(.opacity)
                 } else {
                     MonospacedTextEditor(
@@ -392,37 +378,30 @@ struct SecretEditorView: View {
             }
             .bezel()
         }
-    }
-
-    private var canSave: Bool {
-        !isTrashed && editor.isDirty && !editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty
-    }
-
-    @ViewBuilder
-    private var saveButton: some View {
-        let button = Button("Save") { appState.saveCurrentDraft() }.disabled(!canSave)
-        if canSave {
-            button.buttonStyle(.borderedProminent)
-        } else {
-            button.buttonStyle(.bordered)
+        .onChange(of: updatedAt) { _, _ in
+            if editor.draft.bodyHidden {
+                hideBody()
+            }
+        }
+        .onChange(of: bodyFocused) { _, focused in
+            if focused {
+                revealTimer.cancel()
+            } else if bodyRevealed {
+                scheduleBodyHide()
+            }
+        }
+        .onDisappear {
+            revealTimer.cancel()
+            copyTimer.cancel()
         }
     }
 
     private var bodyControls: some View {
         HStack(spacing: 0) {
-            if editor.isDirty {
-                Button("Discard") { appState.discardChanges() }
-                    .buttonStyle(.plain)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-            } else {
-                if editor.draft.bodyHidden {
-                    RevealToggleButton(revealed: bodyRevealed, action: toggleBodyReveal)
-                }
-                CopyIconButton(copied: bodyCopied, action: copyBody)
+            if editor.draft.bodyHidden {
+                RevealToggleButton(revealed: !bodyMasked, action: toggleBodyReveal)
             }
+            CopyIconButton(copied: bodyCopied, action: copyBody)
         }
         .background(
             Color(nsColor: .textBackgroundColor).opacity(0.85),
@@ -430,29 +409,54 @@ struct SecretEditorView: View {
         )
     }
 
+    private func copyBody() {
+        appState.copyTransient(editor.draft.body, label: editor.draft.secretType.bodyLabel)
+        bodyCopied = true
+        copyTimer.schedule(after: AutoHide.flashDuration) { bodyCopied = false }
+    }
+
     private func toggleBodyReveal() {
-        bodyRevealTask?.cancel()
-        if bodyRevealed {
-            bodyRevealed = false
+        if !bodyMasked {
+            hideBody()
             return
         }
         bodyRevealed = true
         scheduleBodyHide()
     }
 
+    private func hideBody() {
+        revealTimer.cancel()
+        bodyRevealed = false
+        bodyFocused = false
+    }
+
     private func scheduleBodyHide() {
-        bodyRevealTask?.cancel()
-        bodyRevealTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: FieldLayout.revealNanoseconds)
-            if !Task.isCancelled, !bodyFocused, bodyRevealed {
+        revealTimer.schedule {
+            if !bodyFocused, bodyRevealed {
                 bodyRevealed = false
             }
         }
     }
+}
 
-    private var fieldsSection: some View {
+/// Field rows for multi-field types. Reveal state resets with the view's identity.
+struct FieldsSection: View {
+    let appState: AppState
+    @ObservedObject var editor: EditorStore
+    @ObservedObject var clipboard: ClipboardService
+    let optionHeld: Bool
+    let updatedAt: String?
+    @State private var revealedFieldId: UUID?
+    @State private var focusedFieldId: UUID?
+    @State private var expandedFieldId: UUID?
+    @State private var largeTypeField: EditorField?
+    @State private var showingPaste = false
+    @State private var pasteText = ""
+    @State private var revealTimer = AutoHide()
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionHeader(String(localized: "Fields")) {
+            EditorSectionHeader(title: String(localized: "Fields")) {
                 FieldIconButton(systemName: "doc.on.clipboard", help: "Paste values…") {
                     let hasValues = editor.draft.fields.contains { !$0.value.isEmpty }
                     pasteText = hasValues ? EnvFormat.encode(editor.draft.fields) : ""
@@ -505,10 +509,61 @@ struct SecretEditorView: View {
             }
             .buttonStyle(.borderless)
         }
+        .onChange(of: updatedAt) { _, _ in
+            revealTimer.cancel()
+            revealedFieldId = nil
+        }
+        .onChange(of: editor.draft.fields.map(\.id)) { _, ids in
+            if let id = expandedFieldId, !ids.contains(id) {
+                expandedFieldId = nil
+            }
+        }
+        .onDisappear {
+            revealTimer.cancel()
+        }
+        .sheet(isPresented: Binding(
+            get: { expandedFieldId != nil },
+            set: { if !$0 { expandedFieldId = nil } }
+        )) {
+            if let id = expandedFieldId, let binding = fieldBinding(id) {
+                FieldExpandSheet(
+                    field: binding,
+                    copied: clipboard.copiedFieldId == id,
+                    onCopy: { appState.copyField(binding.wrappedValue) }
+                )
+            }
+        }
+        .sheet(isPresented: $showingPaste) {
+            SecretTextSheet(
+                text: $pasteText,
+                copied: clipboard.copiedAll,
+                onCopy: { appState.copyPlainText(pasteText) },
+                onApply: {
+                    editor.applyPastedText(pasteText)
+                    showingPaste = false
+                }
+            )
+        }
+        .sheet(item: $largeTypeField) { field in
+            LargeTypeSheet(name: field.displayName, value: field.value)
+        }
+    }
+
+    /// Looks the field up by id on every access, so the binding survives reloads and reorders.
+    private func fieldBinding(_ id: UUID) -> Binding<EditorField>? {
+        guard let initial = editor.draft.fields.first(where: { $0.id == id }) else { return nil }
+        return Binding(
+            get: { editor.draft.fields.first { $0.id == id } ?? initial },
+            set: { newValue in
+                if let index = editor.draft.fields.firstIndex(where: { $0.id == id }) {
+                    editor.draft.fields[index] = newValue
+                }
+            }
+        )
     }
 
     private func toggleReveal(_ id: UUID) {
-        revealTask?.cancel()
+        revealTimer.cancel()
         if revealedFieldId == id {
             revealedFieldId = nil
             return
@@ -521,7 +576,7 @@ struct SecretEditorView: View {
         if focused {
             focusedFieldId = id
             if revealedFieldId == id {
-                revealTask?.cancel()
+                revealTimer.cancel()
             }
         } else {
             if focusedFieldId == id {
@@ -534,10 +589,8 @@ struct SecretEditorView: View {
     }
 
     private func scheduleFieldHide(_ id: UUID) {
-        revealTask?.cancel()
-        revealTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: FieldLayout.revealNanoseconds)
-            if !Task.isCancelled, revealedFieldId == id, focusedFieldId != id {
+        revealTimer.schedule {
+            if revealedFieldId == id, focusedFieldId != id {
                 revealedFieldId = nil
             }
         }

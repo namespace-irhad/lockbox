@@ -47,10 +47,10 @@ enum DisplayDate {
         return relativeFormatter.localizedString(for: date, relativeTo: Date())
     }
 
-    static func daysUntilPurge(deletedAt: String, retentionDays: Int = 30) -> Int {
+    static func daysUntilPurge(deletedAt: String, retentionDays: Int = VaultLimits.trashRetentionDays) -> Int {
         guard let deleted = parse(deletedAt) else { return retentionDays }
-        let expiry = deleted.addingTimeInterval(TimeInterval(retentionDays) * 86_400)
-        let remaining = expiry.timeIntervalSinceNow / 86_400
+        let expiry = deleted.addingTimeInterval(TimeInterval(retentionDays) * .day)
+        let remaining = expiry.timeIntervalSinceNow / .day
         return max(0, Int(remaining.rounded(.up)))
     }
 }

@@ -393,6 +393,11 @@ void uniffi_lockbox_ffi_fn_method_vault_unlock_with_recovery(uint64_t ptr, RustB
 RustBuffer uniffi_lockbox_ffi_fn_func_generate_password(uint32_t length, int8_t upper, int8_t digits, int8_t symbols, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_FUNC_VALIDATE_BACKUP
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_FN_FUNC_VALIDATE_BACKUP
+void uniffi_lockbox_ffi_fn_func_validate_backup(RustBuffer path, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_FFI_LOCKBOX_FFI_RUSTBUFFER_ALLOC
 #define UNIFFI_FFIDEF_FFI_LOCKBOX_FFI_RUSTBUFFER_ALLOC
 RustBuffer ffi_lockbox_ffi_rustbuffer_alloc(uint64_t size, RustCallStatus *_Nonnull out_status
@@ -656,6 +661,12 @@ void ffi_lockbox_ffi_rust_future_complete_void(uint64_t handle, RustCallStatus *
 #ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_FUNC_GENERATE_PASSWORD
 #define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_FUNC_GENERATE_PASSWORD
 uint16_t uniffi_lockbox_ffi_checksum_func_generate_password(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_FUNC_VALIDATE_BACKUP
+#define UNIFFI_FFIDEF_UNIFFI_LOCKBOX_FFI_CHECKSUM_FUNC_VALIDATE_BACKUP
+uint16_t uniffi_lockbox_ffi_checksum_func_validate_backup(void
     
 );
 #endif

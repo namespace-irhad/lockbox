@@ -25,6 +25,10 @@ struct AuthView: View {
         !isSetup && security.hasDeviceKey && BiometricUnlock.isEnrolled
     }
 
+    private var passwordsMismatch: Bool {
+        !confirm.isEmpty && confirm != password
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             Spacer()
@@ -48,19 +52,18 @@ struct AuthView: View {
                 }
 
                 passwordField
-
                 LockNoticeText(notice: appState.lockNotice)
 
                 if isSetup {
                     confirmField
                     PasswordStrengthMeter(password: password)
                         .frame(width: fieldWidth)
-                    if !confirm.isEmpty, confirm != password {
-                        Text("Passwords do not match.")
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                            .frame(width: fieldWidth, alignment: .leading)
-                    }
+                    Text("Passwords do not match.")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .frame(width: fieldWidth, alignment: .leading)
+                        .opacity(passwordsMismatch ? 1 : 0)
+                        .animation(.easeInOut(duration: 0.15), value: passwordsMismatch)
                     Button {
                         submit()
                     } label: {
@@ -145,7 +148,7 @@ struct AuthView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Unlock")
+                    .accessibilityLabel("Unlock with Touch ID")
                     .help("Unlock with Touch ID")
                 }
                 if !isSetup {
@@ -161,6 +164,7 @@ struct AuthView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Unlock")
                     .disabled(!canSubmit)
                     .padding(.trailing, 4)
                 }

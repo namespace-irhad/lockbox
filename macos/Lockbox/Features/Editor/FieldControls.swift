@@ -20,6 +20,7 @@ struct TOTPCodeRow: View {
                     .contentShape(Rectangle())
                     .onTapGesture(count: 2) { copy(at: context.date) }
                     .help("Double-click to copy")
+                    .accessibilityAction(named: Text("Copy")) { copy(at: Date()) }
                 CountdownRing(fraction: Double(remaining) / Double(config.period), tint: tint)
                 Text("\(remaining)s")
                     .font(.caption.monospacedDigit())
@@ -66,6 +67,8 @@ struct CountdownRing: View {
 }
 
 struct SecretFieldRow: View {
+    private enum SecondaryControl { case reveal, more }
+
     @Binding var field: EditorField
     let revealed: Bool
     var holdReveal = false
@@ -81,6 +84,8 @@ struct SecretFieldRow: View {
     @State private var hovering = false
     @State private var showingGenerator = false
     @FocusState private var valueFocused: Bool
+    @FocusState private var focusedControl: SecondaryControl?
+    @SwiftUI.Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
 
     private var effectiveRevealed: Bool {
         revealed || (holdReveal && !valueFocused)
@@ -95,7 +100,7 @@ struct SecretFieldRow: View {
     }
 
     private var showsSecondaryControls: Bool {
-        hovering || valueFocused || showingGenerator
+        hovering || valueFocused || showingGenerator || focusedControl != nil || voiceOverEnabled
     }
 
     @ViewBuilder
@@ -140,80 +145,18 @@ struct SecretFieldRow: View {
             .frame(width: FieldLayout.nameColumnWidth)
 
             VStack(alignment: .leading, spacing: 4) {
-            AdornedField {
-                Group {
-                    if masked {
-                        Text(SecretMask.line(field.value))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .padding(.horizontal, 3)
-                            .background(
-                                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                    .fill(
-                                        copied
-                                            ? Color(nsColor: .selectedTextBackgroundColor)
-                                            : .clear
-                                    )
-                            )
-                            .animation(.easeOut(duration: 0.2), value: copied)
-                            .padding(.horizontal, -3)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                            .onTapGesture(count: 2, perform: onCopy)
-                            .help("Double-click to copy")
-                            .contextMenu { fieldMenuItems }
-                    } else if field.hidden && !effectiveRevealed {
-                        SecureField("Value", text: $field.value)
-                            .focused($valueFocused)
-                    } else {
-                        ZStack(alignment: .leading) {
-                            if showsColoredValue {
-                                Text(SecretGlyphs.attributed(field.value))
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                                    .allowsHitTesting(false)
-                            }
-                            TextField("Value", text: $field.value)
-                                .focused($valueFocused)
-                                .opacity(showsColoredValue ? 0 : 1)
-                        }
-                    }
+                AdornedField {
+                    valueView
+                        .font(.system(.body, design: .monospaced))
+                        .animation(.easeInOut(duration: 0.12), value: masked)
+                } trailing: {
+                    trailingControls
                 }
-                .font(.system(.body, design: .monospaced))
-                .animation(.easeInOut(duration: 0.12), value: masked)
-            } trailing: {
-                HStack(spacing: 0) {
-                    if field.hidden {
-                        RevealToggleButton(
-                            revealed: effectiveRevealed,
-                            action: onToggleReveal
-                        )
-                        .opacity(showsSecondaryControls ? 1 : 0)
-                        .allowsHitTesting(showsSecondaryControls)
-                    }
-                    CopyIconButton(copied: copied, countdown: countdown, action: onCopy)
-                    MoreMenu {
-                        fieldMenuItems
-                    }
-                    .popover(isPresented: $showingGenerator, arrowEdge: .bottom) {
-                        PasswordGeneratorPopover(
-                            onUse: { generated in
-                                field.value = generated
-                                showingGenerator = false
-                            },
-                            onCopy: onCopyText
-                        )
-                    }
-                    .opacity(showsSecondaryControls ? 1 : 0)
-                    .allowsHitTesting(showsSecondaryControls)
-                }
-                .animation(.easeOut(duration: 0.13), value: showsSecondaryControls)
-            }
-            .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity)
 
-            if field.hidden, valueFocused, !field.value.isEmpty {
-                InlineStrengthBar(value: field.value)
-            }
+                if field.hidden, valueFocused, !field.value.isEmpty {
+                    InlineStrengthBar(value: field.value)
+                }
             }
             .frame(maxWidth: .infinity)
         }
@@ -222,6 +165,73 @@ struct SecretFieldRow: View {
         .onChange(of: valueFocused) { _, focused in
             onFocusChange(focused)
         }
+    }
+
+    @ViewBuilder
+    private var valueView: some View {
+        if masked {
+            Text(SecretMask.line(field.value))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .padding(.horizontal, 3)
+                .background(
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(copied ? Color(nsColor: .selectedTextBackgroundColor) : .clear)
+                )
+                .animation(.easeOut(duration: 0.2), value: copied)
+                .padding(.horizontal, -3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2, perform: onCopy)
+                .help("Double-click to copy")
+                .contextMenu { fieldMenuItems }
+                .accessibilityLabel(Text("Hidden"))
+                .accessibilityAction(named: Text("Copy"), onCopy)
+        } else if field.hidden && !effectiveRevealed {
+            SecureField("Value", text: $field.value)
+                .focused($valueFocused)
+        } else {
+            ZStack(alignment: .leading) {
+                if showsColoredValue {
+                    Text(SecretGlyphs.attributed(field.value))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .allowsHitTesting(false)
+                }
+                TextField("Value", text: $field.value)
+                    .focused($valueFocused)
+                    .opacity(showsColoredValue ? 0 : 1)
+            }
+        }
+    }
+
+    private var trailingControls: some View {
+        HStack(spacing: 0) {
+            if field.hidden {
+                // Reflects the toggle's own state, not a temporary Option-hold reveal.
+                RevealToggleButton(revealed: revealed, action: onToggleReveal)
+                    .focused($focusedControl, equals: .reveal)
+                    .opacity(showsSecondaryControls ? 1 : 0)
+                    .allowsHitTesting(showsSecondaryControls)
+            }
+            CopyIconButton(copied: copied, countdown: countdown, action: onCopy)
+            MoreMenu {
+                fieldMenuItems
+            }
+            .popover(isPresented: $showingGenerator, arrowEdge: .bottom) {
+                PasswordGeneratorPopover(
+                    onUse: { generated in
+                        field.value = generated
+                        showingGenerator = false
+                    },
+                    onCopy: onCopyText
+                )
+            }
+            .focused($focusedControl, equals: .more)
+            .opacity(showsSecondaryControls ? 1 : 0)
+            .allowsHitTesting(showsSecondaryControls)
+        }
+        .animation(.easeOut(duration: 0.13), value: showsSecondaryControls)
     }
 }
 
@@ -456,15 +466,15 @@ struct CopyFlashButton: View {
     let help: LocalizedStringKey
     let action: () -> Void
     @State private var copied = false
+    @State private var flash = AutoHide()
 
     var body: some View {
         CopyIconButton(copied: copied, help: help) {
             action()
             copied = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + ClipboardService.flashSeconds) {
-                copied = false
-            }
+            flash.schedule(after: AutoHide.flashDuration) { copied = false }
         }
+        .onDisappear { flash.cancel() }
     }
 }
 
@@ -493,5 +503,9 @@ struct FieldIconButton: View {
         .help(help)
         .accessibilityLabel(Text(help))
         .onHover { hovering = $0 }
+        // Overlaid on text editors, whose I-beam would otherwise win on every move.
+        .onContinuousHover { phase in
+            if case .active = phase { NSCursor.arrow.set() }
+        }
     }
 }

@@ -12,13 +12,24 @@
         }
       }
     },
-    "%lld of 32 characters" : {
+    "%@ wants to read or change secrets in your vault. Your answer applies until Lockbox locks." : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld od 32 znaka"
+            "value" : "%@ želi čitati ili mijenjati tajne u tvom trezoru. Tvoj odgovor važi dok se Lockbox ne zaključa."
+          }
+        }
+      }
+    },
+    "%lld of %lld characters" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld od %2$lld znaka"
           }
         }
       }
@@ -63,6 +74,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "5 minuta"
+          }
+        }
+      }
+    },
+    "Allow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dozvoli"
+          }
+        }
+      }
+    },
+    "Allow “%@” to access Lockbox?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dozvoliti da „%@“ pristupi Lockboxu?"
           }
         }
       }
@@ -496,6 +529,17 @@
         }
       }
     },
+    "Deny" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odbij"
+          }
+        }
+      }
+    },
     "Dev" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -591,6 +635,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uredi"
+          }
+        }
+      }
+    },
+    "Emergency Kit Not Saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komplet za hitne slučajeve nije sačuvan"
           }
         }
       }
@@ -892,6 +947,17 @@
         }
       }
     },
+    "Load Latest" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Učitaj najnovije"
+          }
+        }
+      }
+    },
     "Lock Vault" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -910,6 +976,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lockbox se uvijek zaključava kada se ekran zaključa ili Mac ode u mirovanje."
+          }
+        }
+      }
+    },
+    "Lockbox could not write the file. Choose another location and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lockbox nije mogao upisati fajl. Odaberi drugu lokaciju i pokušaj ponovo."
           }
         }
       }
@@ -1130,6 +1207,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nema tajni u ovom folderu"
+          }
+        }
+      }
+    },
+    "Not Now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne sada"
           }
         }
       }
@@ -1394,6 +1482,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vratiti iz ove sigurnosne kopije?"
+          }
+        }
+      }
+    },
+    "Restoring keeps the current version in history. The last %lld versions are kept." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vraćanje čuva trenutnu verziju u historiji. Čuva se posljednjih %lld verzija."
+          }
+        }
+      }
+    },
+    "Save Anyway" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ipak sačuvaj"
+          }
+        }
+      }
+    },
+    "Save the Emergency Kit to a synced folder?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sačuvati komplet za hitne slučajeve u sinhronizovani folder?"
           }
         }
       }
@@ -1695,6 +1815,17 @@
         }
       }
     },
+    "The kit holds your recovery key in plain text. Avoid iCloud Drive and other synced folders." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komplet sadrži tvoj ključ za oporavak kao običan tekst. Izbjegavaj iCloud Drive i druge sinhronizovane foldere."
+          }
+        }
+      }
+    },
     "This cannot be undone." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1702,6 +1833,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ovo se ne može poništiti."
+          }
+        }
+      }
+    },
+    "This folder looks like it syncs to the cloud. Anyone with access to that account could read your recovery key." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Čini se da se ovaj folder sinhronizuje u oblak. Svako ko ima pristup tom računu mogao bi pročitati tvoj ključ za oporavak."
+          }
+        }
+      }
+    },
+    "This secret was changed elsewhere. Saving will overwrite those changes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ova tajna je promijenjena negdje drugo. Spremanje će prepisati te promjene."
           }
         }
       }
@@ -1937,6 +2090,28 @@
         }
       }
     },
+    "Use Touch ID" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koristi Touch ID"
+          }
+        }
+      }
+    },
+    "Use Touch ID to unlock Lockbox?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koristiti Touch ID za otključavanje Lockboxa?"
+          }
+        }
+      }
+    },
     "Value" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2003,6 +2178,17 @@
         }
       }
     },
+    "You can change this later in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ovo možeš promijeniti kasnije u Postavkama."
+          }
+        }
+      }
+    },
     "You unlocked with your recovery key, so a new master password is required. A new recovery key is issued too." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2010,6 +2196,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otključao/la si ključem za oporavak, pa je potrebna nova glavna lozinka. Izdaje se i novi ključ za oporavak."
+          }
+        }
+      }
+    },
+    "Your password was changed, but a new recovery key could not be created. Generate one in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lozinka je promijenjena, ali novi ključ za oporavak nije kreiran. Generiši ga u Postavkama."
           }
         }
       }
@@ -2837,16 +3034,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Izmijenjeno: %@"
-          }
-        }
-      }
-    },
-    "Restoring keeps the current version in history. The last 10 versions are kept." : {
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vraćanje čuva trenutnu verziju u historiji. Čuva se posljednjih 10 verzija."
           }
         }
       }

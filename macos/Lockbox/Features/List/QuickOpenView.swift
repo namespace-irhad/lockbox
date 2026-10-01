@@ -27,14 +27,7 @@ struct QuickOpenView: View {
                     .font(.title3)
                     .focused($focused)
                     .onSubmit(submit)
-                    .onKeyPress(.downArrow) {
-                        highlighted = min(highlighted + 1, max(matches.count - 1, 0))
-                        return .handled
-                    }
-                    .onKeyPress(.upArrow) {
-                        highlighted = max(highlighted - 1, 0)
-                        return .handled
-                    }
+                    .paletteArrowNavigation(highlighted: $highlighted, count: matches.count)
             }
             .padding(14)
 

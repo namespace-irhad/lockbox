@@ -26,8 +26,12 @@ pub enum CoreError {
     InvalidInput(&'static str),
     #[error("data was tampered with")]
     TamperDetected,
+    #[error("{0}")]
+    InvalidState(&'static str),
     #[error("the vault is already open in another Lockbox instance")]
     VaultInUse,
+    #[error("this vault was created by a newer version of Lockbox")]
+    UnsupportedVersion,
     #[error(transparent)]
     Crypto(#[from] CryptoError),
     #[error(transparent)]
@@ -39,6 +43,9 @@ impl From<StoreError> for CoreError {
         match err {
             StoreError::AlreadyOpen => Self::VaultInUse,
             StoreError::SecretNotFound => Self::SecretNotFound,
+            StoreError::InvalidState(reason) => Self::InvalidState(reason),
+            StoreError::UnsupportedVersion(_) => Self::UnsupportedVersion,
+            StoreError::Corrupt => Self::TamperDetected,
             other => Self::Store(other),
         }
     }

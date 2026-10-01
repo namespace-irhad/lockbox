@@ -14,9 +14,9 @@ final class MainWindowController: NSWindowController {
     private var settingsWindow: NSWindow?
     private weak var searchItem: NSSearchToolbarItem?
     private var sheetController: NSViewController?
-    private var palettePanel: KeyablePanel?
-    private var toastView: NSView?
     private var cancellables: Set<AnyCancellable> = []
+    private lazy var toast = ToastPresenter(window: window)
+    private lazy var quickOpenPanel = QuickOpenPanelController(appState: appState, parentWindow: window)
     private lazy var authController = NSHostingController(
         rootView: AuthView(appState: appState, security: appState.security)
     )
@@ -45,10 +45,15 @@ final class MainWindowController: NSWindowController {
         appState.security.onStageChange = { [weak self] stage in
             self?.apply(stage)
         }
-        appState.editor.objectWillChange
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.syncWindowTitle()
+        Publishers.CombineLatest(appState.editor.$draft, appState.library.$selected)
+            .sink { [weak self] draft, selected in
+                self?.syncWindowTitle(draft: draft, selected: selected)
+            }
+            .store(in: &cancellables)
+        appState.library.$searchQuery
+            .sink { [weak self] query in
+                guard let field = self?.searchItem?.searchField, field.stringValue != query else { return }
+                field.stringValue = query
             }
             .store(in: &cancellables)
         appState.security.$activeSheet
@@ -59,37 +64,10 @@ final class MainWindowController: NSWindowController {
             .store(in: &cancellables)
         appState.clipboard.$toast
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] toast in
-                self?.showToast(toast)
+            .sink { [weak self] value in
+                self?.toast.show(value)
             }
             .store(in: &cancellables)
-    }
-
-    private func showToast(_ toast: ClipboardService.Toast?) {
-        if let toastView {
-            self.toastView = nil
-            NSAnimationContext.runAnimationGroup({ context in
-                context.duration = 0.22
-                toastView.animator().alphaValue = 0
-            }, completionHandler: {
-                toastView.removeFromSuperview()
-            })
-        }
-        guard let toast, let contentView = window?.contentView, window?.isVisible == true
-        else { return }
-        let hosting = NSHostingView(rootView: CopyToastView(toast: toast))
-        hosting.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(hosting)
-        NSLayoutConstraint.activate([
-            hosting.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
-            hosting.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -18),
-        ])
-        hosting.alphaValue = 0
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.18
-            hosting.animator().alphaValue = 1
-        }
-        toastView = hosting
     }
 
     @available(*, unavailable)
@@ -115,7 +93,7 @@ final class MainWindowController: NSWindowController {
 
     private func apply(_ stage: VaultStage) {
         guard let window else { return }
-        dismissPalette()
+        quickOpenPanel.dismiss()
         dismissSheet()
         let target: NSViewController = stage == .unlocked ? workspaceController : authController
         if window.contentViewController !== target {
@@ -144,9 +122,13 @@ final class MainWindowController: NSWindowController {
     }
 
     private func syncWindowTitle() {
-        let name = appState.editor.draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        syncWindowTitle(draft: appState.editor.draft, selected: appState.library.selected)
+    }
+
+    private func syncWindowTitle(draft: Draft, selected: Secret?) {
+        let name = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
         window?.title = name.isEmpty ? "Lockbox" : name
-        window?.isDocumentEdited = appState.editor.isDirty
+        window?.isDocumentEdited = draft.isDirty(against: selected)
     }
 
     private func presentSheet(_ sheet: SecuritySheet?) {
@@ -154,7 +136,7 @@ final class MainWindowController: NSWindowController {
             dismissSheet()
             return
         }
-        dismissPalette()
+        quickOpenPanel.dismiss()
         if let sheetController {
             if let hosting = sheetController as? NSHostingController<SecuritySheetView>,
                hosting.rootView.sheet == sheet
@@ -221,7 +203,7 @@ final class MainWindowController: NSWindowController {
     }
 
     private var canCopyFromList: Bool {
-        sheetController == nil && palettePanel == nil && window?.attachedSheet == nil
+        sheetController == nil && !quickOpenPanel.isPresented && window?.attachedSheet == nil
     }
 
     @objc func copy(_ sender: Any?) {
@@ -239,61 +221,8 @@ final class MainWindowController: NSWindowController {
     }
 
     @IBAction func quickOpen(_ sender: Any?) {
-        guard appState.security.stage == .unlocked, palettePanel == nil,
-              sheetController == nil else { return }
-        let hosting = NSHostingController(
-            rootView: QuickOpenView(
-                library: appState.library,
-                onSelect: { [weak self] id in
-                    guard let self else { return }
-                    self.dismissPalette()
-                    self.appState.revealAndSelect(id)
-                    self.searchItem?.searchField.stringValue = self.appState.library.searchQuery
-                },
-                onCreate: { [weak self] title in
-                    self?.dismissPalette()
-                    self?.appState.newSecret(title: title)
-                },
-                onDismiss: { [weak self] in
-                    self?.dismissPalette()
-                }
-            )
-        )
-        hosting.sizingOptions = .preferredContentSize
-        let panel = KeyablePanel(
-            contentRect: .zero,
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        panel.contentViewController = hosting
-        panel.backgroundColor = .clear
-        panel.isOpaque = false
-        panel.hasShadow = true
-        panel.level = .floating
-        panel.collectionBehavior = .fullScreenAuxiliary
-        panel.isReleasedWhenClosed = false
-        panel.delegate = self
-        panel.onCancel = { [weak self] in self?.dismissPalette() }
-        panel.layoutIfNeeded()
-        positionPalette(panel)
-        panel.makeKeyAndOrderFront(nil)
-        palettePanel = panel
-    }
-
-    private func positionPalette(_ panel: NSWindow) {
-        guard let frame = window?.frame else { return }
-        panel.setFrameOrigin(NSPoint(
-            x: frame.midX - panel.frame.width / 2,
-            y: frame.maxY - frame.height / 6 - panel.frame.height
-        ))
-    }
-
-    private func dismissPalette() {
-        guard let panel = palettePanel else { return }
-        palettePanel = nil
-        panel.orderOut(nil)
-        window?.makeKeyAndOrderFront(nil)
+        guard appState.security.stage == .unlocked, sheetController == nil else { return }
+        quickOpenPanel.present()
     }
 
     @IBAction func backupVault(_ sender: Any?) {
@@ -403,19 +332,14 @@ final class MainWindowController: NSWindowController {
     }
 }
 
-extension MainWindowController: NSWindowDelegate {
-    func windowDidResignKey(_ notification: Notification) {
-        guard notification.object as? NSWindow === palettePanel else { return }
-        dismissPalette()
+extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation {
+    func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
+        if item.itemIdentifier == .lockVault {
+            return appState.security.stage == .unlocked && !appState.isBusy
+        }
+        return true
     }
 
-    func windowDidResize(_ notification: Notification) {
-        guard let panel = palettePanel, notification.object as? NSWindow === panel else { return }
-        positionPalette(panel)
-    }
-}
-
-extension MainWindowController: NSToolbarDelegate {
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         [.toggleSidebar, .newSecret, .flexibleSpace, .search, .lockVault]
     }
@@ -505,15 +429,14 @@ extension MainWindowController: NSMenuItemValidation {
         let hasSelection = appState.library.selectedId != nil
         switch menuItem.action {
         case #selector(newSecret(_:)), #selector(newFromTemplate(_:)), #selector(focusSearch(_:)),
-             #selector(lockVault(_:)), #selector(backupVault(_:)):
+             #selector(backupVault(_:)):
             return unlocked
+        case #selector(lockVault(_:)):
+            return unlocked && !appState.isBusy
         case #selector(quickOpen(_:)):
             return unlocked && appState.security.activeSheet == nil
         case #selector(saveSecret(_:)):
-            return unlocked
-                && hasSelection
-                && appState.editor.isDirty
-                && !appState.editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty
+            return unlocked && hasSelection && appState.editor.canSave
         case #selector(deleteSecret(_:)):
             menuItem.title = appState.library.selected?.deletedAt != nil
                 ? String(localized: "Delete Forever…")

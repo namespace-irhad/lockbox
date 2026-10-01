@@ -85,6 +85,21 @@ enum BiometricUnlock {
             .contains(laError.code)
     }
 
+    // Wrong device key, missing wrap, or a Secure Enclave key that no longer works
+    // (biometry changed, blob damaged). Storage or other vault errors keep enrollment.
+    static func isKeyInvalidated(_ error: Error) -> Bool {
+        switch error {
+        case VaultError.InvalidPassword, VaultError.DeviceKeyNotConfigured:
+            return true
+        case is VaultError, is LAError:
+            return false
+        case is CryptoKitError, is DecodingError:
+            return true
+        default:
+            return (error as NSError).domain == NSOSStatusErrorDomain
+        }
+    }
+
     private static func deviceKey(from shared: SharedSecret) -> Data {
         let key = shared.hkdfDerivedSymmetricKey(
             using: SHA256.self,

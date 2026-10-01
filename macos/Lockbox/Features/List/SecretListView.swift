@@ -12,7 +12,10 @@ struct SecretListView: View {
             get: { library.selectedId },
             set: { id in
                 guard let id else { return }
-                appState.requestSelect(id)
+                if !appState.requestSelect(id) {
+                    // The table already moved its highlight; push it back to the real selection.
+                    DispatchQueue.main.async { library.objectWillChange.send() }
+                }
             }
         )
     }
@@ -24,17 +27,23 @@ struct SecretListView: View {
             .map { (name: $0, secrets: grouped[$0] ?? []) }
     }
 
+    private var allowsNewFromContextMenu: Bool {
+        library.filter != .trash && library.filter != .archive
+    }
+
     var body: some View {
         Group {
             if library.visibleSecrets.isEmpty {
                 emptyState
                     .contentShape(Rectangle())
                     .contextMenu { NewSecretMenuItems(appState: appState) }
-            } else if library.filter == .trash || library.filter == .archive {
-                rowsList
             } else {
                 rowsList
-                    .contextMenu { NewSecretMenuItems(appState: appState) }
+                    .contextMenu {
+                        if allowsNewFromContextMenu {
+                            NewSecretMenuItems(appState: appState)
+                        }
+                    }
             }
         }
     }
@@ -244,7 +253,7 @@ struct SecretListView: View {
                 EmptyStateView(
                     systemImage: "trash",
                     title: "Trash is empty",
-                    message: "Deleted secrets stay here for 30 days.",
+                    message: "Deleted secrets stay here for \(VaultLimits.trashRetentionDays) days.",
                     iconSize: 24
                 )
             case .folder:

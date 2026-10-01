@@ -1,20 +1,40 @@
+import AppKit
+import Combine
 import Foundation
 
 final class CLIServer {
     static let enabledKey = "cliAccessEnabled"
+    private static let approvalTimeout: DispatchTimeInterval = .seconds(120)
 
     private let appState: AppState
     private let queue = DispatchQueue(label: "org.lockbox.cli-server", qos: .userInitiated)
+    private let connections = DispatchQueue(
+        label: "org.lockbox.cli-connections",
+        qos: .userInitiated,
+        attributes: .concurrent
+    )
     private var listenFD: Int32 = -1
     private var source: DispatchSourceRead?
     private var boundPath: String?
     private var defaultsObserver: DefaultsChangeObserver?
+    private var stageObserver: AnyCancellable?
+
+    // Main-thread only. Decisions last until the vault locks.
+    private var decisions: [String: Bool] = [:]
+    private var waiters: [String: [(Bool) -> Void]] = [:]
+    private var promptQueue: [String] = []
+    private var isPrompting = false
+    private var sessionGeneration = 0
 
     init(appState: AppState) {
         self.appState = appState
         apply()
         defaultsObserver = DefaultsChangeObserver { [weak self] in
             self?.apply()
+        }
+        stageObserver = appState.security.$stage.sink { [weak self] stage in
+            guard stage != .unlocked else { return }
+            self?.resetApprovals()
         }
     }
 
@@ -95,7 +115,13 @@ final class CLIServer {
     private func acceptConnection() {
         let client = accept(listenFD, nil, nil)
         guard client >= 0 else { return }
-        defer { close(client) }
+        connections.async { [weak self] in
+            defer { close(client) }
+            self?.serve(client)
+        }
+    }
+
+    private func serve(_ client: Int32) {
 
         var one: Int32 = 1
         setsockopt(
@@ -120,7 +146,7 @@ final class CLIServer {
             received.append(contentsOf: buffer[0..<count])
         }
         guard let newline = received.firstIndex(of: 0x0A) else { return }
-        let response = handle(received.prefix(upTo: newline))
+        let response = handle(received.prefix(upTo: newline), peer: peerExecutablePath(client))
         response.withUnsafeBytes { bytes in
             var offset = 0
             while offset < bytes.count {
@@ -143,13 +169,105 @@ final class CLIServer {
         return credentials.cr_uid == getuid()
     }
 
-    private func handle(_ requestData: Data) -> Data {
-        let response = DispatchQueue.main.sync {
-            handleOnMain(requestData)
+    private func peerExecutablePath(_ fd: Int32) -> String? {
+        var pid: pid_t = 0
+        var length = socklen_t(MemoryLayout<pid_t>.size)
+        guard getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &pid, &length) == 0, pid > 0 else {
+            return nil
         }
-        var data = (try? JSONSerialization.data(withJSONObject: response)) ?? Data()
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+        return String(cString: buffer)
+    }
+
+    private func handle(_ requestData: Data, peer: String?) -> Data {
+        var response = DispatchQueue.main.sync {
+            precheck(requestData)
+        }
+        if response == nil {
+            response = awaitApproval(for: peer)
+                ? DispatchQueue.main.sync { handleOnMain(requestData) }
+                : ["ok": false, "error": "access denied in Lockbox"]
+        }
+        var data = (try? JSONSerialization.data(withJSONObject: response ?? [:])) ?? Data()
         data.append(0x0A)
         return data
+    }
+
+    // Answers bad and locked requests without asking for approval.
+    private func precheck(_ requestData: Data) -> [String: Any]? {
+        guard let request = try? JSONSerialization.jsonObject(with: requestData) as? [String: Any],
+              request["cmd"] is String
+        else {
+            return ["ok": false, "error": "bad-request"]
+        }
+        guard appState.security.stage == .unlocked, appState.session.vault != nil else {
+            return ["ok": false, "error": "locked"]
+        }
+        return nil
+    }
+
+    private func awaitApproval(for peer: String?) -> Bool {
+        guard let peer else { return false }
+        let semaphore = DispatchSemaphore(value: 0)
+        var allowed = false
+        DispatchQueue.main.async {
+            self.requestApproval(for: peer) { decision in
+                allowed = decision
+                semaphore.signal()
+            }
+        }
+        guard semaphore.wait(timeout: .now() + Self.approvalTimeout) == .success else {
+            return false
+        }
+        return allowed
+    }
+
+    private func requestApproval(for path: String, completion: @escaping (Bool) -> Void) {
+        guard appState.security.stage == .unlocked else { return completion(false) }
+        if let decision = decisions[path] { return completion(decision) }
+        if waiters[path] != nil {
+            waiters[path]?.append(completion)
+            return
+        }
+        waiters[path] = [completion]
+        promptQueue.append(path)
+        presentNextPrompt()
+    }
+
+    private func presentNextPrompt() {
+        guard !isPrompting, !promptQueue.isEmpty else { return }
+        let path = promptQueue.removeFirst()
+        let generation = sessionGeneration
+        isPrompting = true
+        NSApp.activate(ignoringOtherApps: true)
+        let name = (path as NSString).lastPathComponent
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Allow “\(name)” to access Lockbox?")
+        alert.informativeText = String(localized: "\(path) wants to read or change secrets in your vault. Your answer applies until Lockbox locks.")
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: String(localized: "Allow"))
+        alert.addButton(withTitle: String(localized: "Deny"))
+        let allowed = MacAlerts.present(alert) == .alertFirstButtonReturn
+        isPrompting = false
+        if generation == sessionGeneration, appState.security.stage == .unlocked {
+            decisions[path] = allowed
+            waiters.removeValue(forKey: path)?.forEach { $0(allowed) }
+        }
+        presentNextPrompt()
+    }
+
+    private func resetApprovals() {
+        sessionGeneration += 1
+        decisions.removeAll()
+        promptQueue.removeAll()
+        let pending = waiters.values.flatMap { $0 }
+        waiters.removeAll()
+        pending.forEach { $0(false) }
+        // forceLock may already have aborted it via MacAlerts.
+        if isPrompting, NSApp.modalWindow != nil {
+            NSApp.abortModal()
+        }
     }
 
     private func handleOnMain(_ requestData: Data) -> [String: Any] {
@@ -174,7 +292,7 @@ final class CLIServer {
             case "set":
                 return try setField(request, vault: vault)
             case "trash":
-                return try withResolved(request["query"], vault: vault) { secret in
+                return try withResolved(request["query"], vault: vault, exactOnly: true) { secret in
                     try vault.deleteSecret(id: secret.id)
                     try? appState.library.reload()
                     return ["ok": true, "value": secret.title]
@@ -190,12 +308,13 @@ final class CLIServer {
     private func withResolved(
         _ query: Any?,
         vault: Vault,
+        exactOnly: Bool = false,
         _ body: (Secret) throws -> [String: Any]
     ) throws -> [String: Any] {
         guard let query = query as? String else {
             return ["ok": false, "error": "bad-request"]
         }
-        switch try resolve(query, vault: vault) {
+        switch try resolve(query, vault: vault, exactOnly: exactOnly) {
         case .none:
             return ["ok": false, "error": "not-found"]
         case .ambiguous(let titles):
@@ -238,7 +357,7 @@ final class CLIServer {
         let draft = SecretDraft(
             id: nil,
             title: title,
-            project: (request["folder"] as? String) ?? "Personal",
+            project: (request["folder"] as? String) ?? VaultLimits.defaultFolder,
             environment: environment,
             secretType: type,
             fields: fields.isEmpty ? type.starterFields : fields,
@@ -283,11 +402,11 @@ final class CLIServer {
         case match(Secret)
     }
 
-    private func resolve(_ query: String, vault: Vault) throws -> Resolution {
+    private func resolve(_ query: String, vault: Vault, exactOnly: Bool) throws -> Resolution {
         let summaries = try vault.listSecrets()
         let lowered = query.lowercased()
         var candidates = summaries.filter { $0.title.lowercased() == lowered }
-        if candidates.isEmpty {
+        if candidates.isEmpty, !exactOnly {
             candidates = summaries.filter { $0.title.lowercased().contains(lowered) }
         }
         switch candidates.count {

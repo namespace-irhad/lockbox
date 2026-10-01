@@ -7,16 +7,20 @@ use chrono::Utc;
 use lockbox_crypto::{
     aad_for, aad_for_version, decode_recovery, decrypt, derive_password_key, encode_recovery,
     encrypt, generate_recovery_secret, generate_salt, generate_vault_key, recovery_kek, unwrap_key,
-    wrap_key, Argon2Config, CryptoError, DEVICE_AAD, KEY_LEN, RECOVERY_AAD, WRAP_AAD,
+    wrap_key, Argon2Config, CryptoError, DEVICE_AAD, KEY_LEN, RECOVERY_AAD, SALT_LEN, WRAP_AAD,
 };
 use lockbox_store::{EncryptedSecretRecord, EncryptedVersionRecord, Store, VaultMetaRecord};
 use std::path::Path;
+use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 use zeroize::{Zeroize, Zeroizing};
 
 const MIN_MASTER_PASSWORD_LEN: usize = 15;
 const VERSION_CAP: u32 = 10;
 const TRASH_RETENTION_DAYS: i64 = 30;
+/// AAD layout written for new rows. Version 1 covered only the row id and field
+/// name; version 2 also binds environment, secret type and expiry.
+const AAD_VERSION: u8 = 2;
 
 #[derive(Debug, Clone)]
 pub struct VaultStatus {
@@ -29,15 +33,162 @@ pub struct VaultStatus {
 pub struct VaultService {
     store: Store,
     session: Option<[u8; KEY_LEN]>,
+    memory_locked: bool,
     kdf: Argon2Config,
 }
 
-struct Decrypted {
+#[derive(Clone, Copy)]
+enum Scope<'a> {
+    Secret(&'a str),
+    Version(&'a str, u32),
+}
+
+/// Everything a row's ciphertexts are bound to through their AAD.
+#[derive(Clone, Copy)]
+struct Binding<'a> {
+    scope: Scope<'a>,
+    aad_version: u8,
+    environment: u8,
+    secret_type: u8,
+    expires_at: Option<&'a str>,
+}
+
+impl<'a> Binding<'a> {
+    fn current(
+        scope: Scope<'a>,
+        environment: u8,
+        secret_type: u8,
+        expires_at: Option<&'a str>,
+    ) -> Self {
+        Self {
+            scope,
+            aad_version: AAD_VERSION,
+            environment,
+            secret_type,
+            expires_at,
+        }
+    }
+
+    fn of_secret(record: &'a EncryptedSecretRecord) -> Self {
+        Self {
+            aad_version: record.aad_version,
+            ..Self::current(
+                Scope::Secret(&record.id),
+                record.environment,
+                record.secret_type,
+                record.expires_at.as_deref(),
+            )
+        }
+    }
+
+    fn of_version(record: &'a EncryptedVersionRecord) -> Self {
+        Self {
+            aad_version: record.aad_version,
+            ..Self::current(
+                Scope::Version(&record.secret_id, record.version),
+                record.environment,
+                record.secret_type,
+                None,
+            )
+        }
+    }
+
+    fn upgraded(self) -> Self {
+        Self {
+            aad_version: AAD_VERSION,
+            ..self
+        }
+    }
+
+    fn aad(&self, field: &str) -> String {
+        let base = match self.scope {
+            Scope::Secret(id) => aad_for(id, field),
+            Scope::Version(id, n) => aad_for_version(id, n, field),
+        };
+        if self.aad_version < 2 {
+            return base;
+        }
+        let expires = match self.expires_at {
+            Some(value) => format!("1{value}"),
+            None => "0".to_string(),
+        };
+        format!(
+            "{base}:meta:{}:{}:{expires}",
+            self.environment, self.secret_type
+        )
+    }
+}
+
+/// The encrypted columns of a secret or version row.
+struct Sealed {
+    title: Vec<u8>,
+    project: Vec<u8>,
+    content: Vec<u8>,
+    notes: Option<Vec<u8>>,
+    url: Option<Vec<u8>>,
+}
+
+/// The plaintext of a row's encrypted columns; `content` is the encoded payload.
+struct Plain {
     title: Zeroizing<String>,
     project: Zeroizing<String>,
     content: Zeroizing<String>,
     notes: Zeroizing<String>,
     url: Zeroizing<String>,
+}
+
+impl Plain {
+    fn open(
+        key: &[u8; KEY_LEN],
+        binding: Binding<'_>,
+        title: &[u8],
+        project: &[u8],
+        content: &[u8],
+        notes: &Option<Vec<u8>>,
+        url: &Option<Vec<u8>>,
+    ) -> CoreResult<Self> {
+        Ok(Self {
+            title: decrypt_text(key, title, &binding.aad("title"))?,
+            project: decrypt_text(key, project, &binding.aad("project"))?,
+            content: decrypt_text(key, content, &binding.aad("content"))?,
+            notes: decrypt_opt(key, notes, &binding.aad("notes"))?,
+            url: decrypt_opt(key, url, &binding.aad("url"))?,
+        })
+    }
+
+    fn of_secret(key: &[u8; KEY_LEN], record: &EncryptedSecretRecord) -> CoreResult<Self> {
+        Self::open(
+            key,
+            Binding::of_secret(record),
+            &record.encrypted_title,
+            &record.encrypted_project,
+            &record.encrypted_content,
+            &record.encrypted_notes,
+            &record.encrypted_url,
+        )
+    }
+
+    fn of_version(key: &[u8; KEY_LEN], record: &EncryptedVersionRecord) -> CoreResult<Self> {
+        Self::open(
+            key,
+            Binding::of_version(record),
+            &record.encrypted_title,
+            &record.encrypted_project,
+            &record.encrypted_content,
+            &record.encrypted_notes,
+            &record.encrypted_url,
+        )
+    }
+
+    fn seal(&self, key: &[u8; KEY_LEN], binding: Binding<'_>) -> CoreResult<Sealed> {
+        Ok(Sealed {
+            title: encrypt_text(key, &self.title, &binding.aad("title"))?,
+            project: encrypt_text(key, &self.project, &binding.aad("project"))?,
+            content: encrypt_text(key, &self.content, &binding.aad("content"))?,
+            notes: encrypt_opt(key, &self.notes, &binding.aad("notes"))?,
+            url: encrypt_opt(key, &self.url, &binding.aad("url"))?,
+        })
+    }
 }
 
 impl VaultService {
@@ -50,8 +201,28 @@ impl VaultService {
         Ok(Self {
             store,
             session: None,
+            memory_locked: false,
             kdf,
         })
+    }
+
+    /// Checks that a file is an initialized vault this version can open, without
+    /// modifying it in any way.
+    pub fn validate_backup(path: impl AsRef<Path>) -> CoreResult<()> {
+        Self::validate_backup_with_kdf(path, Argon2Config::default())
+    }
+
+    pub fn validate_backup_with_kdf(path: impl AsRef<Path>, kdf: Argon2Config) -> CoreResult<()> {
+        let probe = Store::probe(path)?.ok_or(CoreError::NotInitialized)?;
+        let config = Argon2Config {
+            memory_kib: probe.argon2_memory_kib,
+            iterations: probe.argon2_iterations,
+            parallelism: probe.argon2_parallelism,
+        };
+        if probe.salt.len() != SALT_LEN || !kdf_accepted(config, kdf) {
+            return Err(CoreError::TamperDetected);
+        }
+        Ok(())
     }
 
     pub fn status(&self) -> CoreResult<VaultStatus> {
@@ -168,42 +339,18 @@ impl VaultService {
         let old_key = Zeroizing::new(*self.require_key()?);
         let meta = self.require_meta()?;
         let new_key = Zeroizing::new(generate_vault_key());
-        let re = |ciphertext: &[u8], aad: &str| reencrypt(&old_key, &new_key, ciphertext, aad);
-        let re_opt = |ciphertext: &Option<Vec<u8>>, aad: &str| {
-            reencrypt_opt(&old_key, &new_key, ciphertext, aad)
-        };
-
-        let mut rotated = Vec::new();
-        for record in self.store.list_all_secrets()? {
-            let id = &record.id;
-            rotated.push(EncryptedSecretRecord {
-                encrypted_title: re(&record.encrypted_title, &aad_for(id, "title"))?,
-                encrypted_project: re(&record.encrypted_project, &aad_for(id, "project"))?,
-                encrypted_content: re(&record.encrypted_content, &aad_for(id, "content"))?,
-                encrypted_notes: re_opt(&record.encrypted_notes, &aad_for(id, "notes"))?,
-                encrypted_url: re_opt(&record.encrypted_url, &aad_for(id, "url"))?,
-                ..record
-            });
-        }
-        let mut rotated_versions = Vec::new();
-        for record in self.store.list_all_versions()? {
-            let id = &record.secret_id;
-            let n = record.version;
-            rotated_versions.push(EncryptedVersionRecord {
-                encrypted_title: re(&record.encrypted_title, &aad_for_version(id, n, "title"))?,
-                encrypted_project: re(
-                    &record.encrypted_project,
-                    &aad_for_version(id, n, "project"),
-                )?,
-                encrypted_content: re(
-                    &record.encrypted_content,
-                    &aad_for_version(id, n, "content"),
-                )?,
-                encrypted_notes: re_opt(&record.encrypted_notes, &aad_for_version(id, n, "notes"))?,
-                encrypted_url: re_opt(&record.encrypted_url, &aad_for_version(id, n, "url"))?,
-                ..record
-            });
-        }
+        let rotated = self
+            .store
+            .list_all_secrets()?
+            .into_iter()
+            .map(|record| reseal_secret(&old_key, &new_key, record))
+            .collect::<CoreResult<Vec<_>>>()?;
+        let rotated_versions = self
+            .store
+            .list_all_versions()?
+            .into_iter()
+            .map(|record| reseal_version(&old_key, &new_key, record))
+            .collect::<CoreResult<Vec<_>>>()?;
 
         let config = self.kdf;
         let salt = generate_salt();
@@ -237,9 +384,12 @@ impl VaultService {
     pub fn lock(&mut self) {
         if let Some(key) = self.session.as_mut() {
             key.zeroize();
-            unlock_memory(key.as_ptr(), KEY_LEN);
+            if self.memory_locked {
+                unlock_memory(key.as_ptr(), KEY_LEN);
+            }
         }
         self.session = None;
+        self.memory_locked = false;
     }
 
     pub fn list_secrets(&self) -> CoreResult<Vec<SecretSummary>> {
@@ -256,7 +406,7 @@ impl VaultService {
 
     pub fn search_secret_text(&self, query: &str) -> CoreResult<Vec<String>> {
         let key = self.require_key()?;
-        let needle = query.trim().to_lowercase();
+        let needle = fold_for_search(query.trim());
         if needle.is_empty() {
             return Ok(Vec::new());
         }
@@ -285,14 +435,15 @@ impl VaultService {
         let key = self.require_key()?;
         let mut output = Vec::new();
         for record in records {
-            let title = decrypt_utf8(key, &record.encrypted_title, &record.id, "title")?;
-            let project = decrypt_utf8(key, &record.encrypted_project, &record.id, "project")?;
+            let binding = Binding::of_secret(&record);
+            let title = decrypt_text(key, &record.encrypted_title, &binding.aad("title"))?;
+            let project = decrypt_text(key, &record.encrypted_project, &binding.aad("project"))?;
             output.push(SecretSummary {
-                id: record.id,
-                title,
-                project,
+                title: title.to_string(),
+                project: project.to_string(),
                 environment: Environment::try_from(record.environment)?,
                 secret_type: SecretType::try_from(record.secret_type)?,
+                id: record.id,
                 expires_at: record.expires_at,
                 created_at: record.created_at,
                 updated_at: record.updated_at,
@@ -313,20 +464,25 @@ impl VaultService {
     }
 
     pub fn save_secret(&self, draft: SecretDraft) -> CoreResult<Secret> {
-        let title = draft.title.trim().to_string();
+        let title = draft.title.trim();
         if title.is_empty() {
             return Err(CoreError::InvalidInput("secret title cannot be empty"));
         }
-        let project = if draft.project.trim().is_empty() {
-            DEFAULT_PROJECT.to_string()
-        } else {
-            draft.project.trim().to_string()
+        let project = match draft.project.trim() {
+            "" => DEFAULT_PROJECT,
+            project => project,
+        };
+        let plain = Plain {
+            title: Zeroizing::new(title.to_string()),
+            project: Zeroizing::new(project.to_string()),
+            content: encode_fields(&draft.fields)?,
+            notes: Zeroizing::new(draft.notes.clone()),
+            url: Zeroizing::new(draft.url.clone()),
         };
 
-        if let Some(id) = draft.id.clone() {
-            self.update_secret(&id, &title, &project, draft)
-        } else {
-            self.create_secret(&title, &project, draft)
+        match draft.id.as_deref() {
+            Some(id) => self.update_secret(id, &plain, &draft),
+            None => self.create_secret(&plain, &draft),
         }
     }
 
@@ -359,123 +515,74 @@ impl VaultService {
     }
 
     pub fn list_versions(&self, id: &str) -> CoreResult<Vec<SecretVersion>> {
-        self.require_key()?;
-        let mut output = Vec::new();
-        for record in self.store.list_versions(id)? {
-            output.push(self.decrypt_version(record)?);
-        }
-        Ok(output)
+        let key = self.require_key()?;
+        self.store
+            .list_versions(id)?
+            .into_iter()
+            .map(|record| decrypt_version(key, record))
+            .collect()
     }
 
     pub fn restore_version(&self, id: &str, version: u32) -> CoreResult<Secret> {
+        let key = self.require_key()?;
+        let current = self
+            .store
+            .get_secret(id)?
+            .ok_or(CoreError::SecretNotFound)?;
         let record = self
             .store
             .get_version(id, version)?
             .ok_or(CoreError::SecretNotFound)?;
-        let snapshot = self.decrypt_version(record)?;
-        let current_expiry = self
-            .store
-            .get_secret(id)?
-            .ok_or(CoreError::SecretNotFound)?
-            .expires_at;
+        let snapshot = decrypt_version(key, record)?;
+        // Folder moves never create versions, so keep the current folder and expiry.
+        let project = decrypt_text(
+            key,
+            &current.encrypted_project,
+            &Binding::of_secret(&current).aad("project"),
+        )?;
         self.save_secret(SecretDraft {
             id: Some(id.to_string()),
             title: snapshot.title,
-            project: snapshot.project,
+            project: project.to_string(),
             environment: snapshot.environment,
             secret_type: snapshot.secret_type,
             fields: snapshot.fields,
             notes: snapshot.notes,
             url: snapshot.url,
-            expires_at: current_expiry,
+            expires_at: current.expires_at,
         })
     }
 
-    fn decrypt_version(&self, record: EncryptedVersionRecord) -> CoreResult<SecretVersion> {
+    fn create_secret(&self, plain: &Plain, draft: &SecretDraft) -> CoreResult<Secret> {
         let key = self.require_key()?;
-        let id = &record.secret_id;
-        let n = record.version;
-        let title = decrypt_utf8_aad(
-            key,
-            &record.encrypted_title,
-            &aad_for_version(id, n, "title"),
-        )?;
-        let project = decrypt_utf8_aad(
-            key,
-            &record.encrypted_project,
-            &aad_for_version(id, n, "project"),
-        )?;
-        let content = decrypt_utf8_aad(
-            key,
-            &record.encrypted_content,
-            &aad_for_version(id, n, "content"),
-        )?;
-        let notes = decrypt_opt(
-            key,
-            &record.encrypted_notes,
-            &aad_for_version(id, n, "notes"),
-        )?;
-        let url = decrypt_opt(key, &record.encrypted_url, &aad_for_version(id, n, "url"))?;
-        Ok(SecretVersion {
-            version: n,
-            title,
-            project,
-            environment: Environment::try_from(record.environment)?,
-            secret_type: SecretType::try_from(record.secret_type)?,
-            fields: decode_fields(&content)?,
-            notes,
-            url,
-            saved_at: record.saved_at,
-        })
-    }
-
-    fn create_secret(&self, title: &str, project: &str, draft: SecretDraft) -> CoreResult<Secret> {
         let id = Uuid::new_v4().to_string();
         let now = now_iso();
-        let content = encode_fields(&draft.fields)?;
-        let key = self.require_key()?;
-        let (encrypted_title, encrypted_project, encrypted_content) =
-            self.encrypt_fields(&id, title, project, &content)?;
-        let record = EncryptedSecretRecord {
-            id: id.clone(),
-            encrypted_title,
-            encrypted_project,
-            environment: draft.environment.as_u8(),
-            secret_type: draft.secret_type.as_u8(),
-            encrypted_content,
-            encrypted_notes: encrypt_opt(key, &draft.notes, &aad_for(&id, "notes"))?,
-            encrypted_url: encrypt_opt(key, &draft.url, &aad_for(&id, "url"))?,
-            expires_at: draft.expires_at.clone(),
-            created_at: now.clone(),
-            updated_at: now.clone(),
-            deleted_at: None,
-            archived_at: None,
-        };
+        let record = seal_secret(
+            key,
+            plain,
+            draft,
+            EncryptedSecretRecord {
+                id,
+                encrypted_title: Vec::new(),
+                encrypted_project: Vec::new(),
+                environment: draft.environment.as_u8(),
+                secret_type: draft.secret_type.as_u8(),
+                encrypted_content: Vec::new(),
+                encrypted_notes: None,
+                encrypted_url: None,
+                expires_at: None,
+                created_at: now.clone(),
+                updated_at: now,
+                deleted_at: None,
+                archived_at: None,
+                aad_version: AAD_VERSION,
+            },
+        )?;
         self.store.insert_secret(&record)?;
-        Ok(Secret {
-            id,
-            title: title.to_string(),
-            project: project.to_string(),
-            environment: draft.environment,
-            secret_type: draft.secret_type,
-            fields: decode_fields(&content)?,
-            notes: draft.notes,
-            url: draft.url,
-            expires_at: draft.expires_at,
-            created_at: now.clone(),
-            updated_at: now,
-            deleted_at: None,
-            archived_at: None,
-        })
+        decrypt_secret(key, record)
     }
 
-    fn update_secret(
-        &self,
-        id: &str,
-        title: &str,
-        project: &str,
-        draft: SecretDraft,
-    ) -> CoreResult<Secret> {
+    fn update_secret(&self, id: &str, plain: &Plain, draft: &SecretDraft) -> CoreResult<Secret> {
         let existing = self
             .store
             .get_secret(id)?
@@ -484,114 +591,62 @@ impl VaultService {
             return Err(CoreError::InvalidInput("secret is in the trash"));
         }
         let key = self.require_key()?;
-        let prior = self.decrypt_existing(&existing)?;
-        let content = encode_fields(&draft.fields)?;
-        let changed = *prior.title != title
-            || *prior.content != content
-            || *prior.notes != draft.notes
-            || *prior.url != draft.url
+        let prior = Plain::of_secret(key, &existing)?;
+        let changed = prior.title != plain.title
+            || prior.content != plain.content
+            || prior.notes != plain.notes
+            || prior.url != plain.url
             || existing.environment != draft.environment.as_u8()
             || existing.secret_type != draft.secret_type.as_u8();
-        if changed {
-            self.archive_version(&existing, &prior)?;
-        }
-        let (encrypted_title, encrypted_project, encrypted_content) =
-            self.encrypt_fields(id, title, project, &content)?;
-        let updated_at = now_iso();
-        let record = EncryptedSecretRecord {
-            id: id.to_string(),
-            encrypted_title,
-            encrypted_project,
-            environment: draft.environment.as_u8(),
-            secret_type: draft.secret_type.as_u8(),
-            encrypted_content,
-            encrypted_notes: encrypt_opt(key, &draft.notes, &aad_for(id, "notes"))?,
-            encrypted_url: encrypt_opt(key, &draft.url, &aad_for(id, "url"))?,
-            expires_at: draft.expires_at.clone(),
-            created_at: existing.created_at,
-            updated_at,
-            deleted_at: None,
-            archived_at: existing.archived_at,
+        let archived = if changed {
+            Some(self.version_record(key, &existing, &prior)?)
+        } else {
+            None
         };
-        self.store.update_secret(&record)?;
+        let record = seal_secret(
+            key,
+            plain,
+            draft,
+            EncryptedSecretRecord {
+                updated_at: now_iso(),
+                ..existing
+            },
+        )?;
+        self.store
+            .update_secret(&record, archived.as_ref(), VERSION_CAP)?;
         decrypt_secret(key, record)
     }
 
-    fn decrypt_existing(&self, existing: &EncryptedSecretRecord) -> CoreResult<Decrypted> {
-        let key = self.require_key()?;
-        let id = &existing.id;
-        Ok(Decrypted {
-            title: Zeroizing::new(decrypt_utf8(key, &existing.encrypted_title, id, "title")?),
-            project: Zeroizing::new(decrypt_utf8(
-                key,
-                &existing.encrypted_project,
-                id,
-                "project",
-            )?),
-            content: Zeroizing::new(decrypt_utf8(
-                key,
-                &existing.encrypted_content,
-                id,
-                "content",
-            )?),
-            notes: Zeroizing::new(decrypt_opt(
-                key,
-                &existing.encrypted_notes,
-                &aad_for(id, "notes"),
-            )?),
-            url: Zeroizing::new(decrypt_opt(
-                key,
-                &existing.encrypted_url,
-                &aad_for(id, "url"),
-            )?),
-        })
-    }
-
-    fn archive_version(
+    fn version_record(
         &self,
+        key: &[u8; KEY_LEN],
         existing: &EncryptedSecretRecord,
-        prior: &Decrypted,
-    ) -> CoreResult<()> {
-        let key = self.require_key()?;
+        prior: &Plain,
+    ) -> CoreResult<EncryptedVersionRecord> {
         let id = &existing.id;
-        let n = self.store.next_version(id)?;
-        let record = EncryptedVersionRecord {
+        let version = self.store.next_version(id)?;
+        let sealed = prior.seal(
+            key,
+            Binding::current(
+                Scope::Version(id, version),
+                existing.environment,
+                existing.secret_type,
+                None,
+            ),
+        )?;
+        Ok(EncryptedVersionRecord {
             secret_id: id.clone(),
-            version: n,
-            encrypted_title: encrypt_utf8(key, &prior.title, &aad_for_version(id, n, "title"))?,
-            encrypted_project: encrypt_utf8(
-                key,
-                &prior.project,
-                &aad_for_version(id, n, "project"),
-            )?,
+            version,
+            encrypted_title: sealed.title,
+            encrypted_project: sealed.project,
             environment: existing.environment,
             secret_type: existing.secret_type,
-            encrypted_content: encrypt_utf8(
-                key,
-                &prior.content,
-                &aad_for_version(id, n, "content"),
-            )?,
-            encrypted_notes: encrypt_opt(key, &prior.notes, &aad_for_version(id, n, "notes"))?,
-            encrypted_url: encrypt_opt(key, &prior.url, &aad_for_version(id, n, "url"))?,
+            encrypted_content: sealed.content,
+            encrypted_notes: sealed.notes,
+            encrypted_url: sealed.url,
             saved_at: existing.updated_at.clone(),
-        };
-        self.store.insert_version(&record, VERSION_CAP)?;
-        Ok(())
-    }
-
-    fn encrypt_fields(
-        &self,
-        id: &str,
-        title: &str,
-        project: &str,
-        content: &str,
-    ) -> CoreResult<(Vec<u8>, Vec<u8>, Vec<u8>)> {
-        let key = self.require_key()?;
-        Ok((
-            encrypt_utf8(key, title, &aad_for(id, "title"))?,
-            encrypt_utf8(key, project, &aad_for(id, "project"))?,
-            encrypt_utf8(key, content, &aad_for(id, "content"))?,
-        ))
+            aad_version: AAD_VERSION,
+        })
     }
 
     fn unwrap_with_password(
@@ -604,6 +659,9 @@ impl VaultService {
             iterations: meta.argon2_iterations,
             parallelism: meta.argon2_parallelism,
         };
+        if !kdf_accepted(config, self.kdf) {
+            return Err(CoreError::TamperDetected);
+        }
         let password_key = Zeroizing::new(derive_password_key(password, &meta.salt, config)?);
         unwrap_key(&password_key, &meta.wrapped_vault_key_pw, WRAP_AAD)
             .map_err(|err| map_decrypt_failure(err, CoreError::InvalidPassword))
@@ -619,13 +677,41 @@ impl VaultService {
         self.lock();
         self.session = Some(key);
         if let Some(key) = self.session.as_ref() {
-            lock_memory(key.as_ptr(), KEY_LEN);
+            self.memory_locked = lock_memory(key.as_ptr(), KEY_LEN);
         }
     }
 
     fn start_session(&mut self, key: [u8; KEY_LEN]) {
         self.set_session(key);
+        // Housekeeping must not block unlocking; rows that fail here surface
+        // their own errors when read.
+        let _ = self.upgrade_legacy_rows();
         let _ = self.purge_expired_trash();
+    }
+
+    /// Re-encrypts rows written with an older AAD layout so their metadata becomes
+    /// authenticated. Rows that fail to decrypt are left as they are.
+    fn upgrade_legacy_rows(&mut self) -> CoreResult<()> {
+        let key = Zeroizing::new(*self.require_key()?);
+        let secrets: Vec<_> = self
+            .store
+            .list_all_secrets()?
+            .into_iter()
+            .filter(|record| record.aad_version < AAD_VERSION)
+            .filter_map(|record| reseal_secret(&key, &key, record).ok())
+            .collect();
+        let versions: Vec<_> = self
+            .store
+            .list_all_versions()?
+            .into_iter()
+            .filter(|record| record.aad_version < AAD_VERSION)
+            .filter_map(|record| reseal_version(&key, &key, record).ok())
+            .collect();
+        if secrets.is_empty() && versions.is_empty() {
+            return Ok(());
+        }
+        self.store.rewrite_ciphertexts(&secrets, &versions)?;
+        Ok(())
     }
 
     fn require_key(&self) -> CoreResult<&[u8; KEY_LEN]> {
@@ -639,15 +725,24 @@ impl Drop for VaultService {
     }
 }
 
+/// Accepts stored KDF parameters within sane bounds. The floor is relaxed only as
+/// far as the parameters this service itself writes.
+fn kdf_accepted(stored: Argon2Config, own: Argon2Config) -> bool {
+    stored.is_within_bounds(Argon2Config::MIN_MEMORY_KIB.min(own.memory_kib))
+}
+
+/// Locks the key page in RAM so it is not swapped out. Returns whether that
+/// worked; failure (e.g. RLIMIT_MEMLOCK) is tolerated since the key is still
+/// zeroized on lock.
 #[cfg(unix)]
-fn lock_memory(ptr: *const u8, len: usize) {
-    unsafe {
-        libc::mlock(ptr.cast(), len);
-    }
+fn lock_memory(ptr: *const u8, len: usize) -> bool {
+    unsafe { libc::mlock(ptr.cast(), len) == 0 }
 }
 
 #[cfg(not(unix))]
-fn lock_memory(_ptr: *const u8, _len: usize) {}
+fn lock_memory(_ptr: *const u8, _len: usize) -> bool {
+    false
+}
 
 #[cfg(unix)]
 fn unlock_memory(ptr: *const u8, len: usize) {
@@ -668,34 +763,88 @@ fn key_from_slice(key: &[u8]) -> CoreResult<[u8; KEY_LEN]> {
     Ok(output)
 }
 
-fn reencrypt(
+/// Fills `record`'s encrypted columns and metadata from `plain` and `draft`,
+/// binding the metadata into the AAD.
+fn seal_secret(
+    key: &[u8; KEY_LEN],
+    plain: &Plain,
+    draft: &SecretDraft,
+    record: EncryptedSecretRecord,
+) -> CoreResult<EncryptedSecretRecord> {
+    let environment = draft.environment.as_u8();
+    let secret_type = draft.secret_type.as_u8();
+    let sealed = plain.seal(
+        key,
+        Binding::current(
+            Scope::Secret(&record.id),
+            environment,
+            secret_type,
+            draft.expires_at.as_deref(),
+        ),
+    )?;
+    Ok(EncryptedSecretRecord {
+        encrypted_title: sealed.title,
+        encrypted_project: sealed.project,
+        environment,
+        secret_type,
+        encrypted_content: sealed.content,
+        encrypted_notes: sealed.notes,
+        encrypted_url: sealed.url,
+        expires_at: draft.expires_at.clone(),
+        aad_version: AAD_VERSION,
+        ..record
+    })
+}
+
+/// Decrypts a secret row with `old_key` and re-encrypts it under `new_key` with
+/// the current AAD layout.
+fn reseal_secret(
     old_key: &[u8; KEY_LEN],
     new_key: &[u8; KEY_LEN],
-    ciphertext: &[u8],
-    aad: &str,
-) -> CoreResult<Vec<u8>> {
-    let plaintext = Zeroizing::new(
-        decrypt(old_key, ciphertext, aad.as_bytes())
-            .map_err(|err| map_decrypt_failure(err, CoreError::TamperDetected))?,
-    );
-    Ok(encrypt(new_key, &plaintext, aad.as_bytes())?)
+    record: EncryptedSecretRecord,
+) -> CoreResult<EncryptedSecretRecord> {
+    let sealed = Plain::of_secret(old_key, &record)?
+        .seal(new_key, Binding::of_secret(&record).upgraded())?;
+    Ok(EncryptedSecretRecord {
+        encrypted_title: sealed.title,
+        encrypted_project: sealed.project,
+        encrypted_content: sealed.content,
+        encrypted_notes: sealed.notes,
+        encrypted_url: sealed.url,
+        aad_version: AAD_VERSION,
+        ..record
+    })
+}
+
+fn reseal_version(
+    old_key: &[u8; KEY_LEN],
+    new_key: &[u8; KEY_LEN],
+    record: EncryptedVersionRecord,
+) -> CoreResult<EncryptedVersionRecord> {
+    let sealed = Plain::of_version(old_key, &record)?
+        .seal(new_key, Binding::of_version(&record).upgraded())?;
+    Ok(EncryptedVersionRecord {
+        encrypted_title: sealed.title,
+        encrypted_project: sealed.project,
+        encrypted_content: sealed.content,
+        encrypted_notes: sealed.notes,
+        encrypted_url: sealed.url,
+        aad_version: AAD_VERSION,
+        ..record
+    })
 }
 
 fn decrypt_secret(key: &[u8; KEY_LEN], record: EncryptedSecretRecord) -> CoreResult<Secret> {
-    let title = decrypt_utf8(key, &record.encrypted_title, &record.id, "title")?;
-    let project = decrypt_utf8(key, &record.encrypted_project, &record.id, "project")?;
-    let content = decrypt_utf8(key, &record.encrypted_content, &record.id, "content")?;
-    let notes = decrypt_opt(key, &record.encrypted_notes, &aad_for(&record.id, "notes"))?;
-    let url = decrypt_opt(key, &record.encrypted_url, &aad_for(&record.id, "url"))?;
+    let plain = Plain::of_secret(key, &record)?;
     Ok(Secret {
-        id: record.id,
-        title,
-        project,
+        title: plain.title.to_string(),
+        project: plain.project.to_string(),
         environment: Environment::try_from(record.environment)?,
         secret_type: SecretType::try_from(record.secret_type)?,
-        fields: decode_fields(&content)?,
-        notes,
-        url,
+        fields: decode_fields(&plain.content)?,
+        notes: plain.notes.to_string(),
+        url: plain.url.to_string(),
+        id: record.id,
         expires_at: record.expires_at,
         created_at: record.created_at,
         updated_at: record.updated_at,
@@ -704,8 +853,30 @@ fn decrypt_secret(key: &[u8; KEY_LEN], record: EncryptedSecretRecord) -> CoreRes
     })
 }
 
-fn contains_lowercased(haystack: &str, needle: &str) -> bool {
-    Zeroizing::new(haystack.to_lowercase()).contains(needle)
+fn decrypt_version(
+    key: &[u8; KEY_LEN],
+    record: EncryptedVersionRecord,
+) -> CoreResult<SecretVersion> {
+    let plain = Plain::of_version(key, &record)?;
+    Ok(SecretVersion {
+        version: record.version,
+        title: plain.title.to_string(),
+        project: plain.project.to_string(),
+        environment: Environment::try_from(record.environment)?,
+        secret_type: SecretType::try_from(record.secret_type)?,
+        fields: decode_fields(&plain.content)?,
+        notes: plain.notes.to_string(),
+        url: plain.url.to_string(),
+        saved_at: record.saved_at,
+    })
+}
+
+/// Search folding: NFKC so composed/decomposed and compatibility forms compare
+/// equal, then lowercase.
+fn fold_for_search(text: &str) -> Zeroizing<String> {
+    let mut output = Zeroizing::new(String::with_capacity(text.len()));
+    output.extend(text.nfkc().flat_map(char::to_lowercase));
+    output
 }
 
 fn matches_secret_text(
@@ -713,32 +884,19 @@ fn matches_secret_text(
     record: &EncryptedSecretRecord,
     needle: &str,
 ) -> CoreResult<bool> {
-    let notes = Zeroizing::new(decrypt_opt(
-        key,
-        &record.encrypted_notes,
-        &aad_for(&record.id, "notes"),
-    )?);
-    if contains_lowercased(&notes, needle) {
+    let binding = Binding::of_secret(record);
+    let notes = decrypt_opt(key, &record.encrypted_notes, &binding.aad("notes"))?;
+    if fold_for_search(&notes).contains(needle) {
         return Ok(true);
     }
-    let content = Zeroizing::new(decrypt_utf8(
-        key,
-        &record.encrypted_content,
-        &record.id,
-        "content",
-    )?);
-    let mut fields = decode_fields(&content)?;
-    let hit = fields
+    let content = decrypt_text(key, &record.encrypted_content, &binding.aad("content"))?;
+    let fields = Zeroizing::new(decode_fields(&content)?);
+    Ok(fields
         .iter()
-        .any(|field| contains_lowercased(&field.name, needle));
-    for field in &mut fields {
-        field.name.zeroize();
-        field.value.zeroize();
-    }
-    Ok(hit)
+        .any(|field| fold_for_search(&field.name).contains(needle)))
 }
 
-fn encrypt_utf8(key: &[u8; KEY_LEN], value: &str, aad: &str) -> CoreResult<Vec<u8>> {
+fn encrypt_text(key: &[u8; KEY_LEN], value: &str, aad: &str) -> CoreResult<Vec<u8>> {
     Ok(encrypt(key, value.as_bytes(), aad.as_bytes())?)
 }
 
@@ -746,41 +904,31 @@ fn encrypt_opt(key: &[u8; KEY_LEN], value: &str, aad: &str) -> CoreResult<Option
     if value.is_empty() {
         return Ok(None);
     }
-    Ok(Some(encrypt_utf8(key, value, aad)?))
+    Ok(Some(encrypt_text(key, value, aad)?))
 }
 
-fn decrypt_opt(key: &[u8; KEY_LEN], ciphertext: &Option<Vec<u8>>, aad: &str) -> CoreResult<String> {
-    match ciphertext {
-        Some(bytes) => decrypt_utf8_aad(key, bytes, aad),
-        None => Ok(String::new()),
-    }
-}
-
-fn reencrypt_opt(
-    old_key: &[u8; KEY_LEN],
-    new_key: &[u8; KEY_LEN],
+fn decrypt_opt(
+    key: &[u8; KEY_LEN],
     ciphertext: &Option<Vec<u8>>,
     aad: &str,
-) -> CoreResult<Option<Vec<u8>>> {
+) -> CoreResult<Zeroizing<String>> {
     match ciphertext {
-        Some(bytes) => Ok(Some(reencrypt(old_key, new_key, bytes, aad)?)),
-        None => Ok(None),
+        Some(bytes) => decrypt_text(key, bytes, aad),
+        None => Ok(Zeroizing::new(String::new())),
     }
 }
 
-fn decrypt_utf8(
+fn decrypt_text(
     key: &[u8; KEY_LEN],
     ciphertext: &[u8],
-    id: &str,
-    field: &str,
-) -> CoreResult<String> {
-    decrypt_utf8_aad(key, ciphertext, &aad_for(id, field))
-}
-
-fn decrypt_utf8_aad(key: &[u8; KEY_LEN], ciphertext: &[u8], aad: &str) -> CoreResult<String> {
-    let bytes = decrypt(key, ciphertext, aad.as_bytes())
-        .map_err(|err| map_decrypt_failure(err, CoreError::TamperDetected))?;
-    String::from_utf8(bytes).map_err(|_| CoreError::TamperDetected)
+    aad: &str,
+) -> CoreResult<Zeroizing<String>> {
+    let bytes = Zeroizing::new(
+        decrypt(key, ciphertext, aad.as_bytes())
+            .map_err(|err| map_decrypt_failure(err, CoreError::TamperDetected))?,
+    );
+    let text = std::str::from_utf8(&bytes).map_err(|_| CoreError::TamperDetected)?;
+    Ok(Zeroizing::new(text.to_string()))
 }
 
 fn map_decrypt_failure(err: CryptoError, auth_failure: CoreError) -> CoreError {
@@ -1071,9 +1219,24 @@ mod tests {
             .restore_version(&saved.id, versions[0].version)
             .unwrap();
         assert_eq!(restored.title, "Stripe");
+        assert_eq!(restored.project, "Elsewhere");
         let versions = vault.list_versions(&saved.id).unwrap();
         assert_eq!(versions.len(), 2);
         assert_eq!(versions[0].title, "Stripe Live");
+
+        assert!(matches!(
+            vault.restore_version(&saved.id, 99).unwrap_err(),
+            CoreError::SecretNotFound
+        ));
+        assert!(matches!(
+            vault.restore_version("missing", 1).unwrap_err(),
+            CoreError::SecretNotFound
+        ));
+        vault.delete_secret(&saved.id).unwrap();
+        assert!(matches!(
+            vault.restore_version(&saved.id, 1).unwrap_err(),
+            CoreError::InvalidInput(_)
+        ));
     }
 
     #[test]
@@ -1265,5 +1428,350 @@ mod tests {
             vault.reset_password("next-password-long").unwrap_err(),
             CoreError::Locked
         ));
+    }
+
+    fn raw_secret(vault: &VaultService, id: &str) -> EncryptedSecretRecord {
+        vault.store.get_secret(id).unwrap().unwrap()
+    }
+
+    fn overwrite_raw(vault: &VaultService, record: &EncryptedSecretRecord) {
+        vault
+            .store
+            .update_secret(record, None, VERSION_CAP)
+            .unwrap();
+    }
+
+    fn assert_tampered(vault: &VaultService, id: &str) {
+        assert!(matches!(
+            vault.get_secret(id).unwrap_err(),
+            CoreError::TamperDetected
+        ));
+        assert!(matches!(
+            vault.list_secrets().unwrap_err(),
+            CoreError::TamperDetected
+        ));
+    }
+
+    #[test]
+    fn metadata_tampering_is_detected() {
+        let tamperings: [fn(&mut EncryptedSecretRecord); 4] = [
+            |r| r.environment = Environment::Development.as_u8(),
+            |r| r.secret_type = SecretType::Token.as_u8(),
+            |r| r.expires_at = Some("2099-01-01T00:00:00+00:00".into()),
+            |r| r.expires_at = None,
+        ];
+        for tamper in tamperings {
+            let (_dir, mut vault) = open_temp();
+            vault.create("super-secret-password").unwrap();
+            let saved = vault
+                .save_secret(SecretDraft {
+                    expires_at: Some("2027-01-01T00:00:00+00:00".into()),
+                    ..sample_draft()
+                })
+                .unwrap();
+            let mut record = raw_secret(&vault, &saved.id);
+            tamper(&mut record);
+            overwrite_raw(&vault, &record);
+            assert_tampered(&vault, &saved.id);
+        }
+    }
+
+    #[test]
+    fn version_metadata_tampering_is_detected() {
+        let (_dir, mut vault) = open_temp();
+        vault.create("super-secret-password").unwrap();
+        let saved = vault.save_secret(sample_draft()).unwrap();
+        vault
+            .save_secret(SecretDraft {
+                id: Some(saved.id.clone()),
+                title: "Renamed".into(),
+                ..sample_draft()
+            })
+            .unwrap();
+        let secret = raw_secret(&vault, &saved.id);
+        let mut version = vault.store.get_version(&saved.id, 1).unwrap().unwrap();
+        version.environment = Environment::Development.as_u8();
+        vault.store.purge_secret(&saved.id).unwrap();
+        vault.store.insert_secret(&secret).unwrap();
+        vault.store.insert_version(&version, VERSION_CAP).unwrap();
+        assert!(matches!(
+            vault.list_versions(&saved.id).unwrap_err(),
+            CoreError::TamperDetected
+        ));
+    }
+
+    #[test]
+    fn ciphertext_corruption_is_detected() {
+        let corruptions: [fn(&mut Vec<u8>); 4] = [
+            |c| {
+                let last = c.len() - 1;
+                c[last] ^= 0x01;
+            },
+            |c| c[0] ^= 0x80,
+            |c| c.truncate(lockbox_crypto::NONCE_LEN),
+            |c| c.clear(),
+        ];
+        for corrupt in corruptions {
+            let (_dir, mut vault) = open_temp();
+            vault.create("super-secret-password").unwrap();
+            let saved = vault.save_secret(sample_draft()).unwrap();
+            let mut record = raw_secret(&vault, &saved.id);
+            corrupt(&mut record.encrypted_content);
+            overwrite_raw(&vault, &record);
+            assert!(matches!(
+                vault.get_secret(&saved.id).unwrap_err(),
+                CoreError::TamperDetected
+            ));
+
+            let mut record = raw_secret(&vault, &saved.id);
+            corrupt(&mut record.encrypted_title);
+            overwrite_raw(&vault, &record);
+            assert_tampered(&vault, &saved.id);
+        }
+    }
+
+    /// Rewrites a row as an AAD-version-1 vault would have stored it.
+    fn downgrade_to_v1(vault: &mut VaultService, id: &str) {
+        let key = *vault.require_key().unwrap();
+        let record = raw_secret(vault, id);
+        let legacy = Binding {
+            aad_version: 1,
+            ..Binding::of_secret(&record)
+        };
+        let sealed = Plain::of_secret(&key, &record)
+            .unwrap()
+            .seal(&key, legacy)
+            .unwrap();
+        let secret = EncryptedSecretRecord {
+            encrypted_title: sealed.title,
+            encrypted_project: sealed.project,
+            encrypted_content: sealed.content,
+            encrypted_notes: sealed.notes,
+            encrypted_url: sealed.url,
+            aad_version: 1,
+            ..record
+        };
+        let mut versions = Vec::new();
+        for version in vault.store.list_versions(id).unwrap() {
+            let legacy = Binding {
+                aad_version: 1,
+                ..Binding::of_version(&version)
+            };
+            let sealed = Plain::of_version(&key, &version)
+                .unwrap()
+                .seal(&key, legacy)
+                .unwrap();
+            versions.push(EncryptedVersionRecord {
+                encrypted_title: sealed.title,
+                encrypted_project: sealed.project,
+                encrypted_content: sealed.content,
+                encrypted_notes: sealed.notes,
+                encrypted_url: sealed.url,
+                aad_version: 1,
+                ..version
+            });
+        }
+        vault
+            .store
+            .rewrite_ciphertexts(&[secret], &versions)
+            .unwrap();
+    }
+
+    #[test]
+    fn legacy_rows_still_open_and_upgrade_on_unlock() {
+        let (_dir, mut vault) = open_temp();
+        vault.create("super-secret-password").unwrap();
+        let saved = vault
+            .save_secret(SecretDraft {
+                notes: "legacy note".into(),
+                url: "https://example.com".into(),
+                expires_at: Some("2027-01-01T00:00:00+00:00".into()),
+                ..sample_draft()
+            })
+            .unwrap();
+        vault
+            .save_secret(SecretDraft {
+                id: Some(saved.id.clone()),
+                title: "Renamed".into(),
+                ..sample_draft()
+            })
+            .unwrap();
+        downgrade_to_v1(&mut vault, &saved.id);
+        assert_eq!(raw_secret(&vault, &saved.id).aad_version, 1);
+
+        let before = vault.get_secret(&saved.id).unwrap();
+        assert_eq!(before.title, "Renamed");
+        assert_eq!(
+            vault.list_versions(&saved.id).unwrap()[0].notes,
+            "legacy note"
+        );
+        assert_eq!(
+            vault.search_secret_text("key").unwrap(),
+            vec![saved.id.clone()]
+        );
+
+        vault.lock();
+        vault.unlock("super-secret-password").unwrap();
+        assert_eq!(raw_secret(&vault, &saved.id).aad_version, AAD_VERSION);
+        assert!(vault
+            .store
+            .list_all_versions()
+            .unwrap()
+            .iter()
+            .all(|v| v.aad_version == AAD_VERSION));
+        let after = vault.get_secret(&saved.id).unwrap();
+        assert_eq!(after.fields, before.fields);
+        assert_eq!(after.updated_at, before.updated_at);
+        assert_eq!(
+            vault.list_versions(&saved.id).unwrap()[0].notes,
+            "legacy note"
+        );
+
+        let mut record = raw_secret(&vault, &saved.id);
+        record.aad_version = 1;
+        overwrite_raw(&vault, &record);
+        assert_tampered(&vault, &saved.id);
+    }
+
+    #[test]
+    fn password_rotation_upgrades_legacy_rows() {
+        let (_dir, mut vault) = open_temp();
+        vault.create("original-password").unwrap();
+        let saved = vault.save_secret(sample_draft()).unwrap();
+        downgrade_to_v1(&mut vault, &saved.id);
+        vault
+            .change_password("original-password", "next-password-long")
+            .unwrap();
+        assert_eq!(raw_secret(&vault, &saved.id).aad_version, AAD_VERSION);
+        assert_eq!(
+            vault.get_secret(&saved.id).unwrap().fields[0].value,
+            "sk_live_123"
+        );
+    }
+
+    #[test]
+    fn out_of_range_kdf_parameters_are_rejected() {
+        let tamperings: [fn(&mut VaultMetaRecord); 4] = [
+            |m| m.argon2_memory_kib = u32::MAX,
+            |m| m.argon2_iterations = 1_000,
+            |m| m.argon2_parallelism = 0,
+            |m| m.argon2_memory_kib = 4,
+        ];
+        for tamper in tamperings {
+            let (_dir, mut vault) = open_temp();
+            vault.create("super-secret-password").unwrap();
+            let mut meta = vault.store.load_vault_meta().unwrap().unwrap();
+            tamper(&mut meta);
+            vault.store.rotate_vault(&meta, &[], &[]).unwrap();
+            vault.lock();
+            assert!(matches!(
+                vault.unlock("super-secret-password").unwrap_err(),
+                CoreError::TamperDetected
+            ));
+        }
+    }
+
+    #[test]
+    fn unlock_purges_expired_trash() {
+        let (_dir, mut vault) = open_temp();
+        vault.create("super-secret-password").unwrap();
+        let old = vault.save_secret(sample_draft()).unwrap();
+        let recent = vault.save_secret(sample_draft()).unwrap();
+        let long_ago = (Utc::now() - chrono::Duration::days(TRASH_RETENTION_DAYS + 1)).to_rfc3339();
+        vault.store.trash_secret(&old.id, &long_ago).unwrap();
+        vault.delete_secret(&recent.id).unwrap();
+
+        vault.lock();
+        vault.unlock("super-secret-password").unwrap();
+        let trash = vault.list_trash().unwrap();
+        assert_eq!(trash.len(), 1);
+        assert_eq!(trash[0].id, recent.id);
+        assert!(matches!(
+            vault.get_secret(&old.id).unwrap_err(),
+            CoreError::SecretNotFound
+        ));
+    }
+
+    #[test]
+    fn state_transitions_report_invalid_state() {
+        let (_dir, mut vault) = open_temp();
+        vault.create("super-secret-password").unwrap();
+        let saved = vault.save_secret(sample_draft()).unwrap();
+        vault.delete_secret(&saved.id).unwrap();
+        assert!(matches!(
+            vault.delete_secret(&saved.id).unwrap_err(),
+            CoreError::InvalidState(_)
+        ));
+        assert!(matches!(
+            vault.archive_secret(&saved.id).unwrap_err(),
+            CoreError::InvalidState(_)
+        ));
+        assert!(matches!(
+            vault.archive_secret("missing").unwrap_err(),
+            CoreError::SecretNotFound
+        ));
+    }
+
+    #[test]
+    fn search_normalizes_unicode() {
+        let (_dir, mut vault) = open_temp();
+        vault.create("super-secret-password").unwrap();
+        let noted = vault
+            .save_secret(SecretDraft {
+                notes: "Rotate the cafe\u{301} Wi-Fi".into(),
+                ..sample_draft()
+            })
+            .unwrap();
+        let named = vault
+            .save_secret(SecretDraft {
+                fields: vec![SecretField {
+                    name: "\u{FF37}\u{FF45}\u{FF42}hook".into(),
+                    value: "x".into(),
+                    hidden: true,
+                }],
+                ..sample_draft()
+            })
+            .unwrap();
+
+        assert_eq!(
+            vault.search_secret_text("CAF\u{C9}").unwrap(),
+            vec![noted.id]
+        );
+        assert_eq!(vault.search_secret_text("webhook").unwrap(), vec![named.id]);
+    }
+
+    #[test]
+    fn validate_backup_is_read_only_and_checks_contents() {
+        let (dir, mut vault) = open_temp();
+        let empty = dir.path().join("empty.db");
+        drop(VaultService::open_with_kdf(&empty, weak_kdf()).unwrap());
+        assert!(matches!(
+            VaultService::validate_backup_with_kdf(&empty, weak_kdf()).unwrap_err(),
+            CoreError::NotInitialized
+        ));
+
+        assert!(matches!(
+            vault
+                .export_backup(dir.path().join("x.db").to_str().unwrap())
+                .unwrap_err(),
+            CoreError::Locked
+        ));
+
+        vault.create("super-secret-password").unwrap();
+        let backup = dir.path().join("backup.lockboxbackup");
+        vault.export_backup(backup.to_str().unwrap()).unwrap();
+        vault.save_secret(sample_draft()).unwrap();
+        vault.export_backup(backup.to_str().unwrap()).unwrap();
+
+        VaultService::validate_backup_with_kdf(&backup, weak_kdf()).unwrap();
+        assert!(!dir.path().join("backup.db.lock").exists());
+        assert!(matches!(
+            VaultService::validate_backup(&backup).unwrap_err(),
+            CoreError::TamperDetected
+        ));
+
+        let mut restored = VaultService::open_with_kdf(&backup, weak_kdf()).unwrap();
+        restored.unlock("super-secret-password").unwrap();
+        assert_eq!(restored.list_secrets().unwrap().len(), 1);
     }
 }

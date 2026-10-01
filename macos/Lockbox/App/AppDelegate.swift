@@ -70,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(dockItem(
             String(localized: "Lock Vault"),
             action: #selector(dockLockVault),
-            enabled: unlocked
+            enabled: unlocked && !appState.isBusy
         ))
         return menu
     }

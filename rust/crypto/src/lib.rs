@@ -6,6 +6,7 @@ use rand::rngs::OsRng;
 use rand::{Rng, RngCore};
 use sha2::Sha256;
 use thiserror::Error;
+use zeroize::Zeroizing;
 
 pub const KEY_LEN: usize = 32;
 pub const NONCE_LEN: usize = 24;
@@ -23,6 +24,21 @@ pub struct Argon2Config {
     pub memory_kib: u32,
     pub iterations: u32,
     pub parallelism: u32,
+}
+
+impl Argon2Config {
+    pub const MIN_MEMORY_KIB: u32 = 8 * 1024;
+    pub const MAX_MEMORY_KIB: u32 = 2 * 1024 * 1024;
+    pub const MAX_ITERATIONS: u32 = 10;
+    pub const MAX_PARALLELISM: u32 = 8;
+
+    /// Whether these parameters are within the range Lockbox accepts from disk:
+    /// strong enough to be meaningful, small enough not to hang or exhaust memory.
+    pub fn is_within_bounds(&self, min_memory_kib: u32) -> bool {
+        (min_memory_kib..=Self::MAX_MEMORY_KIB).contains(&self.memory_kib)
+            && (1..=Self::MAX_ITERATIONS).contains(&self.iterations)
+            && (1..=Self::MAX_PARALLELISM).contains(&self.parallelism)
+    }
 }
 
 impl Default for Argon2Config {
@@ -197,7 +213,7 @@ pub fn unwrap_key(
     wrapped: &[u8],
     aad: &[u8],
 ) -> Result<[u8; KEY_LEN], CryptoError> {
-    let decrypted = decrypt(kek, wrapped, aad)?;
+    let decrypted = Zeroizing::new(decrypt(kek, wrapped, aad)?);
     if decrypted.len() != KEY_LEN {
         return Err(CryptoError::InvalidCiphertextFormat);
     }
@@ -372,6 +388,44 @@ mod tests {
 
         assert_eq!(generate_password(2, false, false, false).len(), 8);
         assert_eq!(generate_password(500, false, false, false).len(), 128);
+    }
+
+    #[test]
+    fn decrypt_rejects_truncated_ciphertext() {
+        let key = generate_vault_key();
+        let ciphertext = encrypt(&key, b"hello", b"aad").unwrap();
+        for len in [0, 1, NONCE_LEN] {
+            assert!(matches!(
+                decrypt(&key, &ciphertext[..len], b"aad"),
+                Err(CryptoError::InvalidCiphertextFormat)
+            ));
+        }
+        assert!(matches!(
+            decrypt(&key, &ciphertext[..NONCE_LEN + 1], b"aad"),
+            Err(CryptoError::DecryptionFailed)
+        ));
+    }
+
+    #[test]
+    fn argon2_bounds() {
+        let min = Argon2Config::MIN_MEMORY_KIB;
+        assert!(Argon2Config::default().is_within_bounds(min));
+        let reject = [
+            (min - 1, 3, 1),
+            (Argon2Config::MAX_MEMORY_KIB + 1, 3, 1),
+            (min, 0, 1),
+            (min, 11, 1),
+            (min, 3, 0),
+            (min, 3, 9),
+        ];
+        for (memory_kib, iterations, parallelism) in reject {
+            let config = Argon2Config {
+                memory_kib,
+                iterations,
+                parallelism,
+            };
+            assert!(!config.is_within_bounds(min), "{config:?}");
+        }
     }
 
     #[test]

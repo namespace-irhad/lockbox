@@ -34,16 +34,24 @@ import Testing
         #expect(decoded[2].value == "tab\\slash")
     }
 
-    @Test func parseSkipsCommentsAndInvalidLines() throws {
+    @Test func parseSkipsComments() throws {
         let decoded = try #require(EnvFormat.parse("""
         # comment line
         FOO=1
-        9BAD=2
-        no equals here
-        BA D=3
+
         BAR=2
         """))
         #expect(decoded.map(\.name) == ["FOO", "BAR"])
+    }
+
+    @Test func parseRejectsMixedInput() {
+        // One unparseable line means the paste is a raw value, not .env.
+        #expect(EnvFormat.parse("""
+        FOO=1
+        9BAD=2
+        no equals here
+        """) == nil)
+        #expect(EnvFormat.parse("dGVzdA==") == nil)
     }
 
     @Test func parseReturnsNilWhenNothingUsable() {

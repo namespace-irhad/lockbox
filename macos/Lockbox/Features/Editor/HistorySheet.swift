@@ -4,12 +4,14 @@ struct HistorySheet: View {
     private static let detailLabelWidth: CGFloat = 110
 
     let appState: AppState
+    @ObservedObject var library: SecretLibraryStore
     let secretId: String
     @SwiftUI.Environment(\.dismiss) private var dismiss
     @State private var versions: [SecretVersion] = []
     @State private var loaded = false
     @State private var expanded: Set<UInt32> = []
     @State private var revealed: Set<String> = []
+    @State private var revealTimer = AutoHide()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -58,7 +60,7 @@ struct HistorySheet: View {
                 .frame(maxHeight: 420)
 
                 Divider()
-                Text("Restoring keeps the current version in history. The last 10 versions are kept.")
+                Text("Restoring keeps the current version in history. The last \(VaultLimits.versionCap) versions are kept.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 20)
@@ -73,6 +75,13 @@ struct HistorySheet: View {
                 appState.errorMessage = VaultSession.message(for: error)
             }
             loaded = true
+        }
+        .onChange(of: expanded) { _, _ in
+            revealTimer.cancel()
+            revealed = []
+        }
+        .onDisappear {
+            revealTimer.cancel()
         }
     }
 
@@ -110,7 +119,7 @@ struct HistorySheet: View {
         let older = Snapshot(versions[index])
         let newer: Snapshot
         if index == 0 {
-            guard let current = appState.library.selected else { return nil }
+            guard let current = library.selected else { return nil }
             newer = Snapshot(current)
         } else {
             newer = Snapshot(versions[index - 1])
@@ -135,7 +144,7 @@ struct HistorySheet: View {
                 .fill(Color.accentColor)
                 .frame(width: 7, height: 7)
                 .frame(width: 10)
-            if let current = appState.library.selected {
+            if let current = library.selected {
                 SecretTypeTile(type: current.secretType, side: 26)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Current version")
@@ -235,11 +244,14 @@ struct HistorySheet: View {
                     .font(.system(.callout, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .accessibilityLabel(Text("Hidden"))
             }
             Spacer(minLength: 4)
             if field.hidden {
                 RevealToggleButton(revealed: shown) {
-                    if !revealed.insert(key).inserted {
+                    if revealed.insert(key).inserted {
+                        revealTimer.schedule { revealed = [] }
+                    } else {
                         revealed.remove(key)
                     }
                 }

@@ -1620,6 +1620,9 @@ enum VaultError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
     case TamperDetected
     case Internal(reason: String
     )
+    case VaultInUse
+    case InvalidState(reason: String
+    )
 
     
 
@@ -1663,6 +1666,10 @@ public struct FfiConverterTypeVaultError: FfiConverterRustBuffer {
             )
         case 11: return .TamperDetected
         case 12: return .Internal(
+            reason: try FfiConverterString.read(from: &buf)
+            )
+        case 13: return .VaultInUse
+        case 14: return .InvalidState(
             reason: try FfiConverterString.read(from: &buf)
             )
 
@@ -1724,6 +1731,15 @@ public struct FfiConverterTypeVaultError: FfiConverterRustBuffer {
         
         case let .Internal(reason):
             writeInt(&buf, Int32(12))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case .VaultInUse:
+            writeInt(&buf, Int32(13))
+        
+        
+        case let .InvalidState(reason):
+            writeInt(&buf, Int32(14))
             FfiConverterString.write(reason, into: &buf)
             
         }
@@ -1879,6 +1895,17 @@ public func generatePassword(length: UInt32, upper: Bool, digits: Bool, symbols:
     )
 })
 }
+/**
+ * Checks that `path` is an initialized vault this version can open, without
+ * modifying the file, its directory or any sidecar files.
+ */
+public func validateBackup(path: String)throws   {try rustCallWithError(FfiConverterTypeVaultError_lift) {
+        uniffiCallStatus in
+    uniffi_lockbox_ffi_fn_func_validate_backup(
+        FfiConverterString.lower(path),uniffiCallStatus
+    )
+}
+}
 
 private enum InitializationResult {
     case ok
@@ -1896,6 +1923,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.contractVersionMismatch
     }
     if (uniffi_lockbox_ffi_checksum_func_generate_password() != 60940) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_lockbox_ffi_checksum_func_validate_backup() != 2412) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_lockbox_ffi_checksum_method_vault_archive_secret() != 36222) {

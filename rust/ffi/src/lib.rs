@@ -15,6 +15,13 @@ pub fn generate_password(length: u32, upper: bool, digits: bool, symbols: bool) 
     lockbox_crypto::generate_password(length, upper, digits, symbols)
 }
 
+/// Checks that `path` is an initialized vault this version can open, without
+/// modifying the file, its directory or any sidecar files.
+#[uniffi::export]
+pub fn validate_backup(path: String) -> Result<(), VaultError> {
+    Ok(VaultService::validate_backup(path)?)
+}
+
 #[derive(Debug, Clone, uniffi::Enum)]
 pub enum SecretType {
     ApiKey,
@@ -273,6 +280,10 @@ pub enum VaultError {
     TamperDetected,
     #[error("{reason}")]
     Internal { reason: String },
+    #[error("the vault is already open in another Lockbox instance")]
+    VaultInUse,
+    #[error("{reason}")]
+    InvalidState { reason: String },
 }
 
 impl From<CoreError> for VaultError {
@@ -291,14 +302,18 @@ impl From<CoreError> for VaultError {
                 reason: reason.to_string(),
             },
             CoreError::TamperDetected => Self::TamperDetected,
-            CoreError::VaultInUse => Self::Internal {
-                reason: "The vault is already open in another Lockbox instance.".to_string(),
+            CoreError::VaultInUse => Self::VaultInUse,
+            CoreError::InvalidState(reason) => Self::InvalidState {
+                reason: reason.to_string(),
             },
-            CoreError::Crypto(_) => Self::Internal {
-                reason: "An internal cryptography error occurred.".to_string(),
+            CoreError::UnsupportedVersion => Self::Internal {
+                reason: "This vault was created by a newer version of Lockbox. Update Lockbox to open it.".to_string(),
             },
-            CoreError::Store(_) => Self::Internal {
-                reason: "The vault storage could not be accessed.".to_string(),
+            CoreError::Crypto(err) => Self::Internal {
+                reason: format!("An internal cryptography error occurred: {err}."),
+            },
+            CoreError::Store(err) => Self::Internal {
+                reason: format!("The vault storage could not be accessed: {err}."),
             },
         }
     }

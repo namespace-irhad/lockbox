@@ -34,6 +34,12 @@ final class AutoLockController {
             name: NSWorkspace.willSleepNotification,
             object: nil
         )
+        workspace.addObserver(
+            self,
+            selector: #selector(lockNow),
+            name: NSWorkspace.sessionDidResignActiveNotification,
+            object: nil
+        )
         DistributedNotificationCenter.default().addObserver(
             self,
             selector: #selector(lockNow),

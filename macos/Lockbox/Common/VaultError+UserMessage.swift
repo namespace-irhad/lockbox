@@ -27,6 +27,10 @@ extension VaultError {
             return String(localized: "Vault data failed integrity checks.")
         case .Internal(let reason):
             return reason
+        case .VaultInUse:
+            return String(localized: "The vault is open in another Lockbox process.")
+        case .InvalidState(let reason):
+            return reason
         }
     }
 }

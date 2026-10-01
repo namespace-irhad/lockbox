@@ -290,9 +290,11 @@ fn parse_env(input: &str) -> Vec<(String, String)> {
 
 fn socket_path() -> Result<String, String> {
     let home = std::env::var("HOME").map_err(|_| "HOME is not set")?;
-    Ok(format!(
-        "{home}/Library/Application Support/Lockbox/cli.sock"
-    ))
+    Ok(socket_path_in(&home))
+}
+
+fn socket_path_in(home: &str) -> String {
+    format!("{home}/Library/Application Support/Lockbox/cli.sock")
 }
 
 fn request(payload: Value) -> Result<Value, String> {
@@ -362,9 +364,8 @@ mod tests {
 
     #[test]
     fn socket_path_uses_home() {
-        std::env::set_var("HOME", "/tmp/testhome");
         assert_eq!(
-            super::socket_path().unwrap(),
+            super::socket_path_in("/tmp/testhome"),
             "/tmp/testhome/Library/Application Support/Lockbox/cli.sock"
         );
     }

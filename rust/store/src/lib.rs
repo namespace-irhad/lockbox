@@ -1,5 +1,5 @@
 use rusqlite::config::DbConfig;
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -34,6 +34,7 @@ pub struct EncryptedSecretRecord {
     pub updated_at: String,
     pub deleted_at: Option<String>,
     pub archived_at: Option<String>,
+    pub aad_version: u8,
 }
 
 #[derive(Debug, Clone)]
@@ -48,6 +49,16 @@ pub struct EncryptedVersionRecord {
     pub encrypted_notes: Option<Vec<u8>>,
     pub encrypted_url: Option<Vec<u8>>,
     pub saved_at: String,
+    pub aad_version: u8,
+}
+
+/// Vault parameters read by [`Store::probe`] without modifying the file.
+#[derive(Debug, Clone)]
+pub struct VaultProbe {
+    pub salt: Vec<u8>,
+    pub argon2_memory_kib: u32,
+    pub argon2_iterations: u32,
+    pub argon2_parallelism: u32,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -69,16 +80,25 @@ pub enum StoreError {
     VaultMetaMissing,
     #[error("secret not found")]
     SecretNotFound,
+    #[error("{0}")]
+    InvalidState(&'static str),
+    #[error("this vault was created by a newer version of Lockbox (schema {0})")]
+    UnsupportedVersion(i64),
+    #[error("the vault file failed its integrity check")]
+    Corrupt,
 }
 
 pub type StoreResult<T> = Result<T, StoreError>;
 
+const SCHEMA_VERSION: i64 = 4;
+
 const SECRET_COLUMNS: &str = "id, encrypted_title, encrypted_project, environment, secret_type, \
      encrypted_content, encrypted_notes, encrypted_url, expires_at, created_at, updated_at, \
-     deleted_at, archived_at";
+     deleted_at, archived_at, aad_version";
 
 const VERSION_COLUMNS: &str = "secret_id, version, encrypted_title, encrypted_project, \
-     environment, secret_type, encrypted_content, encrypted_notes, encrypted_url, saved_at";
+     environment, secret_type, encrypted_content, encrypted_notes, encrypted_url, saved_at, \
+     aad_version";
 
 pub struct Store {
     conn: Connection,
@@ -88,9 +108,12 @@ pub struct Store {
 impl Store {
     pub fn open(path: impl AsRef<Path>) -> StoreResult<Self> {
         let path = path.as_ref();
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-            tighten_directory_permissions(parent)?;
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            if !parent.exists() {
+                std::fs::create_dir_all(parent)?;
+                // Best effort: some filesystems (exFAT, SMB) reject chmod.
+                let _ = tighten_directory_permissions(parent);
+            }
         }
         let instance_lock = acquire_instance_lock(path)?;
         precreate_restricted(path)?;
@@ -99,6 +122,7 @@ impl Store {
         tighten_file_permissions(path)?;
         conn.pragma_update(None, "foreign_keys", true)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.pragma_update(None, "synchronous", "FULL")?;
         conn.pragma_update(None, "secure_delete", "ON")?;
         conn.busy_timeout(Duration::from_secs(5))?;
         conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
@@ -109,6 +133,49 @@ impl Store {
         store.init_schema()?;
         store.migrate()?;
         Ok(store)
+    }
+
+    /// Inspects a vault file without changing it: read-only and immutable, so no
+    /// locks, WAL/SHM files, migrations or permission changes. Returns `None` when
+    /// the file is a database without an initialized vault.
+    pub fn probe(path: impl AsRef<Path>) -> StoreResult<Option<VaultProbe>> {
+        let uri = format!("file:{}?mode=ro&immutable=1", uri_escape(path.as_ref()));
+        let conn = Connection::open_with_flags(
+            uri,
+            OpenFlags::SQLITE_OPEN_READ_ONLY
+                | OpenFlags::SQLITE_OPEN_URI
+                | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        let version = check_schema_version(&conn)?;
+        let integrity: String = conn.query_row("PRAGMA quick_check", [], |row| row.get(0))?;
+        if integrity != "ok" {
+            return Err(StoreError::Corrupt);
+        }
+        if version == 0 {
+            let has_meta = conn
+                .prepare(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'vault_meta'",
+                )?
+                .exists([])?;
+            if !has_meta {
+                return Ok(None);
+            }
+        }
+        Ok(conn
+            .query_row(
+                "SELECT salt, argon2_memory_kib, argon2_iterations, argon2_parallelism \
+                 FROM vault_meta WHERE id = 1",
+                [],
+                |row| {
+                    Ok(VaultProbe {
+                        salt: row.get(0)?,
+                        argon2_memory_kib: row.get(1)?,
+                        argon2_iterations: row.get(2)?,
+                        argon2_parallelism: row.get(3)?,
+                    })
+                },
+            )
+            .optional()?)
     }
 
     fn init_schema(&self) -> StoreResult<()> {
@@ -146,9 +213,7 @@ impl Store {
     }
 
     fn migrate(&self) -> StoreResult<()> {
-        let version: i64 = self
-            .conn
-            .pragma_query_value(None, "user_version", |row| row.get(0))?;
+        let version = check_schema_version(&self.conn)?;
         if version < 1 {
             let has_legacy_columns: bool = self
                 .conn
@@ -200,6 +265,15 @@ impl Store {
                  ALTER TABLE secret_versions ADD COLUMN encrypted_notes BLOB;
                  ALTER TABLE secret_versions ADD COLUMN encrypted_url BLOB;
                  PRAGMA user_version = 3;
+                 COMMIT;",
+            )?;
+        }
+        if version < 4 {
+            self.conn.execute_batch(
+                "BEGIN;
+                 ALTER TABLE secrets ADD COLUMN aad_version INTEGER NOT NULL DEFAULT 1;
+                 ALTER TABLE secret_versions ADD COLUMN aad_version INTEGER NOT NULL DEFAULT 1;
+                 PRAGMA user_version = 4;
                  COMMIT;",
             )?;
         }
@@ -330,20 +404,6 @@ impl Store {
         secrets: &[EncryptedSecretRecord],
         versions: &[EncryptedVersionRecord],
     ) -> StoreResult<()> {
-        self.conn.pragma_update(None, "synchronous", "FULL")?;
-        let result = self.rotate_vault_tx(meta, secrets, versions);
-        let restore = self.conn.pragma_update(None, "synchronous", "NORMAL");
-        result?;
-        restore?;
-        Ok(())
-    }
-
-    fn rotate_vault_tx(
-        &mut self,
-        meta: &VaultMetaRecord,
-        secrets: &[EncryptedSecretRecord],
-        versions: &[EncryptedVersionRecord],
-    ) -> StoreResult<()> {
         let tx = self.conn.transaction()?;
         let changed = tx.execute(
             "
@@ -368,55 +428,20 @@ impl Store {
             ],
         )?;
         require_changed(changed, StoreError::VaultMetaMissing)?;
-        {
-            let mut stmt = tx.prepare(
-                "
-                UPDATE secrets
-                SET encrypted_title = ?1,
-                    encrypted_project = ?2,
-                    encrypted_content = ?3,
-                    encrypted_notes = ?4,
-                    encrypted_url = ?5
-                WHERE id = ?6
-                ",
-            )?;
-            for record in secrets {
-                let changed = stmt.execute(params![
-                    record.encrypted_title,
-                    record.encrypted_project,
-                    record.encrypted_content,
-                    record.encrypted_notes,
-                    record.encrypted_url,
-                    record.id,
-                ])?;
-                require_changed(changed, StoreError::SecretNotFound)?;
-            }
-        }
-        {
-            let mut stmt = tx.prepare(
-                "
-                UPDATE secret_versions
-                SET encrypted_title = ?1,
-                    encrypted_project = ?2,
-                    encrypted_content = ?3,
-                    encrypted_notes = ?4,
-                    encrypted_url = ?5
-                WHERE secret_id = ?6 AND version = ?7
-                ",
-            )?;
-            for record in versions {
-                let changed = stmt.execute(params![
-                    record.encrypted_title,
-                    record.encrypted_project,
-                    record.encrypted_content,
-                    record.encrypted_notes,
-                    record.encrypted_url,
-                    record.secret_id,
-                    record.version,
-                ])?;
-                require_changed(changed, StoreError::SecretNotFound)?;
-            }
-        }
+        rewrite_ciphertexts(&tx, secrets, versions)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Replaces the ciphertexts (and their AAD version) of existing rows in one
+    /// transaction, leaving every other column untouched.
+    pub fn rewrite_ciphertexts(
+        &mut self,
+        secrets: &[EncryptedSecretRecord],
+        versions: &[EncryptedVersionRecord],
+    ) -> StoreResult<()> {
+        let tx = self.conn.transaction()?;
+        rewrite_ciphertexts(&tx, secrets, versions)?;
         tx.commit()?;
         Ok(())
     }
@@ -439,7 +464,7 @@ impl Store {
         self.conn.execute(
             &format!(
                 "INSERT INTO secrets ({SECRET_COLUMNS}) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)"
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"
             ),
             params![
                 record.id,
@@ -455,13 +480,25 @@ impl Store {
                 record.updated_at,
                 record.deleted_at,
                 record.archived_at,
+                record.aad_version,
             ],
         )?;
         Ok(())
     }
 
-    pub fn update_secret(&self, record: &EncryptedSecretRecord) -> StoreResult<()> {
-        self.execute_expecting_change(
+    /// Updates a secret and, when given, archives its prior state as a version in
+    /// the same transaction.
+    pub fn update_secret(
+        &self,
+        record: &EncryptedSecretRecord,
+        prior: Option<&EncryptedVersionRecord>,
+        version_cap: u32,
+    ) -> StoreResult<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        if let Some(prior) = prior {
+            insert_version(&tx, prior, version_cap)?;
+        }
+        let changed = tx.execute(
             "
             UPDATE secrets
             SET encrypted_title = ?1,
@@ -472,8 +509,9 @@ impl Store {
                 encrypted_notes = ?6,
                 encrypted_url = ?7,
                 expires_at = ?8,
-                updated_at = ?9
-            WHERE id = ?10
+                updated_at = ?9,
+                aad_version = ?10
+            WHERE id = ?11
             ",
             params![
                 record.encrypted_title,
@@ -485,10 +523,13 @@ impl Store {
                 record.encrypted_url,
                 record.expires_at,
                 record.updated_at,
+                record.aad_version,
                 record.id,
             ],
-            StoreError::SecretNotFound,
-        )
+        )?;
+        require_changed(changed, StoreError::SecretNotFound)?;
+        tx.commit()?;
+        Ok(())
     }
 
     pub fn get_secret(&self, id: &str) -> StoreResult<Option<EncryptedSecretRecord>> {
@@ -511,20 +552,45 @@ impl Store {
     }
 
     pub fn archive_secret(&self, id: &str, archived_at: &str) -> StoreResult<()> {
-        self.execute_expecting_change(
+        self.transition(
             "UPDATE secrets SET archived_at = ?1 \
              WHERE id = ?2 AND deleted_at IS NULL AND archived_at IS NULL",
             params![archived_at, id],
-            StoreError::SecretNotFound,
+            id,
+            "secret is already archived or in the trash",
         )
     }
 
     pub fn unarchive_secret(&self, id: &str) -> StoreResult<()> {
-        self.execute_expecting_change(
+        self.transition(
             "UPDATE secrets SET archived_at = NULL WHERE id = ?1 AND archived_at IS NOT NULL",
             params![id],
-            StoreError::SecretNotFound,
+            id,
+            "secret is not archived",
         )
+    }
+
+    /// Runs a state-changing update; when nothing changed, tells a missing secret
+    /// apart from one that exists but is in the wrong state.
+    fn transition(
+        &self,
+        sql: &str,
+        params: impl rusqlite::Params,
+        id: &str,
+        invalid_state: &'static str,
+    ) -> StoreResult<()> {
+        if self.conn.execute(sql, params)? > 0 {
+            return Ok(());
+        }
+        let exists = self
+            .conn
+            .prepare("SELECT 1 FROM secrets WHERE id = ?1")?
+            .exists(params![id])?;
+        Err(if exists {
+            StoreError::InvalidState(invalid_state)
+        } else {
+            StoreError::SecretNotFound
+        })
     }
 
     pub fn list_trashed(&self) -> StoreResult<Vec<EncryptedSecretRecord>> {
@@ -546,18 +612,20 @@ impl Store {
     }
 
     pub fn trash_secret(&self, id: &str, deleted_at: &str) -> StoreResult<()> {
-        self.execute_expecting_change(
+        self.transition(
             "UPDATE secrets SET deleted_at = ?1 WHERE id = ?2 AND deleted_at IS NULL",
             params![deleted_at, id],
-            StoreError::SecretNotFound,
+            id,
+            "secret is already in the trash",
         )
     }
 
     pub fn restore_secret(&self, id: &str) -> StoreResult<()> {
-        self.execute_expecting_change(
+        self.transition(
             "UPDATE secrets SET deleted_at = NULL WHERE id = ?1 AND deleted_at IS NOT NULL",
             params![id],
-            StoreError::SecretNotFound,
+            id,
+            "secret is not in the trash",
         )
     }
 
@@ -595,28 +663,7 @@ impl Store {
 
     pub fn insert_version(&self, record: &EncryptedVersionRecord, cap: u32) -> StoreResult<()> {
         let tx = self.conn.unchecked_transaction()?;
-        tx.execute(
-            &format!(
-                "INSERT INTO secret_versions ({VERSION_COLUMNS}) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
-            ),
-            params![
-                record.secret_id,
-                record.version,
-                record.encrypted_title,
-                record.encrypted_project,
-                record.environment,
-                record.secret_type,
-                record.encrypted_content,
-                record.encrypted_notes,
-                record.encrypted_url,
-                record.saved_at,
-            ],
-        )?;
-        tx.execute(
-            "DELETE FROM secret_versions WHERE secret_id = ?1 AND version + ?2 <= ?3",
-            params![record.secret_id, cap, record.version],
-        )?;
+        insert_version(&tx, record, cap)?;
         tx.commit()?;
         Ok(())
     }
@@ -664,6 +711,112 @@ impl Store {
     }
 }
 
+fn check_schema_version(conn: &Connection) -> StoreResult<i64> {
+    let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    if version > SCHEMA_VERSION {
+        return Err(StoreError::UnsupportedVersion(version));
+    }
+    Ok(version)
+}
+
+fn insert_version(conn: &Connection, record: &EncryptedVersionRecord, cap: u32) -> StoreResult<()> {
+    conn.execute(
+        &format!(
+            "INSERT INTO secret_versions ({VERSION_COLUMNS}) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)"
+        ),
+        params![
+            record.secret_id,
+            record.version,
+            record.encrypted_title,
+            record.encrypted_project,
+            record.environment,
+            record.secret_type,
+            record.encrypted_content,
+            record.encrypted_notes,
+            record.encrypted_url,
+            record.saved_at,
+            record.aad_version,
+        ],
+    )?;
+    conn.execute(
+        "DELETE FROM secret_versions WHERE secret_id = ?1 AND version + ?2 <= ?3",
+        params![record.secret_id, cap, record.version],
+    )?;
+    Ok(())
+}
+
+fn rewrite_ciphertexts(
+    conn: &Connection,
+    secrets: &[EncryptedSecretRecord],
+    versions: &[EncryptedVersionRecord],
+) -> StoreResult<()> {
+    let mut stmt = conn.prepare(
+        "
+        UPDATE secrets
+        SET encrypted_title = ?1,
+            encrypted_project = ?2,
+            encrypted_content = ?3,
+            encrypted_notes = ?4,
+            encrypted_url = ?5,
+            aad_version = ?6
+        WHERE id = ?7
+        ",
+    )?;
+    for record in secrets {
+        let changed = stmt.execute(params![
+            record.encrypted_title,
+            record.encrypted_project,
+            record.encrypted_content,
+            record.encrypted_notes,
+            record.encrypted_url,
+            record.aad_version,
+            record.id,
+        ])?;
+        require_changed(changed, StoreError::SecretNotFound)?;
+    }
+    let mut stmt = conn.prepare(
+        "
+        UPDATE secret_versions
+        SET encrypted_title = ?1,
+            encrypted_project = ?2,
+            encrypted_content = ?3,
+            encrypted_notes = ?4,
+            encrypted_url = ?5,
+            aad_version = ?6
+        WHERE secret_id = ?7 AND version = ?8
+        ",
+    )?;
+    for record in versions {
+        let changed = stmt.execute(params![
+            record.encrypted_title,
+            record.encrypted_project,
+            record.encrypted_content,
+            record.encrypted_notes,
+            record.encrypted_url,
+            record.aad_version,
+            record.secret_id,
+            record.version,
+        ])?;
+        require_changed(changed, StoreError::SecretNotFound)?;
+    }
+    Ok(())
+}
+
+/// Escapes a filesystem path for use in an SQLite `file:` URI.
+fn uri_escape(path: &Path) -> String {
+    let mut output = String::new();
+    for c in path.to_string_lossy().chars() {
+        match c {
+            '%' => output.push_str("%25"),
+            '?' => output.push_str("%3f"),
+            '#' => output.push_str("%23"),
+            _ => output.push(c),
+        }
+    }
+    output
+}
+
 fn require_changed(changed: usize, err: StoreError) -> StoreResult<()> {
     if changed == 0 {
         return Err(err);
@@ -686,6 +839,7 @@ fn read_secret_row(row: &rusqlite::Row<'_>) -> Result<EncryptedSecretRecord, rus
         updated_at: row.get(10)?,
         deleted_at: row.get(11)?,
         archived_at: row.get(12)?,
+        aad_version: row.get(13)?,
     })
 }
 
@@ -701,6 +855,7 @@ fn read_version_row(row: &rusqlite::Row<'_>) -> Result<EncryptedVersionRecord, r
         encrypted_notes: row.get(7)?,
         encrypted_url: row.get(8)?,
         saved_at: row.get(9)?,
+        aad_version: row.get(10)?,
     })
 }
 
@@ -804,6 +959,7 @@ mod tests {
             updated_at: "t0".into(),
             deleted_at: None,
             archived_at: None,
+            aad_version: 2,
         }
     }
 
@@ -819,6 +975,7 @@ mod tests {
             encrypted_notes: None,
             encrypted_url: None,
             saved_at: "t0".into(),
+            aad_version: 2,
         }
     }
 
@@ -912,7 +1069,8 @@ mod tests {
             .conn
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 3);
+        assert_eq!(version, SCHEMA_VERSION);
+        assert_eq!(store.get_secret("s1").unwrap().unwrap().aad_version, 1);
         let flags = store.wrap_flags().unwrap();
         assert!(flags.initialized && !flags.has_recovery && !flags.has_device);
         let meta = store.load_vault_meta().unwrap().unwrap();
@@ -943,6 +1101,14 @@ mod tests {
         assert_eq!(store.list_all_secrets().unwrap().len(), 2);
         assert!(matches!(
             store.trash_secret("s1", "t").unwrap_err(),
+            StoreError::InvalidState(_)
+        ));
+        assert!(matches!(
+            store.archive_secret("s1", "t").unwrap_err(),
+            StoreError::InvalidState(_)
+        ));
+        assert!(matches!(
+            store.trash_secret("missing", "t").unwrap_err(),
             StoreError::SecretNotFound
         ));
 
@@ -950,7 +1116,11 @@ mod tests {
         assert_eq!(store.list_secrets().unwrap().len(), 2);
         assert!(matches!(
             store.restore_secret("s1").unwrap_err(),
-            StoreError::SecretNotFound
+            StoreError::InvalidState(_)
+        ));
+        assert!(matches!(
+            store.unarchive_secret("s1").unwrap_err(),
+            StoreError::InvalidState(_)
         ));
 
         store
@@ -1063,5 +1233,118 @@ mod tests {
         let secret = store.get_secret("s1").unwrap().unwrap();
         assert_eq!(secret.encrypted_title, vec![11]);
         assert_eq!(secret.updated_at, "t0");
+    }
+
+    #[test]
+    fn update_secret_archives_prior_version_atomically() {
+        let dir = tempdir().unwrap();
+        let store = Store::open(dir.path().join("vault.db")).unwrap();
+        store.insert_vault_meta(&test_meta()).unwrap();
+        store.insert_secret(&test_secret("s1")).unwrap();
+
+        let err = store
+            .update_secret(&test_secret("missing"), Some(&test_version("s1", 1)), 10)
+            .unwrap_err();
+        assert!(matches!(err, StoreError::SecretNotFound));
+        assert!(store.list_versions("s1").unwrap().is_empty());
+
+        let updated = EncryptedSecretRecord {
+            encrypted_title: vec![42],
+            ..test_secret("s1")
+        };
+        store
+            .update_secret(&updated, Some(&test_version("s1", 1)), 10)
+            .unwrap();
+        assert_eq!(store.list_versions("s1").unwrap().len(), 1);
+        assert_eq!(
+            store.get_secret("s1").unwrap().unwrap().encrypted_title,
+            vec![42]
+        );
+    }
+
+    #[test]
+    fn refuses_newer_schema() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("vault.db");
+        drop(Store::open(&path).unwrap());
+        Connection::open(&path)
+            .unwrap()
+            .pragma_update(None, "user_version", SCHEMA_VERSION + 1)
+            .unwrap();
+        assert!(matches!(
+            Store::open(&path).err().unwrap(),
+            StoreError::UnsupportedVersion(v) if v == SCHEMA_VERSION + 1
+        ));
+        assert!(matches!(
+            Store::probe(&path).unwrap_err(),
+            StoreError::UnsupportedVersion(_)
+        ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn open_leaves_existing_directory_permissions() {
+        let dir = tempdir().unwrap();
+        let shared = dir.path().join("shared");
+        std::fs::create_dir(&shared).unwrap();
+        std::fs::set_permissions(&shared, std::fs::Permissions::from_mode(0o755)).unwrap();
+        drop(Store::open(shared.join("vault.db")).unwrap());
+        let mode = std::fs::metadata(&shared).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o755);
+
+        let fresh = dir.path().join("fresh");
+        drop(Store::open(fresh.join("vault.db")).unwrap());
+        let mode = std::fs::metadata(&fresh).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700);
+    }
+
+    #[test]
+    fn probe_reads_backup_without_side_effects() {
+        let dir = tempdir().unwrap();
+        let store = Store::open(dir.path().join("vault.db")).unwrap();
+        store.insert_vault_meta(&test_meta()).unwrap();
+        let backups = dir.path().join("backups dir #1?");
+        std::fs::create_dir(&backups).unwrap();
+        let backup = backups.join("vault.lockboxbackup");
+        store.backup_to(&backup).unwrap();
+        let before: Vec<_> = std::fs::read_dir(&backups).unwrap().collect();
+        let bytes = std::fs::read(&backup).unwrap();
+
+        let probe = Store::probe(&backup).unwrap().unwrap();
+        assert_eq!(probe.salt, vec![1; 16]);
+        assert_eq!(probe.argon2_memory_kib, 8);
+        assert_eq!(std::fs::read_dir(&backups).unwrap().count(), before.len());
+        assert_eq!(std::fs::read(&backup).unwrap(), bytes);
+
+        let empty = dir.path().join("empty.db");
+        drop(Store::open(&empty).unwrap());
+        assert!(Store::probe(&empty).unwrap().is_none());
+
+        let plain = dir.path().join("plain.db");
+        Connection::open(&plain)
+            .unwrap()
+            .execute_batch("CREATE TABLE other (x INTEGER);")
+            .unwrap();
+        assert!(Store::probe(&plain).unwrap().is_none());
+
+        let junk = dir.path().join("junk.db");
+        std::fs::write(&junk, vec![7_u8; 4096]).unwrap();
+        assert!(Store::probe(&junk).is_err());
+        assert!(Store::probe(dir.path().join("missing.db")).is_err());
+    }
+
+    #[test]
+    fn backup_overwrites_existing_file() {
+        let dir = tempdir().unwrap();
+        let store = Store::open(dir.path().join("vault.db")).unwrap();
+        store.insert_vault_meta(&test_meta()).unwrap();
+        let backup = dir.path().join("backup.db");
+        store.backup_to(&backup).unwrap();
+        store.insert_secret(&test_secret("s1")).unwrap();
+        store.backup_to(&backup).unwrap();
+        drop(store);
+
+        let restored = Store::open(&backup).unwrap();
+        assert!(restored.get_secret("s1").unwrap().is_some());
     }
 }

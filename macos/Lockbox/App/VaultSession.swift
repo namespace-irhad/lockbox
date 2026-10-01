@@ -3,6 +3,7 @@ import Foundation
 final class VaultSession {
     private(set) var vault: Vault?
     private let queue = DispatchQueue(label: "ba.lockbox.vault", qos: .userInitiated)
+    private var depth = 0
 
     var onBusyChanged: ((Bool) -> Void)?
     var onError: ((String?) -> Void)?
@@ -24,12 +25,8 @@ final class VaultSession {
     }
 
     func perform(_ work: () throws -> Void) {
-        onBusyChanged?(true)
-        onError?(nil)
-        defer {
-            onBusyChanged?(false)
-            onSettled?()
-        }
+        begin()
+        defer { end() }
         do {
             try work()
         } catch {
@@ -46,13 +43,11 @@ final class VaultSession {
             onError?(String(localized: "Vault is not open."))
             return
         }
-        onBusyChanged?(true)
-        onError?(nil)
+        begin()
         queue.async { [weak self] in
             let outcome = Result { try work(vault) }
             DispatchQueue.main.async {
                 guard let self else { return }
-                self.onBusyChanged?(false)
                 switch outcome {
                 case .success(let value):
                     onSuccess(value)
@@ -63,9 +58,25 @@ final class VaultSession {
                         self.onError?(Self.message(for: error))
                     }
                 }
-                self.onSettled?()
+                self.end()
             }
         }
+    }
+
+    // Nested perform calls share one busy span; busy/settled fire only at the outermost level.
+    private func begin() {
+        depth += 1
+        if depth == 1 {
+            onBusyChanged?(true)
+        }
+        onError?(nil)
+    }
+
+    private func end() {
+        depth -= 1
+        guard depth == 0 else { return }
+        onBusyChanged?(false)
+        onSettled?()
     }
 
     static func message(for error: Error) -> String {

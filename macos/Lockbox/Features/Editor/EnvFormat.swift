@@ -46,11 +46,17 @@ enum EnvFormat {
     }
 
     static func escapeValue(_ value: String) -> String {
-        if value.contains(where: { $0 == "\n" || $0 == "\"" || $0 == "'" || $0 == "\\" }) {
-            let escaped = value
-                .replacingOccurrences(of: "\\", with: "\\\\")
-                .replacingOccurrences(of: "\"", with: "\\\"")
-                .replacingOccurrences(of: "\n", with: "\\n")
+        let value = value.replacingOccurrences(of: "\r\n", with: "\n")
+        if value.contains(where: { $0.isNewline || $0 == "\"" || $0 == "'" || $0 == "\\" }) {
+            var escaped = ""
+            for char in value {
+                switch char {
+                case "\\": escaped += "\\\\"
+                case "\"": escaped += "\\\""
+                case _ where char.isNewline: escaped += "\\n"
+                default: escaped.append(char)
+                }
+            }
             return "\"\(escaped)\""
         }
         if value.contains(" ") || value.contains("#") {
@@ -59,8 +65,11 @@ enum EnvFormat {
         return value
     }
 
+    /// Returns nil unless every non-blank, non-comment line is a `KEY=value` assignment.
     static func parse(_ raw: String) -> [EditorField]? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = raw
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         var fields: [EditorField] = []
         for line in trimmed.components(separatedBy: .newlines) {
@@ -70,12 +79,18 @@ enum EnvFormat {
             if normalized.count > 7, normalized.lowercased().hasPrefix("export ") {
                 normalized = String(normalized.dropFirst(7)).trimmingCharacters(in: .whitespaces)
             }
-            guard let separator = normalized.firstIndex(of: "=") else { continue }
+            guard let separator = normalized.firstIndex(of: "=") else { return nil }
             let key = String(normalized[..<separator]).trimmingCharacters(in: .whitespaces)
-            guard isValidKey(key) else { continue }
+            guard isValidKey(key) else { return nil }
             let rawValue = String(normalized[normalized.index(after: separator)...])
                 .trimmingCharacters(in: .whitespaces)
+            // `abc==` is base64 padding, not an assignment.
+            guard !rawValue.hasPrefix("=") else { return nil }
             fields.append(EditorField(name: key, value: decodeValue(rawValue), hidden: true))
+        }
+        // A lone `abc=` is far more likely a base64 value than an empty variable.
+        if fields.count == 1, fields[0].value.isEmpty, !trimmed.contains("\n") {
+            return nil
         }
         return fields.isEmpty ? nil : fields
     }

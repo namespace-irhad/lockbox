@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-final class StatusItemController: NSObject, NSMenuDelegate {
+final class StatusItemController: NSObject, NSMenuDelegate, NSMenuItemValidation {
     static let enabledKey = "menuBarEnabled"
 
     private struct FieldRef {
@@ -13,6 +13,21 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
         let secretId: String
         let kind: Kind
+    }
+
+    /// Submenu whose items are built (and the secret decrypted) only when it opens.
+    private final class SecretSubmenu: NSMenu {
+        let secretId: String
+
+        init(secretId: String) {
+            self.secretId = secretId
+            super.init(title: "")
+        }
+
+        @available(*, unavailable)
+        required init(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
     }
 
     private let appState: AppState
@@ -54,6 +69,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        if let submenu = menu as? SecretSubmenu {
+            populateFields(submenu)
+            return
+        }
         if appState.security.stage == .unlocked {
             let secrets = Array(appState.library.secrets.prefix(10))
             menu.addItem(.sectionHeader(title: String(localized: "Recent")))
@@ -73,7 +92,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
                     color: NSColor(summary.secretType.tint)
                 )
                 item.badge = NSMenuItemBadge(string: summary.environment.label)
-                item.submenu = fieldsSubmenu(for: summary)
+                let submenu = SecretSubmenu(secretId: summary.id)
+                submenu.delegate = self
+                item.submenu = submenu
                 menu.addItem(item)
             }
             menu.addItem(.separator())
@@ -111,25 +132,24 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         return image?.withSymbolConfiguration(configuration)
     }
 
-    private func fieldsSubmenu(for summary: SecretSummary) -> NSMenu {
-        let menu = NSMenu()
-        guard let secret = try? appState.session.require().getSecret(id: summary.id) else {
-            return menu
-        }
+    private func populateFields(_ menu: SecretSubmenu) {
+        guard appState.security.stage == .unlocked,
+              let secret = try? appState.session.require().getSecret(id: menu.secretId)
+        else { return }
         let fields = secret.editorFields
         for (index, field) in fields.enumerated() {
             menu.addItem(makeItem(
                 field.displayName,
                 symbol: "square.on.square",
                 action: #selector(copyField(_:)),
-                represented: FieldRef(secretId: summary.id, kind: .field(index))
+                represented: FieldRef(secretId: secret.id, kind: .field(index))
             ))
             if TOTP.config(for: field) != nil {
                 menu.addItem(makeItem(
                     String(localized: "Copy Code"),
                     symbol: "clock",
                     action: #selector(copyField(_:)),
-                    represented: FieldRef(secretId: summary.id, kind: .totp(index))
+                    represented: FieldRef(secretId: secret.id, kind: .totp(index))
                 ))
             }
         }
@@ -139,10 +159,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
                 String(localized: "Copy All"),
                 symbol: "doc.on.doc",
                 action: #selector(copyField(_:)),
-                represented: FieldRef(secretId: summary.id, kind: .all)
+                represented: FieldRef(secretId: secret.id, kind: .all)
             ))
         }
-        return menu
     }
 
     private func makeItem(
@@ -185,15 +204,20 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             appState.copyTransient(TOTP.code(config), label: String(localized: "One-time code"))
         case .all:
             appState.copyTransient(
-                EditorStore.textForCopy(type: secret.secretType, fields: fields),
+                Draft.textForCopy(type: secret.secretType, fields: fields),
                 label: String(localized: "All fields")
             )
         }
     }
 
     @objc private func lockVault() {
+        guard !appState.isBusy else { return }
         NSApp.activate(ignoringOtherApps: true)
         appState.lock()
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        menuItem.action != #selector(lockVault) || !appState.isBusy
     }
 
     @objc private func openApp() {

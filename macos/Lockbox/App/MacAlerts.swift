@@ -9,7 +9,8 @@ enum UnsavedChoice {
 enum MacAlerts {
     private(set) static var isPresenting = false
 
-    private static func present(_ alert: NSAlert) -> NSApplication.ModalResponse {
+    /// Use for every modal alert so forceLock can dismiss it.
+    static func present(_ alert: NSAlert) -> NSApplication.ModalResponse {
         isPresenting = true
         defer { isPresenting = false }
         return alert.runModal()

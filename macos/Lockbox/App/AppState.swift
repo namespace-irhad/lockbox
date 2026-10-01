@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 import SwiftUI
 
@@ -20,6 +21,11 @@ final class AppState: ObservableObject {
     private(set) var library: SecretLibraryStore!
     private(set) var editor: EditorStore!
 
+    private var manualLockPending = false
+    private var sheetShownAt: Date?
+    private var sheetToRestoreAfterUnlock: SecuritySheet?
+    private var cancellables: Set<AnyCancellable> = []
+
     init() {
         security = SecurityStore(appState: self)
         library = SecretLibraryStore(appState: self)
@@ -33,6 +39,18 @@ final class AppState: ObservableObject {
         session.onSettled = { [weak self] in
             self?.firePendingLock()
         }
+        security.$activeSheet
+            .sink { [weak self] sheet in
+                self?.sheetShownAt = sheet == nil ? nil : Date()
+            }
+            .store(in: &cancellables)
+        security.$stage
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] stage in
+                guard stage == .unlocked else { return }
+                self?.restoreSheetAfterUnlock()
+            }
+            .store(in: &cancellables)
     }
 
     func bootstrap() {
@@ -49,17 +67,17 @@ final class AppState: ObservableObject {
         }
     }
 
-    func requestSelect(_ id: String?) {
-        if id == library.selectedId { return }
-        guard confirmLeaveEditor() else { return }
+    /// Returns false when the selection did not change (cancelled, failed save, failed fetch).
+    @discardableResult
+    func requestSelect(_ id: String?) -> Bool {
+        if id == library.selectedId { return true }
+        guard confirmLeaveEditor() else { return false }
         library.applySelect(id)
+        return library.selectedId == id
     }
 
     func revealAndSelect(_ id: String) {
-        if !library.visibleSecrets.contains(where: { $0.id == id }) {
-            library.filter = .all
-            library.searchQuery = ""
-        }
+        library.reveal(id)
         requestSelect(id)
     }
 
@@ -69,7 +87,7 @@ final class AppState: ObservableObject {
         let draft = SecretDraft(
             id: nil,
             title: title ?? type.defaultTitle,
-            project: library.currentFolder ?? "Personal",
+            project: library.currentFolder ?? VaultLimits.defaultFolder,
             environment: .development,
             secretType: type,
             fields: type.starterFields,
@@ -81,6 +99,7 @@ final class AppState: ObservableObject {
             let saved = try self.session.require().saveSecret(draft: draft)
             try self.library.reload()
             self.editor.focusTitleOnNextLoad = true
+            self.library.reveal(saved.id)
             self.library.applySelect(saved.id)
         }
     }
@@ -96,6 +115,7 @@ final class AppState: ObservableObject {
             )
             let saved = try self.session.require().saveSecret(draft: draft)
             try self.library.reload()
+            self.library.reveal(saved.id)
             self.library.applySelect(saved.id)
         }
     }
@@ -103,16 +123,19 @@ final class AppState: ObservableObject {
     @discardableResult
     func saveCurrentDraft() -> Bool {
         guard let id = library.selectedId else { return false }
-        guard !editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty else {
+        let title = editor.draft.title.trimmingCharacters(in: .whitespaces)
+        guard !title.isEmpty else {
             errorMessage = String(localized: "Give the secret a name before saving.")
             return false
         }
+        guard editor.canSave else { return false }
+        editor.draft.title = title
         var saved = false
         session.perform {
             let secret = try self.session.require()
                 .saveSecret(draft: self.editor.draft.toSecretDraft(id: id))
+            self.library.syncEditor(to: secret)
             try self.library.reload()
-            self.library.applySelect(secret.id)
             saved = true
         }
         return saved
@@ -145,7 +168,7 @@ final class AppState: ObservableObject {
         session.perform {
             try op(self.session.require(), targetId)
             try self.library.reload()
-            if targetId == self.library.selectedId {
+            if targetId == self.library.selectedId, self.editor.isDirty {
                 self.library.applySelect(targetId)
             }
         }
@@ -187,8 +210,8 @@ final class AppState: ObservableObject {
         editor.showingHistory = false
         session.perform {
             let secret = try self.session.require().restoreVersion(id: id, version: version)
+            self.library.syncEditor(to: secret)
             try self.library.reload()
-            self.library.applySelect(secret.id)
         }
     }
 
@@ -208,7 +231,7 @@ final class AppState: ObservableObject {
 
     func discardChanges() {
         guard let secret = library.selected else { return }
-        editor.load(from: secret)
+        library.syncEditor(to: secret)
     }
 
     func confirmLeaveEditor() -> Bool {
@@ -223,20 +246,21 @@ final class AppState: ObservableObject {
         }
     }
 
+    // MARK: - Locking
+
     func lock() {
+        if isBusy {
+            manualLockPending = true
+            return
+        }
         guard confirmLeaveEditor() else { return }
         performLock()
     }
 
     func forceLock(reason: AutoLockController.LockReason) {
         guard security.stage == .unlocked else { return }
-        if reason == .idle {
-            switch security.activeSheet {
-            case .recoveryKey, .resetPassword:
-                return
-            default:
-                break
-            }
+        if reason == .idle, isSheetWithinGrace {
+            return
         }
         if isBusy {
             security.pendingLock = reason
@@ -246,17 +270,41 @@ final class AppState: ObservableObject {
             NSApp.abortModal()
         }
         var savedTitle: String?
-        if editor.isDirty, library.selectedId != nil,
-           !editor.draft.title.trimmingCharacters(in: .whitespaces).isEmpty,
-           saveCurrentDraft()
-        {
-            savedTitle = editor.draft.title.trimmingCharacters(in: .whitespaces)
+        var discardedEdits = false
+        if editor.isDirty {
+            if editor.canSave, saveCurrentDraft() {
+                savedTitle = editor.draft.title
+            } else {
+                discardedEdits = true
+            }
         }
         performLock()
-        lockNotice = Self.lockNotice(reason: reason, savedTitle: savedTitle)
+        lockNotice = Self.lockNotice(reason: reason, savedTitle: savedTitle, discardedEdits: discardedEdits)
     }
 
-    private static func lockNotice(reason: AutoLockController.LockReason, savedTitle: String?) -> String {
+    // Recovery-key and reset-password sheets hold off idle lock, but only for twice the timeout.
+    private var isSheetWithinGrace: Bool {
+        switch security.activeSheet {
+        case .recoveryKey, .resetPassword:
+            guard let sheetShownAt else { return true }
+            let grace = TimeInterval(AutoLockController.timeoutSeconds) * 2
+            return Date().timeIntervalSince(sheetShownAt) < grace
+        default:
+            return false
+        }
+    }
+
+    private func restoreSheetAfterUnlock() {
+        guard let sheet = sheetToRestoreAfterUnlock else { return }
+        sheetToRestoreAfterUnlock = nil
+        security.activeSheet = sheet
+    }
+
+    private static func lockNotice(
+        reason: AutoLockController.LockReason,
+        savedTitle: String?,
+        discardedEdits: Bool
+    ) -> String {
         var lines: [String] = []
         switch reason {
         case .idle:
@@ -268,6 +316,8 @@ final class AppState: ObservableObject {
         }
         if let savedTitle {
             lines.append(String(localized: "Your edits to “\(savedTitle)” were saved."))
+        } else if discardedEdits {
+            lines.append(String(localized: "Unsaved edits could not be kept and were discarded."))
         }
         return lines.joined(separator: "\n")
     }
@@ -276,175 +326,44 @@ final class AppState: ObservableObject {
         clipboard.clearIfOurs()
     }
 
-    func exportBackup(to url: URL) {
-        session.perform {
-            try self.session.require().exportBackup(destination: url.path)
-        }
-        if let errorMessage {
-            MacAlerts.info(
-                title: String(localized: "Backup Failed"),
-                message: errorMessage
-            )
-        } else {
-            MacAlerts.info(
-                title: String(localized: "Backup Saved"),
-                message: String(localized: "The encrypted backup unlocks with your current master password or recovery key. Store it on another disk or drive.")
-            )
-        }
-    }
-
-    func restoreBackup(from url: URL) {
-        guard security.stage != .unlocked, !isBusy else { return }
-        do {
-            try validateBackup(at: url)
-        } catch {
-            errorMessage = String(localized: "That file is not a Lockbox vault backup.")
-            return
-        }
-        guard MacAlerts.confirmRestore() else { return }
-        let fm = FileManager.default
-        let stamp = Int(Date().timeIntervalSince1970 * 1000)
-        var movedSuffixes: [String] = []
-        do {
-            session.close()
-            for suffix in ["", "-wal", "-shm"] {
-                let current = vaultPath + suffix
-                if fm.fileExists(atPath: current) {
-                    try fm.moveItem(
-                        atPath: current,
-                        toPath: vaultPath + ".pre-restore-\(stamp)" + suffix
-                    )
-                    movedSuffixes.append(suffix)
-                }
-            }
-            try fm.copyItem(atPath: url.path, toPath: vaultPath)
-            try session.open(path: vaultPath)
-            try security.refreshStage()
-            errorMessage = nil
-        } catch {
-            errorMessage = VaultSession.message(for: error)
-            try? fm.removeItem(atPath: vaultPath)
-            for suffix in movedSuffixes {
-                try? fm.moveItem(
-                    atPath: vaultPath + ".pre-restore-\(stamp)" + suffix,
-                    toPath: vaultPath + suffix
-                )
-            }
-            try? session.open(path: vaultPath)
-            try? security.refreshStage()
-        }
-    }
-
-    private func validateBackup(at url: URL) throws {
-        defer {
-            let base = url.path
-            let lockPath = (base as NSString).deletingPathExtension + ".db.lock"
-            for artifact in [base + "-wal", base + "-shm", lockPath] {
-                try? FileManager.default.removeItem(atPath: artifact)
-            }
-        }
-        let probe = try Vault.open(path: url.path)
-        let status = try probe.status()
-        guard status.initialized else {
-            throw VaultError.NotInitialized
-        }
-    }
-
-    func copyField(_ field: EditorField) {
-        clipboard.copy(field.value, mark: .field(field.id), label: field.displayName)
-    }
-
-    func copyPlainText(_ text: String, label: String? = nil) {
-        guard !text.isEmpty else { return }
-        clipboard.copy(text, mark: .all, label: label)
-    }
-
-    func copyTransient(_ text: String, label: String? = nil) {
-        guard !text.isEmpty else { return }
-        clipboard.copy(text, mark: .none, label: label)
-    }
-
-    func copyAll(id: String? = nil) {
-        guard let targetId = id ?? library.selectedId else { return }
-        let label = String(localized: "All fields")
-        if targetId == library.selectedId {
-            let text = EditorStore.textForCopy(
-                type: editor.draft.secretType,
-                fields: editor.draft.fields
-            )
-            guard !text.isEmpty else { return }
-            clipboard.copy(text, mark: .all, label: label)
-            return
-        }
-        session.perform {
-            let secret = try self.session.require().getSecret(id: targetId)
-            let text = EditorStore.textForCopy(
-                type: secret.secretType,
-                fields: secret.editorFields
-            )
-            guard !text.isEmpty else { return }
-            self.clipboard.copy(text, mark: .none, label: label)
-        }
-    }
-
-    var primaryCopyLabel: String? {
-        guard security.stage == .unlocked, library.selectedId != nil else { return nil }
-        let draft = editor.draft
-        if draft.secretType.usesTextEditor {
-            return draft.body.isEmpty ? nil : draft.secretType.bodyLabel
-        }
-        return draft.primaryField?.displayName
-    }
-
-    func copyPrimary() {
-        guard let label = primaryCopyLabel else { return }
-        let draft = editor.draft
-        if draft.secretType.usesTextEditor {
-            clipboard.copy(draft.body, mark: .none, label: label)
-        } else if let field = draft.primaryField {
-            copyField(field)
-        }
-    }
-
-    func copyPrimary(id: String) {
-        session.perform {
-            let secret = try self.session.require().getSecret(id: id)
-            guard let field = secret.primaryField else { return }
-            let label = secret.secretType.usesTextEditor
-                ? secret.secretType.bodyLabel
-                : field.displayName
-            self.clipboard.copy(field.value, mark: .none, label: label)
-        }
-    }
-
     var selectedTOTPConfig: TOTPConfig? {
         guard library.selectedId != nil else { return nil }
         return editor.draft.fields.lazy.compactMap { TOTP.config(for: $0) }.first
     }
 
-    func copyTOTP() {
-        guard let config = selectedTOTPConfig else { return }
-        copyTransient(TOTP.code(config), label: String(localized: "One-time code"))
-    }
-
-    private func performLock() {
-        security.needsPasswordReset = false
+    /// Clears everything derived from an unlocked vault. Also used when the vault is found locked at startup.
+    func resetForLock() {
         security.pendingLock = nil
-        security.activeSheet = nil
-        security.hasAutoPrompted = true
+        manualLockPending = false
         clipboard.clearIfOurs()
-        library.stashSessionState()
-        session.vault?.lock()
         library.secrets = []
         library.archived = []
         library.trashed = []
         library.clearSelection()
-        security.stage = .locked
         errorMessage = nil
+    }
+
+    private func performLock() {
+        // An unseen recovery key must come back after unlock; the user has no other copy of it.
+        if case .recoveryKey = security.activeSheet {
+            sheetToRestoreAfterUnlock = security.activeSheet
+        }
+        security.needsPasswordReset = false
+        security.activeSheet = nil
+        security.hasAutoPrompted = true
+        library.stashSessionState()
+        session.vault?.lock()
+        resetForLock()
+        security.stage = .locked
         lockNotice = nil
     }
 
     private func firePendingLock() {
+        if manualLockPending {
+            manualLockPending = false
+            lock()
+            return
+        }
         guard let reason = security.pendingLock else { return }
         security.pendingLock = nil
         forceLock(reason: reason)

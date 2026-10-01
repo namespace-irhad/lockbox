@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroize;
 
 pub(crate) const DEFAULT_PROJECT: &str = "Personal";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SecretType {
     ApiKey,
     Token,
@@ -38,7 +39,7 @@ impl TryFrom<u8> for SecretType {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Environment {
     Development,
     Staging,
@@ -68,7 +69,7 @@ impl TryFrom<u8> for Environment {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Zeroize)]
 pub struct SecretField {
     pub name: String,
     pub value: String,

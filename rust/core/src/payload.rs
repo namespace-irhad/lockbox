@@ -1,13 +1,14 @@
 use super::secret::SecretField;
 use super::{CoreError, CoreResult};
 use serde::{Deserialize, Serialize};
+use zeroize::{Zeroize, Zeroizing};
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Zeroize)]
 struct Payload {
     fields: Vec<SecretField>,
 }
 
-pub fn encode_fields(fields: &[SecretField]) -> CoreResult<String> {
+pub fn encode_fields(fields: &[SecretField]) -> CoreResult<Zeroizing<String>> {
     let normalized: Vec<SecretField> = fields
         .iter()
         .filter(|field| !field.name.trim().is_empty() || !field.value.is_empty())
@@ -21,7 +22,7 @@ pub fn encode_fields(fields: &[SecretField]) -> CoreResult<String> {
             hidden: field.hidden,
         })
         .collect();
-    let payload = Payload {
+    let payload = Zeroizing::new(Payload {
         fields: if normalized.is_empty() {
             vec![SecretField {
                 name: "secret".to_string(),
@@ -31,8 +32,10 @@ pub fn encode_fields(fields: &[SecretField]) -> CoreResult<String> {
         } else {
             normalized
         },
-    };
-    serde_json::to_string(&payload).map_err(|_| CoreError::InvalidInput("payload encode failed"))
+    });
+    serde_json::to_string(&*payload)
+        .map(Zeroizing::new)
+        .map_err(|_| CoreError::InvalidInput("payload encode failed"))
 }
 
 pub fn decode_fields(raw: &str) -> CoreResult<Vec<SecretField>> {

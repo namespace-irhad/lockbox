@@ -8,7 +8,9 @@ enum EmergencyKit {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "Lockbox-Emergency-Kit.pdf"
         panel.allowedContentTypes = [.pdf]
+        panel.message = String(localized: "The kit holds your recovery key in plain text. Avoid iCloud Drive and other synced folders.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard !isSyncedLocation(url) || confirmSyncedLocation() else { return }
 
         let page = EmergencyKitPage(
             code: code,
@@ -17,10 +19,11 @@ enum EmergencyKit {
             vaultPath: vaultPath,
             date: Date().formatted(date: .long, time: .omitted)
         )
+        let pdf = NSMutableData()
         let renderer = ImageRenderer(content: page)
         renderer.render { _, draw in
             var mediaBox = CGRect(x: 0, y: 0, width: 595, height: 842)
-            guard let consumer = CGDataConsumer(url: url as CFURL),
+            guard let consumer = CGDataConsumer(data: pdf as CFMutableData),
                   let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil)
             else { return }
             context.beginPDFPage(nil)
@@ -28,6 +31,45 @@ enum EmergencyKit {
             context.endPDFPage()
             context.closePDF()
         }
+
+        do {
+            guard pdf.length > 0 else { throw CocoaError(.fileWriteUnknown) }
+            let fm = FileManager.default
+            let attributes: [FileAttributeKey: Any] = [.posixPermissions: 0o600]
+            guard fm.createFile(atPath: url.path, contents: pdf as Data, attributes: attributes)
+            else { throw CocoaError(.fileWriteUnknown) }
+            try fm.setAttributes(attributes, ofItemAtPath: url.path)
+            let size = try fm.attributesOfItem(atPath: url.path)[.size] as? Int ?? 0
+            guard size > 0 else { throw CocoaError(.fileWriteUnknown) }
+        } catch {
+            MacAlerts.info(
+                title: String(localized: "Emergency Kit Not Saved"),
+                message: String(localized: "Lockbox could not write the file. Choose another location and try again.")
+            )
+        }
+    }
+
+    // Heuristic: iCloud Drive, File Provider folders (Dropbox, OneDrive, Google Drive),
+    // and Desktop/Documents when iCloud syncs them.
+    private static func isSyncedLocation(_ url: URL) -> Bool {
+        let path = url.path
+        if path.contains("/Library/Mobile Documents/") || path.contains("/Library/CloudStorage/") {
+            return true
+        }
+        let folder = url.deletingLastPathComponent()
+        let values = try? folder.resourceValues(forKeys: [.isUbiquitousItemKey])
+        return values?.isUbiquitousItem == true
+    }
+
+    @MainActor
+    private static func confirmSyncedLocation() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Save the Emergency Kit to a synced folder?")
+        alert.informativeText = String(localized: "This folder looks like it syncs to the cloud. Anyone with access to that account could read your recovery key.")
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: String(localized: "Save Anyway"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        return MacAlerts.present(alert) == .alertFirstButtonReturn
     }
 }
 
