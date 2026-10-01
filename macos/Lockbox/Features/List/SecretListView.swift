@@ -129,7 +129,23 @@ struct SecretListView: View {
         if let hint = ExpiryHint(expiresAt: secret.expiresAt) {
             return (hint.text, hint.tint)
         }
-        return (DisplayDate.relative(secret.updatedAt), nil)
+        return (detail(secret) ?? DisplayDate.relative(secret.updatedAt), nil)
+    }
+
+    /// Describes what's inside using field names only; values never reach the list.
+    private func detail(_ secret: SecretSummary) -> String? {
+        let names = secret.fieldNames
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        switch secret.secretType {
+        case .sshKey:
+            return nil
+        case .envFile:
+            // A single field holds raw pasted text, so there's nothing to count.
+            return names.count > 1 ? String(localized: "\(names.count) variables") : nil
+        default:
+            return names.isEmpty ? nil : names.joined(separator: " · ")
+        }
     }
 
     private func row(_ secret: SecretSummary) -> some View {
@@ -309,16 +325,19 @@ private struct SecretRow: View {
     var body: some View {
         HStack(spacing: 9) {
             SecretTypeTile(type: secret.secretType, side: 28)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(secret.title)
                     .lineLimit(1)
-                Text(subtitle.text)
-                    .font(.caption)
-                    .foregroundStyle(EmphasisStyle(
-                        standard: subtitle.tint ?? Color.secondary,
-                        emphasized: Color.white.opacity(0.85)
-                    ))
-                    .lineLimit(1)
+                HStack(spacing: 5) {
+                    EnvBadge(environment: secret.environment)
+                    Text(subtitle.text)
+                        .font(.caption)
+                        .foregroundStyle(EmphasisStyle(
+                            standard: subtitle.tint ?? Color.secondary,
+                            emphasized: Color.white.opacity(0.85)
+                        ))
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: 4)
             if isFavorite {
@@ -329,9 +348,6 @@ private struct SecretRow: View {
                         emphasized: Color.white.opacity(0.9)
                     ))
             }
-            if secret.environment != .development {
-                EnvBadge(environment: secret.environment)
-            }
         }
         .padding(.vertical, 3)
     }
@@ -340,20 +356,26 @@ private struct SecretRow: View {
 private struct EnvBadge: View {
     let environment: Environment
 
+    // Dev is the default, so it stays quiet; staging and prod keep their colour.
+    private var tint: Color {
+        environment == .development ? Color.secondary : environment.tint
+    }
+
     var body: some View {
         Text(environment.label.uppercased())
             .font(.system(size: 8, weight: .bold))
             .foregroundStyle(EmphasisStyle(
-                standard: environment.tint,
+                standard: tint,
                 emphasized: Color.white
             ))
             .padding(.horizontal, 5)
             .padding(.vertical, 1.5)
             .background(
                 Capsule().fill(EmphasisStyle(
-                    standard: environment.tint.opacity(0.14),
+                    standard: tint.opacity(0.14),
                     emphasized: Color.clear
                 ))
             )
+            .fixedSize()
     }
 }

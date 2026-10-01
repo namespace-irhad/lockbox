@@ -128,6 +128,7 @@ struct SecretEditorView: View {
                 if usesTextEditor {
                     VStack(alignment: .leading, spacing: 16) {
                         EditorDetailRows(editor: editor)
+                            .id(library.selected?.id)
                         BodyEditorSection(
                             appState: appState,
                             editor: editor,
@@ -321,9 +322,10 @@ struct BodyEditorSection: View {
     }
 
     private var maskedBody: String {
-        editor.draft.body
+        let keepNames = editor.draft.secretType == .envFile
+        return editor.draft.body
             .split(separator: "\n", omittingEmptySubsequences: false)
-            .map { SecretMask.line(String($0)) }
+            .map { keepNames ? SecretMask.envLine(String($0)) : SecretMask.line(String($0)) }
             .joined(separator: "\n")
     }
 

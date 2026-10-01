@@ -438,7 +438,10 @@ impl VaultService {
             let binding = Binding::of_secret(&record);
             let title = decrypt_text(key, &record.encrypted_title, &binding.aad("title"))?;
             let project = decrypt_text(key, &record.encrypted_project, &binding.aad("project"))?;
+            let content = decrypt_text(key, &record.encrypted_content, &binding.aad("content"))?;
+            let fields = Zeroizing::new(decode_fields(&content)?);
             output.push(SecretSummary {
+                field_names: fields.iter().map(|field| field.name.clone()).collect(),
                 title: title.to_string(),
                 project: project.to_string(),
                 environment: Environment::try_from(record.environment)?,
@@ -983,6 +986,16 @@ mod tests {
             url: String::new(),
             expires_at: None,
         }
+    }
+
+    #[test]
+    fn summaries_carry_field_names_only() {
+        let (_dir, mut vault) = open_temp();
+        vault.create("super-secret-password").unwrap();
+        vault.save_secret(sample_draft()).unwrap();
+        let summary = &vault.list_secrets().unwrap()[0];
+        assert_eq!(summary.field_names, vec!["key".to_string()]);
+        assert!(!format!("{summary:?}").contains("sk_live_123"));
     }
 
     #[test]

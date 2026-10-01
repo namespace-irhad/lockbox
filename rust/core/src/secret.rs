@@ -101,6 +101,8 @@ pub struct SecretSummary {
     pub updated_at: String,
     pub deleted_at: Option<String>,
     pub archived_at: Option<String>,
+    /// Field names only, never values, so the list can describe a secret.
+    pub field_names: Vec<String>,
 }
 
 #[derive(Debug, Clone)]

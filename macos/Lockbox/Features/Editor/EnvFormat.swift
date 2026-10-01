@@ -95,7 +95,7 @@ enum EnvFormat {
         return fields.isEmpty ? nil : fields
     }
 
-    private static func isValidKey(_ key: String) -> Bool {
+    static func isValidKey(_ key: String) -> Bool {
         var scalars = key.unicodeScalars.makeIterator()
         guard let first = scalars.next() else { return false }
         let firstOk = first == "_"

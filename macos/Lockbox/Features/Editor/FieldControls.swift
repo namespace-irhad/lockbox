@@ -137,12 +137,13 @@ struct SecretFieldRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            AdornedField {
-                TextField("Name", text: $field.name)
-            } trailing: {
-                EmptyView()
-            }
-            .frame(width: FieldLayout.nameColumnWidth)
+            // Styled like the URL label so names read as labels and values stand out.
+            TextField("Name", text: $field.name)
+                .textFieldStyle(.plain)
+                .foregroundStyle(.secondary)
+                .padding(.leading, 8)
+                .padding(.vertical, 5)
+                .frame(width: FieldLayout.nameColumnWidth, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 4) {
                 AdornedField {
@@ -372,6 +373,14 @@ enum SecretMask {
         let trimmed = value.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return "" }
         return String(repeating: "•", count: min(max(trimmed.count, 6), 28))
+    }
+
+    /// Keeps the name of a `NAME=value` line visible and masks the value.
+    static func envLine(_ value: String) -> String {
+        guard let equals = value.firstIndex(of: "="),
+              EnvFormat.isValidKey(String(value[..<equals]))
+        else { return line(value) }
+        return value[...equals] + line(String(value[value.index(after: equals)...]))
     }
 }
 

@@ -352,7 +352,7 @@ final class CLIServer {
             guard let name = raw["name"] as? String, let value = raw["value"] as? String else {
                 return nil
             }
-            return SecretField(name: name, value: value, hidden: true)
+            return SecretField(name: name, value: value, hidden: raw["hidden"] as? Bool ?? true)
         }
         let draft = SecretDraft(
             id: nil,

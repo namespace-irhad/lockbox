@@ -34,6 +34,52 @@
         }
       }
     },
+    "%lld variables" : {
+      "localizations" : {
+        "bs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld varijabla"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld varijable"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld varijabli"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld variable"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld variables"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "1 hour" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -74,6 +120,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "5 minuta"
+          }
+        }
+      }
+    },
+    "Add URL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj URL"
           }
         }
       }

@@ -1222,10 +1222,11 @@ public struct SecretSummary: Equatable, Hashable {
     public let updatedAt: String
     public let deletedAt: String?
     public let archivedAt: String?
+    public let fieldNames: [String]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(id: String, title: String, project: String, environment: Environment, secretType: SecretType, expiresAt: String?, createdAt: String, updatedAt: String, deletedAt: String?, archivedAt: String?) {
+    public init(id: String, title: String, project: String, environment: Environment, secretType: SecretType, expiresAt: String?, createdAt: String, updatedAt: String, deletedAt: String?, archivedAt: String?, fieldNames: [String]) {
         self.id = id
         self.title = title
         self.project = project
@@ -1236,6 +1237,7 @@ public struct SecretSummary: Equatable, Hashable {
         self.updatedAt = updatedAt
         self.deletedAt = deletedAt
         self.archivedAt = archivedAt
+        self.fieldNames = fieldNames
     }
 
     
@@ -1263,7 +1265,8 @@ public struct FfiConverterTypeSecretSummary: FfiConverterRustBuffer {
                 createdAt: FfiConverterString.read(from: &buf), 
                 updatedAt: FfiConverterString.read(from: &buf), 
                 deletedAt: FfiConverterOptionString.read(from: &buf), 
-                archivedAt: FfiConverterOptionString.read(from: &buf)
+                archivedAt: FfiConverterOptionString.read(from: &buf), 
+                fieldNames: FfiConverterSequenceString.read(from: &buf)
         )
     }
 
@@ -1278,6 +1281,7 @@ public struct FfiConverterTypeSecretSummary: FfiConverterRustBuffer {
         FfiConverterString.write(value.updatedAt, into: &buf)
         FfiConverterOptionString.write(value.deletedAt, into: &buf)
         FfiConverterOptionString.write(value.archivedAt, into: &buf)
+        FfiConverterSequenceString.write(value.fieldNames, into: &buf)
     }
 }
 

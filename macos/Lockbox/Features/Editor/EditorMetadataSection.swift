@@ -79,20 +79,21 @@ struct EditorDetailRows: View {
     @ObservedObject var editor: EditorStore
     @State private var showingExpiryPicker = false
     @State private var pickedExpiry = Date()
+    @State private var addingURL = false
 
     var body: some View {
         HStack(spacing: 12) {
-            detailRow("URL") {
-                AdornedField {
-                    TextField("https://…", text: $editor.draft.url)
-                        .font(.system(.body, design: .monospaced))
-                } trailing: {
-                    if let target = openableURL {
-                        FieldIconButton(systemName: "arrow.up.right.square", help: "Open URL") {
-                            NSWorkspace.shared.open(target)
-                        }
-                    }
+            if addingURL || !editor.draft.url.isEmpty {
+                urlRow
+            } else {
+                Button {
+                    addingURL = true
+                } label: {
+                    Label("Add URL", systemImage: "link")
                 }
+                .buttonStyle(.borderless)
+                .padding(.leading, 8)
+                Spacer()
             }
             HStack(spacing: 8) {
                 Text("Expires")
@@ -100,6 +101,21 @@ struct EditorDetailRows: View {
                 expiryField
             }
             .fixedSize()
+        }
+    }
+
+    private var urlRow: some View {
+        detailRow("URL") {
+            AdornedField {
+                TextField("https://…", text: $editor.draft.url)
+                    .font(.system(.body, design: .monospaced))
+            } trailing: {
+                if let target = openableURL {
+                    FieldIconButton(systemName: "arrow.up.right.square", help: "Open URL") {
+                        NSWorkspace.shared.open(target)
+                    }
+                }
+            }
         }
     }
 

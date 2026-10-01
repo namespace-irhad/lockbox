@@ -150,6 +150,7 @@ pub struct SecretSummary {
     pub updated_at: String,
     pub deleted_at: Option<String>,
     pub archived_at: Option<String>,
+    pub field_names: Vec<String>,
 }
 
 impl From<CoreSummary> for SecretSummary {
@@ -165,6 +166,7 @@ impl From<CoreSummary> for SecretSummary {
             updated_at: value.updated_at,
             deleted_at: value.deleted_at,
             archived_at: value.archived_at,
+            field_names: value.field_names,
         }
     }
 }
