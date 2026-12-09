@@ -80,7 +80,7 @@ import Testing
         #expect(EnvFormat.encode([]) == "")
     }
 
-    @Test func sanitizeKeyBehavior() {
+    @Test func keysAreSanitizedIntoVariableNames() {
         #expect(EnvFormat.sanitizeKey("my key!") == "MY_KEY_")
         #expect(EnvFormat.sanitizeKey("9lives") == "_9LIVES")
         #expect(EnvFormat.sanitizeKey("a--b") == "A_B")

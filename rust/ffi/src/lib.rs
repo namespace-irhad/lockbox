@@ -194,7 +194,6 @@ pub fn generated_password_entropy_bits(
     lockbox_crypto::generated_password_entropy_bits(length, upper, digits, symbols)
 }
 
-/// Checks that `path` is a vault this version can open, without changing anything on disk.
 #[uniffi::export]
 pub fn validate_backup(path: String) -> Result<(), VaultError> {
     Ok(VaultService::validate_backup(path)?)

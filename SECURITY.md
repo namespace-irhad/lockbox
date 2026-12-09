@@ -4,7 +4,7 @@
 
 Please do not open a public issue for a security problem.
 
-Report it privately through GitHub: open the [Security tab](https://github.com/IrhadFejzic/lockbox/security/advisories/new) of this repository and choose "Report a vulnerability". Say what you found, how to reproduce it, and which commit you tested.
+Report it privately through GitHub: open the [Security tab](https://github.com/namespace-irhad/lockbox/security/advisories/new) of this repository and choose "Report a vulnerability". Say what you found, how to reproduce it, and which commit you tested.
 
 This is a one-person project. I try to reply within a week. If you want credit, I will name you in the release notes once a fix is out.
 

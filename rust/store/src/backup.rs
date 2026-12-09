@@ -1,4 +1,4 @@
-use crate::permissions::create_owner_only_file;
+use crate::permissions::{create_owner_only_file, restrict_permissions, OWNER_ONLY_FILE};
 use crate::schema::{has_vault_meta_table, user_version, SCHEMA_VERSION};
 use crate::vault_meta::read_vault_meta;
 use crate::{Store, StoreError, StoreResult, VaultMetaRecord};
@@ -36,6 +36,8 @@ impl Store {
     pub fn backup_to(&self, destination: &Path) -> StoreResult<()> {
         create_owner_only_file(destination)?;
         let mut target = Connection::open(destination)?;
+        restrict_permissions(destination, OWNER_ONLY_FILE)?;
+        target.pragma_update(None, "secure_delete", "ON")?;
         let backup = Backup::new(&self.conn, &mut target)?;
         backup.run_to_completion(64, Duration::from_millis(50), None)?;
         drop(backup);
@@ -66,6 +68,8 @@ mod tests {
     use crate::test_support::{open_temp_store, test_secret};
     use crate::Store;
     use rusqlite::Connection;
+    use std::fs::Permissions;
+    use std::os::unix::fs::PermissionsExt;
 
     #[test]
     fn probe_reads_backup_without_side_effects() {
@@ -117,6 +121,30 @@ mod tests {
         assert_eq!(meta.wrapped_vault_key_recovery, Some(vec![9; 48]));
         assert_eq!(meta.wrapped_vault_key_device, None);
         assert!(store.vault_flags().unwrap().has_device_key);
+    }
+
+    #[test]
+    fn backup_file_does_not_keep_the_device_wrap_bytes() {
+        let (dir, store) = open_temp_store();
+        let device_wrap: Vec<u8> = (0..1000).map(|i| (i % 251) as u8).collect();
+        store.set_device_wrap(Some(&device_wrap), "t1").unwrap();
+        let backup = dir.path().join("backup.db");
+        store.backup_to(&backup).unwrap();
+
+        let bytes = std::fs::read(&backup).unwrap();
+        assert!(!bytes.windows(8).any(|window| window == &device_wrap[..8]));
+    }
+
+    #[test]
+    fn backup_restricts_an_existing_destination_to_its_owner() {
+        let (dir, store) = open_temp_store();
+        let backup = dir.path().join("backup.db");
+        std::fs::write(&backup, []).unwrap();
+        std::fs::set_permissions(&backup, Permissions::from_mode(0o644)).unwrap();
+        store.backup_to(&backup).unwrap();
+
+        let mode = std::fs::metadata(&backup).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
     }
 
     #[test]

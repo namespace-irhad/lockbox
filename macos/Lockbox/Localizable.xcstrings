@@ -1,6 +1,206 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Discard changes to “%@”?" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odbaciti izmjene u „%@“?"
+          }
+        }
+      }
+    },
+    "Your edits will be lost." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izmjene će biti izgubljene."
+          }
+        }
+      }
+    },
+    "Create one with ⌘N, or paste a .env file into a new secret." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreiraj novu sa ⌘N ili zalijepi .env fajl u novu tajnu."
+          }
+        }
+      }
+    },
+    "Set Up Command Line…" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postavi komandnu liniju…"
+          }
+        }
+      }
+    },
+    "Command-Line Guide" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vodič za komandnu liniju"
+          }
+        }
+      }
+    },
+    "Move Field Up" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pomjeri polje gore"
+          }
+        }
+      }
+    },
+    "Move Field Down" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pomjeri polje dolje"
+          }
+        }
+      }
+    },
+    "Lock the vault first to restore from a backup." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Za vraćanje iz sigurnosne kopije prvo zaključaj trezor."
+          }
+        }
+      }
+    },
+    "Lockbox could not finish that. (%@)" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lockbox nije mogao to završiti. (%@)"
+          }
+        }
+      }
+    },
+    "Lockbox could not write the backup. Choose another location and try again." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lockbox nije mogao upisati sigurnosnu kopiju. Odaberi drugu lokaciju i pokušaj ponovo."
+          }
+        }
+      }
+    },
+    "Collapsed" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skupljeno"
+          }
+        }
+      }
+    },
+    "Expanded" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prošireno"
+          }
+        }
+      }
+    },
+    "Paste .env" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zalijepi .env"
+          }
+        }
+      }
+    },
+    "One KEY=value per line. Matching fields are updated, new ones are added, and fields left out are removed." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jedan KEY=vrijednost po liniji. Polja koja se podudaraju se ažuriraju, nova se dodaju, a izostavljena se uklanjaju."
+          }
+        }
+      }
+    },
+    "Replace Fields" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamijeni polja"
+          }
+        }
+      }
+    },
+    "Hide Sidebar" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sakrij bočnu traku"
+          }
+        }
+      }
+    },
+    "Unlock Vault" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otključaj trezor"
+          }
+        }
+      }
+    },
+    "Close Window" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatvori prozor"
+          }
+        }
+      }
+    },
+    "Favorite" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omiljeno"
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Očisti"
+          }
+        }
+      }
+    },
     "%@ copy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -111,13 +311,13 @@
         }
       }
     },
-    "Could not link lockbox into /usr/local/bin. %@" : {
+    "Could not link lockbox into %@. %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Link na lockbox u /usr/local/bin nije napravljen. %@"
+            "value" : "Link na lockbox u %1$@ nije napravljen. %2$@"
           }
         }
       }
@@ -342,7 +542,7 @@
         }
       }
     },
-    "API key" : {
+    "API Key" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
@@ -353,7 +553,7 @@
         }
       }
     },
-    "API keys" : {
+    "API Keys" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
@@ -364,13 +564,13 @@
         }
       }
     },
-    "About %lld bits of entropy" : {
+    "About %lld bits" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otprilike %lld bita entropije"
+            "value" : "Otprilike %lld bita"
           }
         }
       }
@@ -458,7 +658,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sigurnosna kopija nije uspjela"
+            "value" : "Izrada sigurnosne kopije nije uspjela"
           }
         }
       }
@@ -726,42 +926,32 @@
         }
       }
     },
-    "Hidden" : {
+    "%@, hidden" : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skriveno"
+            "value" : "%@, skriveno"
           }
         }
       }
     },
-    "Add Folder…" : {
+    "The vault is already open in another copy of Lockbox. Quit that one and try again." : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dodaj folder…"
+            "value" : "Trezor je već otvoren u drugoj kopiji Lockboxa. Zatvori je i pokušaj ponovo."
           }
         }
       }
     },
-    "The vault is open in another Lockbox process." : {
+    "This vault was made by a different version of Lockbox. Update Lockbox to open it." : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trezor je već otvoren u drugom Lockbox procesu."
-          }
-        }
-      }
-    },
-    "This vault was made by a different version of Lockbox and can't be opened." : {
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ovaj trezor je napravljen drugom verzijom Lockboxa i ne može se otvoriti."
+            "value" : "Ovaj trezor je napravljen drugom verzijom Lockboxa. Ažuriraj Lockbox da ga otvoriš."
           }
         }
       }
@@ -781,7 +971,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nesačuvane izmjene nisu se mogle sačuvati i odbačene su."
+            "value" : "Nesačuvane izmjene nije bilo moguće zadržati, pa su odbačene."
           }
         }
       }
@@ -907,18 +1097,18 @@
         }
       }
     },
-    "Enter the recovery key you saved when you set up the vault. You'll pick a new master password right after." : {
+    "Enter the recovery key you saved when you set up the vault. You’ll pick a new master password right after." : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unesi ključ za oporavak koji si sačuvao pri postavljanju trezora. Odmah nakon toga biraš novu glavnu lozinku."
+            "value" : "Unesi ključ za oporavak sačuvan pri postavljanju trezora. Odmah nakon toga biraš novu glavnu lozinku."
           }
         }
       }
     },
-    "Env file" : {
+    "Env File" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
@@ -929,7 +1119,7 @@
         }
       }
     },
-    "Env files" : {
+    "Env Files" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
@@ -1006,17 +1196,6 @@
         }
       }
     },
-    "Find" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pronađi"
-          }
-        }
-      }
-    },
     "Folder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1039,13 +1218,13 @@
         }
       }
     },
-    "Generate" : {
+    "Replace Key" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Generiši"
+            "value" : "Zamijeni ključ"
           }
         }
       }
@@ -1089,7 +1268,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Daj tajni naziv prije spremanja."
+            "value" : "Daj tajni naziv prije nego što je sačuvaš."
           }
         }
       }
@@ -1105,35 +1284,35 @@
         }
       }
     },
-    "Hidden by default" : {
+    "Hidden by Default" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skriveno po zadanom"
+            "value" : "Podrazumijevano skriveno"
           }
         }
       }
     },
-    "Hide" : {
+    "Hide %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sakrij"
+            "value" : "Sakrij %@"
           }
         }
       }
     },
-    "I've stored this recovery key somewhere safe" : {
+    "I’ve stored this recovery key somewhere safe" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pohranio/la sam ovaj ključ na sigurno mjesto"
+            "value" : "Ključ za oporavak je pohranjen na sigurnom mjestu"
           }
         }
       }
@@ -1298,7 +1477,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Premjesti “%@” u:"
+            "value" : "Premjesti „%@“ u:"
           }
         }
       }
@@ -1408,7 +1587,7 @@
         }
       }
     },
-    "New From Template" : {
+    "New from Template" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
@@ -1447,7 +1626,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nova tajna “%@”"
+            "value" : "Nova tajna „%@“"
           }
         }
       }
@@ -1474,24 +1653,24 @@
         }
       }
     },
-    "No results" : {
+    "Nothing yet" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nema rezultata"
+            "value" : "Još ništa"
           }
         }
       }
     },
-    "No secrets" : {
+    "No secrets yet" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nema tajni"
+            "value" : "Još nema tajni"
           }
         }
       }
@@ -1562,13 +1741,13 @@
         }
       }
     },
-    "Paste a .env file, key, or any text…" : {
+    "KEY=value lines, or a single value…" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zalijepi .env fajl, ključ ili bilo koji tekst…"
+            "value" : "Linije KEY=vrijednost ili jedna vrijednost…"
           }
         }
       }
@@ -1623,7 +1802,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ime pod kojim se ovo polje izvozi kao varijabla okruženja"
+            "value" : "Naziv pod kojim se ovo polje izvozi kao varijabla okruženja"
           }
         }
       }
@@ -1678,7 +1857,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otisak"
+            "value" : "Otisak ključa"
           }
         }
       }
@@ -1788,7 +1967,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dovedi sve naprijed"
+            "value" : "Sve u prvi plan"
           }
         }
       }
@@ -1815,13 +1994,13 @@
         }
       }
     },
-    "Pick a master password. It is never stored." : {
+    "Pick a master password. Lockbox never stores it and cannot reset it." : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Odaberi glavnu lozinku. Nikada se ne pohranjuje."
+            "value" : "Odaberi glavnu lozinku. Lockbox je nikad ne pohranjuje i ne može je resetovati."
           }
         }
       }
@@ -1909,7 +2088,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Regeneriši ključ za oporavak…"
+            "value" : "Ponovo generiši ključ za oporavak…"
           }
         }
       }
@@ -1942,7 +2121,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preimenuj “%@”"
+            "value" : "Preimenuj „%@“"
           }
         }
       }
@@ -1991,12 +2170,12 @@
         }
       }
     },
-    "Restoring keeps the current version in history. The last %lld versions are kept." : {
+    "Restoring keeps the current version in history. Lockbox keeps the first version and the newest %lld." : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vraćanje čuva trenutnu verziju u historiji. Čuva se posljednjih %lld verzija."
+            "value" : "Vraćanje čuva trenutnu verziju u historiji. Lockbox čuva prvu verziju i %lld najnovijih."
           }
         }
       }
@@ -2023,7 +2202,7 @@
         }
       }
     },
-    "SSH key" : {
+    "SSH Key" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
@@ -2034,7 +2213,7 @@
         }
       }
     },
-    "SSH keys" : {
+    "SSH Keys" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
@@ -2062,7 +2241,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sačuvati izmjene u “%@”?"
+            "value" : "Sačuvati izmjene u „%@“?"
           }
         }
       }
@@ -2084,12 +2263,12 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tajne iz ovog foldera preći će pod novo ime."
+            "value" : "Tajne iz ovog foldera preći će pod novi naziv."
           }
         }
       }
     },
-    "Secure item" : {
+    "Secure Item" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
@@ -2100,7 +2279,7 @@
         }
       }
     },
-    "Secure items" : {
+    "Secure Items" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
@@ -2188,13 +2367,13 @@
         }
       }
     },
-    "Show" : {
+    "Show %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prikaži"
+            "value" : "Prikaži %@"
           }
         }
       }
@@ -2265,7 +2444,7 @@
         }
       }
     },
-    "That secret is gone." : {
+    "That secret no longer exists." : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
@@ -2282,7 +2461,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Šifrirana sigurnosna kopija otključava se trenutnom glavnom lozinkom ili ključem za oporavak. Pohrani je na drugi disk ili drive."
+            "value" : "Šifrirana sigurnosna kopija otključava se trenutnom glavnom lozinkom ili ključem za oporavak. Pohrani je na drugi disk."
           }
         }
       }
@@ -2326,7 +2505,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ova tajna je promijenjena negdje drugo. Spremanje će prepisati te promjene."
+            "value" : "Ova tajna je izmijenjena na drugom mjestu. Ako je sačuvaš, prepisat ćeš te izmjene."
           }
         }
       }
@@ -2342,13 +2521,13 @@
         }
       }
     },
-    "Toggle Sidebar" : {
+    "Show Sidebar" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prikaži/sakrij bočnu traku"
+            "value" : "Prikaži bočnu traku"
           }
         }
       }
@@ -2375,13 +2554,13 @@
         }
       }
     },
-    "Touch ID could not be enabled." : {
+    "Touch ID could not be turned on. Check Touch ID in System Settings and try again." : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Touch ID nije moguće omogućiti."
+            "value" : "Touch ID nije moguće uključiti. Provjeri Touch ID u System Settings i pokušaj ponovo."
           }
         }
       }
@@ -2474,13 +2653,13 @@
         }
       }
     },
-    "Unlock Lockbox" : {
+    "Unlock Vault…" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otključaj Lockbox"
+            "value" : "Otključaj trezor…"
           }
         }
       }
@@ -2595,13 +2774,13 @@
         }
       }
     },
-    "Vault data failed integrity checks." : {
+    "The vault file is damaged or was changed outside Lockbox. Restore it from a backup." : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Podaci trezora nisu prošli provjeru integriteta."
+            "value" : "Fajl trezora je oštećen ili je izmijenjen izvan Lockboxa. Vrati ga iz sigurnosne kopije."
           }
         }
       }
@@ -2667,7 +2846,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otključao/la si ključem za oporavak, pa je potrebna nova glavna lozinka. Izdaje se i novi ključ za oporavak."
+            "value" : "Trezor je otključan ključem za oporavak, pa je potrebna nova glavna lozinka. Izdaje se i novi ključ za oporavak."
           }
         }
       }
@@ -2722,7 +2901,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vaše izmjene na “%@” su sačuvane."
+            "value" : "Tvoje izmjene u „%@“ su sačuvane."
           }
         }
       }
@@ -2805,7 +2984,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ kopirano"
+            "value" : "Kopirano: %@"
           }
         }
       }
@@ -3011,7 +3190,7 @@
         }
       }
     },
-    "This permanently deletes %lld secret(s). This cannot be undone." : {
+    "This permanently deletes %lld secrets. This cannot be undone." : {
       "localizations" : {
         "bs" : {
           "variations" : {
@@ -3036,6 +3215,24 @@
               }
             }
           }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This permanently deletes %lld secret. This cannot be undone."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This permanently deletes %lld secrets. This cannot be undone."
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -3044,7 +3241,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trajno izbrisati “%@”?"
+            "value" : "Trajno izbrisati „%@“?"
           }
         }
       }
@@ -3180,7 +3377,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ranije verzije se pojavljuju ovdje nakon što sačuvate izmjene."
+            "value" : "Ranije verzije se pojavljuju ovdje nakon što sačuvaš izmjene."
           }
         }
       }
@@ -3451,7 +3648,7 @@
         }
       }
     },
-    "Add API key" : {
+    "Add API Key" : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
@@ -3461,7 +3658,7 @@
         }
       }
     },
-    "Add token" : {
+    "Add Token" : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
@@ -3471,7 +3668,7 @@
         }
       }
     },
-    "Add SSH key" : {
+    "Add SSH Key" : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
@@ -3481,7 +3678,7 @@
         }
       }
     },
-    "Add env file" : {
+    "Add Env File" : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
@@ -3491,7 +3688,7 @@
         }
       }
     },
-    "Add secure item" : {
+    "Add Secure Item" : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
@@ -3506,7 +3703,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nema rezultata za “%@”"
+            "value" : "Nema rezultata za „%@“"
           }
         }
       }
@@ -3656,7 +3853,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ukucajte ga ili skenirajte kod kamerom."
+            "value" : "Ukucaj ga ili skeniraj kod kamerom."
           }
         }
       }
@@ -3686,7 +3883,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Datoteka trezora"
+            "value" : "Fajl trezora"
           }
         }
       }
@@ -3746,7 +3943,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ovo je jedini povratak ako zaboravite glavnu lozinku. Prikazuje se samo jednom, zato je sačuvajte na sigurnom, izvan ovog Maca."
+            "value" : "Ovo je jedini način da se vratiš u trezor ako zaboraviš glavnu lozinku. Prikazuje se samo jednom, zato ga sačuvaj na sigurnom, izvan ovog Maca."
           }
         }
       }
@@ -3756,7 +3953,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ako zaboravite glavnu lozinku, ovaj ključ za oporavak je jedini povratak u vaš trezor. Odštampajte ovu stranicu i čuvajte je na sigurnom. Ladica pored vašeg Maca se ne računa."
+            "value" : "Ako zaboraviš glavnu lozinku, ovaj ključ za oporavak je jedini način da se vratiš u trezor. Odštampaj ovu stranicu i čuvaj je na sigurnom. Ladica pored Maca se ne računa."
           }
         }
       }
@@ -3766,7 +3963,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ovdje možete zapisati glavnu lozinku za potpun komplet. Svako ko drži ovu stranicu tada može otvoriti vaš trezor, zato je čuvajte u skladu s tim."
+            "value" : "Ovdje možeš zapisati glavnu lozinku da komplet bude potpun. Tada svako ko ima ovu stranicu može otvoriti tvoj trezor, pa je čuvaj u skladu s tim."
           }
         }
       }
@@ -3776,7 +3973,7 @@
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sef u banci, kućni sef ili uz dokumente poput pasoša. Kopiju možete dati i nekome kome vjerujete. Lockbox čuva vaš trezor samo na ovom Macu i ne postoji kompanija koja ga može oporaviti umjesto vas."
+            "value" : "Sef u banci, kućni sef ili uz dokumente poput pasoša. Kopiju možeš dati i nekome kome vjeruješ. Lockbox čuva tvoj trezor samo na ovom Macu i nijedna kompanija ga ne može oporaviti umjesto tebe."
           }
         }
       }
@@ -3841,12 +4038,12 @@
         }
       }
     },
-    "Links lockbox into /usr/local/bin. macOS asks for an administrator password if that folder needs one." : {
+    "Links lockbox into %@. macOS asks for an administrator password if that folder needs one." : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pravi link na lockbox u /usr/local/bin. macOS traži administratorsku lozinku ako je taj folder zahtijeva."
+            "value" : "Pravi link na lockbox u %@. macOS traži administratorsku lozinku ako je taj folder zahtijeva."
           }
         }
       }
@@ -3911,12 +4108,12 @@
         }
       }
     },
-    "Nothing read from the command line yet" : {
+    "Command line: on, nothing approved yet" : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Još ništa nije pročitano iz komandne linije"
+            "value" : "Komandna linija: uključena, još ništa nije odobreno"
           }
         }
       }

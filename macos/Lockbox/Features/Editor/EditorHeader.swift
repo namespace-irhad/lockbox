@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct EditorHeader: View {
-    private static let minimumTitleWidth: CGFloat = 180
+    private static let minimumTitleWidth: CGFloat = 220
 
     let appState: AppState
     @ObservedObject var editor: EditorStore
@@ -29,6 +29,7 @@ struct EditorHeader: View {
             TextField("Name", text: Binding(get: { editor.draft.title }, set: editor.setTitle))
                 .textFieldStyle(.plain)
                 .font(.title2.weight(.semibold))
+                .truncationMode(.tail)
                 .focused(titleFocus)
                 .disabled(isTrashed)
                 .onKeyPress(.tab) {

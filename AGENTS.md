@@ -10,7 +10,7 @@ rust/store    SQLite storage
 rust/core     vault logic
 rust/ffi      UniFFI bindings for Swift
 rust/cli      the lockbox command
-macos/Lockbox       the app (App, Shell, Features, Common, Support)
+macos/Lockbox       the app (App, Shell, Features, Model, Common, Support)
 macos/LockboxTests  app tests (Swift Testing)
 scripts/      build-core.sh, run_macos.sh, release.sh, icon.py
 ```

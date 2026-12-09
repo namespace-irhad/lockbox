@@ -10,7 +10,7 @@ final class WorkspaceSplitController: NSSplitViewController {
                 rootView: SidebarView(appState: appState, library: appState.library)
             )
         )
-        sidebar.minimumThickness = 160
+        sidebar.minimumThickness = 184
         sidebar.maximumThickness = 240
         sidebar.holdingPriority = .defaultHigh
 

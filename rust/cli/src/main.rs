@@ -13,7 +13,8 @@ mod test_support;
 use client::{command, request, MALFORMED};
 use flags::{Parsed, Spec};
 use serde_json::{json, Value};
-use std::io::{IsTerminal, Read};
+use std::fmt::Display;
+use std::io::{ErrorKind, IsTerminal, Read, Write};
 use std::process::ExitCode;
 use terminal::printable;
 
@@ -62,6 +63,11 @@ Exit codes:
   1  error
   2  wrong usage
   3  Lockbox is not running, command-line access is off, or the vault is locked";
+
+const SET_NEEDS_A_VALUE: &str =
+    "pipe the value on stdin, for example: pbpaste | lockbox set name field";
+const CREATE_GOT_NOTHING: &str =
+    "nothing arrived on stdin. Pipe the value, for example: pbpaste | lockbox create name";
 
 const EXIT_ERROR: u8 = 1;
 const EXIT_USAGE: u8 = 2;
@@ -133,14 +139,8 @@ impl CliError {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
-        Some("--help" | "-h") => {
-            println!("{USAGE}");
-            Ok(())
-        }
-        Some("--version") => {
-            println!("lockbox {}", env!("CARGO_PKG_VERSION"));
-            Ok(())
-        }
+        Some("--help" | "-h") => print_lines([USAGE]),
+        Some("--version") => print_lines([concat!("lockbox ", env!("CARGO_PKG_VERSION"))]),
         Some("list") => list(&args[1..]),
         Some("fields") => fields(&args[1..]),
         Some("get") => get(&args[1..]),
@@ -185,24 +185,37 @@ fn list(args: &[String]) -> Result<(), CliError> {
     let response = request(&json!({"cmd": command::LIST}))?;
     let secrets = response["secrets"].as_array().ok_or(MALFORMED)?;
     if as_json {
-        println!("{:#}", response["secrets"]);
+        print_lines([format!("{:#}", response["secrets"])])
     } else {
-        print_rows(secrets, &["title", "type", "folder", "environment"]);
+        print_rows(secrets, &["title", "type", "folder", "environment"])
     }
-    Ok(())
 }
 
 fn fields(args: &[String]) -> Result<(), CliError> {
     let response = request(&named(command::FIELDS, args)?)?;
     let fields = response["fields"].as_array().ok_or(MALFORMED)?;
-    print_rows(fields, &["name", "variable"]);
-    Ok(())
+    print_rows(fields, &["name", "variable"])
 }
 
-fn print_rows(rows: &[Value], columns: &[&str]) {
-    for row in rows {
-        println!("{}", tab_separated(row, columns));
+fn print_rows(rows: &[Value], columns: &[&str]) -> Result<(), CliError> {
+    print_lines(rows.iter().map(|row| tab_separated(row, columns)))
+}
+
+fn print_lines<T: Display>(lines: impl IntoIterator<Item = T>) -> Result<(), CliError> {
+    write_lines(std::io::stdout().lock(), lines)
+}
+
+fn write_lines<T: Display>(
+    mut output: impl Write,
+    lines: impl IntoIterator<Item = T>,
+) -> Result<(), CliError> {
+    for line in lines {
+        match writeln!(output, "{line}") {
+            Err(error) if error.kind() == ErrorKind::BrokenPipe => return Ok(()),
+            written => written.map_err(|error| error.to_string())?,
+        }
     }
+    Ok(())
 }
 
 fn tab_separated(row: &Value, columns: &[&str]) -> String {
@@ -229,14 +242,13 @@ fn totp(args: &[String]) -> Result<(), CliError> {
 
 fn print_value(payload: &Value) -> Result<(), CliError> {
     let response = request(payload)?;
-    println!("{}", response["value"].as_str().ok_or(MALFORMED)?);
-    Ok(())
+    print_lines([response["value"].as_str().ok_or(MALFORMED)?])
 }
 
 fn create(args: &[String]) -> Result<(), CliError> {
     let mut payload = payload(command::CREATE, &["title"], &flags::parse(args, &CREATE)?);
     if !std::io::stdin().is_terminal() {
-        payload["content"] = json!(read_stdin()?);
+        payload["content"] = json!(piped_value(std::io::stdin(), CREATE_GOT_NOTHING)?);
     }
     eprintln!("created {}", changed_title(&request(&payload)?));
     Ok(())
@@ -249,11 +261,9 @@ fn set(args: &[String]) -> Result<(), CliError> {
         &flags::parse(args, &SET)?,
     );
     if std::io::stdin().is_terminal() {
-        return Err(
-            "pipe the value on stdin, for example: pbpaste | lockbox set name field".into(),
-        );
+        return Err(SET_NEEDS_A_VALUE.into());
     }
-    payload["value"] = json!(read_stdin()?);
+    payload["value"] = json!(piped_value(std::io::stdin(), SET_NEEDS_A_VALUE)?);
     eprintln!("updated {}", changed_title(&request(&payload)?));
     Ok(())
 }
@@ -268,19 +278,76 @@ fn changed_title(response: &Value) -> String {
     printable(response["value"].as_str().unwrap_or_default())
 }
 
-fn read_stdin() -> Result<String, String> {
+fn piped_value(mut source: impl Read, when_empty: &str) -> Result<String, CliError> {
     let mut input = String::new();
-    std::io::stdin()
+    source
         .read_to_string(&mut input)
         .map_err(|error| error.to_string())?;
-    Ok(input.trim_end_matches('\n').to_string())
+    let value = input.trim_end_matches('\n');
+    if value.is_empty() {
+        return Err(when_empty.into());
+    }
+    Ok(value.to_string())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{flags, named, payload, tab_separated, CliError, CREATE, GET, LIST, SET, USAGE};
+    use super::{
+        flags, named, payload, piped_value, tab_separated, write_lines, CliError, CREATE, GET,
+        LIST, SET, SET_NEEDS_A_VALUE, USAGE,
+    };
     use crate::test_support::words;
     use serde_json::json;
+    use std::io::{self, ErrorKind, Write};
+
+    struct ClosedPipe {
+        writes: usize,
+        failure: ErrorKind,
+    }
+
+    impl Write for ClosedPipe {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            self.writes += 1;
+            Err(self.failure.into())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn an_empty_value_on_stdin_is_refused() {
+        for input in ["", "\n", "\n\n"] {
+            assert!(matches!(
+                piped_value(input.as_bytes(), SET_NEEDS_A_VALUE),
+                Err(CliError::Message(message)) if message == SET_NEEDS_A_VALUE
+            ));
+        }
+        assert_eq!(
+            piped_value(" a\nb\n\n".as_bytes(), SET_NEEDS_A_VALUE).unwrap(),
+            " a\nb"
+        );
+    }
+
+    #[test]
+    fn a_closed_pipe_ends_the_output_without_an_error() {
+        let mut pipe = ClosedPipe {
+            writes: 0,
+            failure: ErrorKind::BrokenPipe,
+        };
+        assert!(write_lines(&mut pipe, ["a", "b"]).is_ok());
+        assert_eq!(pipe.writes, 1);
+
+        let mut disk = ClosedPipe {
+            writes: 0,
+            failure: ErrorKind::StorageFull,
+        };
+        assert!(matches!(
+            write_lines(&mut disk, ["a"]),
+            Err(CliError::Message(_))
+        ));
+    }
 
     #[test]
     fn exit_codes_are_distinct() {

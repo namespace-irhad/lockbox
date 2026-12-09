@@ -112,7 +112,7 @@ lockbox create myapp --type env-file < .env
 
 Creates a secret and stores stdin as its value. The value goes into the type's first field: `key` for `api-key` and `ssh-key`, `token` for `token`, `content` for `env-file`, `secret` for `secure-item`. Trailing newlines are dropped. An env-file is stored as its raw text.
 
-Without `--type` the secret is a `secure-item`. Without `--env` it is `dev`. Without `--folder` it goes into the app's default folder, Personal. If nothing is piped in, the secret is created with an empty field.
+Without `--type` the secret is a `secure-item`. Without `--env` it is `dev`. Without `--folder` it goes into the app's default folder, Personal. Run on a terminal with nothing piped in, it creates the secret with an empty field. If stdin is a pipe or a file and it is empty, `create` fails and creates nothing.
 
 Types: `api-key`, `token`, `ssh-key`, `env-file`, `secure-item`. Environments: `dev`, `staging`, `prod`.
 
@@ -122,7 +122,7 @@ Types: `api-key`, `token`, `ssh-key`, `env-file`, `secure-item`. Environments: `
 pbpaste | lockbox set stripe secret_key
 ```
 
-Sets one field to the value on stdin. Field names ignore case. If the secret has no field with that name, a new hidden field is added.
+Sets one field to the value on stdin. Field names ignore case. If the secret has no field with that name, a new hidden field is added. An empty value is refused, so a command that fails before `lockbox set` in a pipeline cannot blank the field.
 
 `set` needs the exact title. Each change adds a version to the secret's history. See [History and set](#history-and-set).
 
@@ -201,7 +201,7 @@ using [lockbox:KEY]
 
 - Both stdout and stderr are masked as the output arrives. Prompts and progress bars that do not end in a newline show up right away.
 - When the end of the output so far could be the start of a value, `lockbox` holds those few bytes back until more output arrives or 100 milliseconds pass. A value that the command prints in two parts more than 100 milliseconds apart is not masked.
-- Values shorter than 6 characters are not masked. They would match too much ordinary output.
+- Values shorter than 6 bytes are not masked. They would match too much ordinary output.
 - A value with several lines, such as a private key, is masked line by line.
 - The command's stdin is passed through untouched. Its exit code is passed on, and a command killed by a signal gives 128 plus the signal number.
 - SIGTERM and SIGHUP sent to `lockbox` are forwarded to the command. So are SIGINT and SIGQUIT, unless `lockbox` runs in the foreground of a terminal. There Ctrl-C already reaches the command directly.
@@ -264,7 +264,8 @@ Messages you may see with exit code 1:
 | `these lines in the .lockbox file cannot be resolved: ...` | A line names a secret or field that does not exist, or needs `--env` |
 | `the input is too large, the limit is about 1 MiB` | The value piped to `create` or `set` is too big. The limit is about 1 MiB |
 | `refusing to print a secret to the terminal. Pipe the output or pass --reveal` | `get` on a terminal without `--reveal` |
-| `pipe the value on stdin, for example: pbpaste \| lockbox set name field` | `set` was run on a terminal with nothing piped in |
+| `pipe the value on stdin, for example: pbpaste \| lockbox set name field` | `set` was run on a terminal with nothing piped in, or the value on stdin was empty |
+| `nothing arrived on stdin. Pipe the value, for example: pbpaste \| lockbox create name` | `create` was given an empty pipe or file on stdin |
 | `failed to run <cmd>: ...` | `run` could not start the command, for example because it is not on your `PATH` |
 | `the Lockbox socket belongs to another user` | Something other than your Lockbox app is listening where the app should be. Nothing was sent to it |
 

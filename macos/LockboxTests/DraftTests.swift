@@ -44,7 +44,7 @@ import Testing
         #expect(reloaded.fields[1].id != first.fields[1].id)
     }
 
-    @Test func isDirtyChecks() {
+    @Test func anyEditMakesTheDraftDirty() {
         let secret = makeSecret()
         var draft = Draft.from(secret)
         #expect(draft.isDirty(against: nil) == false)
@@ -62,7 +62,7 @@ import Testing
         #expect(hiddenEdit.isDirty(against: secret) == true)
     }
 
-    @Test func toSecretDraftRoundTrip() {
+    @Test func untouchedDraftSavesBackTheSameSecret() {
         let secret = makeSecret()
         let draft = Draft.from(secret)
         let out = draft.toSecretDraft(id: secret.id)
@@ -74,7 +74,7 @@ import Testing
         #expect(draft.toSecretDraft(id: nil).id == nil)
     }
 
-    @Test func bodySingleField() {
+    @Test func bodyOfOneFieldIsItsValue() {
         var draft = Draft(fields: [EditorField(name: "content", value: "hello", hidden: true)])
         #expect(draft.body == "hello")
         draft.body = "line1\nline2"
@@ -118,7 +118,7 @@ import Testing
         #expect(named.title == "Stripe")
     }
 
-    @Test func bodyHidden() {
+    @Test func hidingTheBodyHidesEveryField() {
         var empty = Draft()
         #expect(empty.bodyHidden == true)
         empty.bodyHidden = false
@@ -297,9 +297,10 @@ import Testing
         #expect(envFile.fields == fields)
     }
 
-    @Test func exportedNameShowsOnlyWhenItDiffersFromTheFieldName() {
+    @Test func exportedNameShowsOnlyWhenItDiffersByMoreThanCase() {
         #expect(EditorField(name: "publishable key", value: "", hidden: false).exportedNameIfDifferent == "PUBLISHABLE_KEY")
         #expect(EditorField(name: "OPENAI_API_KEY", value: "", hidden: true).exportedNameIfDifferent == nil)
+        #expect(EditorField(name: "password", value: "", hidden: true).exportedNameIfDifferent == nil)
         #expect(EditorField(name: " ", value: "", hidden: true).exportedNameIfDifferent == nil)
     }
 

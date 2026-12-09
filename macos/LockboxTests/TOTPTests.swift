@@ -19,7 +19,7 @@ import Testing
         #expect(TOTP.code(eightDigits, at: Date(timeIntervalSince1970: 59)) == "94287082")
     }
 
-    @Test func secondsRemaining() {
+    @Test func countdownRestartsEveryPeriod() {
         let config = TOTPConfig(secret: rfc6238Secret)
         #expect(TOTP.secondsRemaining(config, at: Date(timeIntervalSince1970: 0)) == 30)
         #expect(TOTP.secondsRemaining(config, at: Date(timeIntervalSince1970: 29)) == 1)
@@ -29,7 +29,7 @@ import Testing
         #expect(TOTP.secondsRemaining(minuteConfig, at: Date(timeIntervalSince1970: 59)) == 1)
     }
 
-    @Test func base32Decode() {
+    @Test func base32IgnoresCaseSeparatorsAndPadding() {
         #expect(TOTP.base32Decode(rfc6238Base32) == rfc6238Secret)
         #expect(
             TOTP.base32Decode("gezd gnbv-gy3t qojq====") == Data("1234567890".utf8),

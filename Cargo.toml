@@ -13,7 +13,7 @@ edition = "2021"
 license = "MIT"
 version = "0.1.0"
 rust-version = "1.91"
-repository = "https://github.com/IrhadFejzic/lockbox"
+repository = "https://github.com/namespace-irhad/lockbox"
 publish = false
 
 [workspace.lints.rust]

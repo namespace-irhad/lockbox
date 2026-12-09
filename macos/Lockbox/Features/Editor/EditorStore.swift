@@ -96,6 +96,8 @@ final class EditorStore: ObservableObject {
     func reset() {
         loadedSecretId = nil
         untouchedNewDraft = nil
+        focusedFieldId = nil
+        showingPaste = false
         draft = Draft()
     }
 }
