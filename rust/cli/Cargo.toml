@@ -4,6 +4,8 @@ edition.workspace = true
 license.workspace = true
 version.workspace = true
 rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
 
 [[bin]]
 name = "lockbox"
@@ -13,4 +15,8 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
+libc.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

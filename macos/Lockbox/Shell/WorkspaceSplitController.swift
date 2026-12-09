@@ -45,4 +45,13 @@ final class WorkspaceSplitController: NSSplitViewController {
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
+
+    override func validateUserInterfaceItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
+        if item.action == #selector(toggleSidebar(_:)), let menuItem = item as? NSMenuItem {
+            menuItem.title = splitViewItems.first?.isCollapsed == true
+                ? String(localized: "Show Sidebar")
+                : String(localized: "Hide Sidebar")
+        }
+        return super.validateUserInterfaceItem(item)
+    }
 }

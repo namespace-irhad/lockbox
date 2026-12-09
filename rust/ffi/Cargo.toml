@@ -4,16 +4,17 @@ version.workspace = true
 rust-version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+publish.workspace = true
 
 [lib]
 name = "lockbox_ffi"
-crate-type = ["lib", "cdylib", "staticlib"]
+crate-type = ["lib", "cdylib"]
 
 [dependencies]
 lockbox_crypto = { path = "../crypto" }
 lockbox_core = { path = "../core" }
 parking_lot.workspace = true
-thiserror.workspace = true
 uniffi = { workspace = true, features = ["cli"] }
 zeroize.workspace = true
 

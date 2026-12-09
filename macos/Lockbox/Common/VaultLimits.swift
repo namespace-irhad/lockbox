@@ -1,12 +1,17 @@
 import Foundation
 
-enum VaultLimits {
-    static let versionCap = 10
-    static let trashRetentionDays = 30
-    static let defaultFolder = "Personal"
-    static let recoveryCodeLength = 32
-}
+extension VaultLimits {
+    private static let core = vaultLimits()
 
-extension TimeInterval {
-    static let day: TimeInterval = 86_400
+    static let minMasterPasswordLength = Int(core.minMasterPasswordLength)
+    static let versionCap = Int(core.versionCap)
+    static let trashRetentionDays = Int(core.trashRetentionDays)
+    static let recoveryCodeLength = Int(core.recoveryCodeLength)
+    static let generatedPasswordLengths =
+        Double(core.generatedPasswordMinLength)...Double(core.generatedPasswordMaxLength)
+    static let defaultFolder = core.defaultFolder
+
+    static var minMasterPasswordMessage: String {
+        String(localized: "Use at least \(minMasterPasswordLength) characters.")
+    }
 }

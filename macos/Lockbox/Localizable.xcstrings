@@ -12,13 +12,178 @@
         }
       }
     },
-    "%@ wants to read or change secrets in your vault. Your answer applies until Lockbox locks." : {
+    "%@ already exists and is not a link. Move it away, then install again." : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ želi čitati ili mijenjati tajne u tvom trezoru. Tvoj odgovor važi dok se Lockbox ne zaključa."
+            "value" : "%@ već postoji i nije link. Skloni ga, pa instaliraj ponovo."
+          }
+        }
+      }
+    },
+    "It will be able to read and change secrets in your vault until Lockbox locks. Any program you run can use it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moći će čitati i mijenjati tajne u tvom trezoru dok se Lockbox ne zaključa. Može ga koristiti svaki program koji pokreneš."
+          }
+        }
+      }
+    },
+    "It will be able to read secrets in your vault until Lockbox locks. Any program you run can use it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moći će čitati tajne u tvom trezoru dok se Lockbox ne zaključa. Može ga koristiti svaki program koji pokreneš."
+          }
+        }
+      }
+    },
+    "Use the .lockbox file in this folder?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koristiti .lockbox fajl iz ovog foldera?"
+          }
+        }
+      }
+    },
+    "A command run in %@ asks for the secrets below. Allow it only if you trust this project. Allowing lasts until Lockbox locks or the file changes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komanda pokrenuta u %@ traži tajne navedene ispod. Dozvoli samo ako vjeruješ ovom projektu. Dozvola važi dok se Lockbox ne zaključa ili dok se fajl ne promijeni."
+          }
+        }
+      }
+    },
+    "every title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "svi nazivi"
+          }
+        }
+      }
+    },
+    "unlock your vault for the command-line tool “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "otključati tvoj trezor za alat komandne linije „%@“"
+          }
+        }
+      }
+    },
+    "The command-line tool “%@” is asking for a secret." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alat komandne linije „%@“ traži tajnu."
+          }
+        }
+      }
+    },
+    "Lockbox is running from a temporary location. Move it to the Applications folder, open it again, then install." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lockbox je pokrenut s privremene lokacije. Premjesti ga u folder Applications, otvori ga ponovo, pa onda instaliraj."
+          }
+        }
+      }
+    },
+    "Could not link lockbox into /usr/local/bin. %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link na lockbox u /usr/local/bin nije napravljen. %@"
+          }
+        }
+      }
+    },
+    "Installed. Try: lockbox run -- npm run dev" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalirano. Probaj: lockbox run -- npm run dev"
+          }
+        }
+      }
+    },
+    "Locking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaključavanje"
+          }
+        }
+      }
+    },
+    "Unlocking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otključavanje"
+          }
+        }
+      }
+    },
+    "Command Line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komandna linija"
+          }
+        }
+      }
+    },
+    "⇧⌘Space is used by another app. Quit it or turn its shortcut off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⇧⌘Space koristi druga aplikacija. Zatvori je ili isključi njenu prečicu."
+          }
+        }
+      }
+    },
+    "Approve Lockbox in System Settings > General > Login Items." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odobri Lockbox u System Settings > General > Login Items."
           }
         }
       }
@@ -142,6 +307,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dozvoli"
+          }
+        }
+      }
+    },
+    "Allow command-line changes" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dozvoli izmjene iz komandne linije"
+          }
+        }
+      }
+    },
+    "Lets the lockbox tool create, change and trash secrets. When this is off it can only read them." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alat lockbox može kreirati i mijenjati tajne i premještati ih u korpu. Kad je isključeno, može ih samo čitati."
           }
         }
       }
@@ -531,57 +716,72 @@
         }
       }
     },
-    "Delete" : {
-      "extractionState" : "manual",
+    "Deleted secrets stay here for %lld days." : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obriši"
+            "value" : "Izbrisane tajne ostaju ovdje %lld dana."
           }
         }
       }
     },
-    "Delete Secret" : {
-      "extractionState" : "manual",
+    "Hidden" : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obriši tajnu"
+            "value" : "Skriveno"
           }
         }
       }
     },
-    "Delete Secret…" : {
-      "extractionState" : "manual",
+    "Add Folder…" : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obriši tajnu…"
+            "value" : "Dodaj folder…"
           }
         }
       }
     },
-    "Delete “%@”?" : {
-      "extractionState" : "manual",
+    "The vault is open in another Lockbox process." : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obrisati “%@”?"
+            "value" : "Trezor je već otvoren u drugom Lockbox procesu."
           }
         }
       }
     },
-    "Delete…" : {
-      "extractionState" : "manual",
+    "This vault was made by a different version of Lockbox and can't be opened." : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obriši…"
+            "value" : "Ovaj trezor je napravljen drugom verzijom Lockboxa i ne može se otvoriti."
+          }
+        }
+      }
+    },
+    "Touch ID could not unlock this vault." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch ID nije mogao otključati ovaj trezor."
+          }
+        }
+      }
+    },
+    "Unsaved edits could not be kept and were discarded." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nesačuvane izmjene nisu se mogle sačuvati i odbačene su."
           }
         }
       }
@@ -1136,13 +1336,52 @@
         }
       }
     },
-    "New %@" : {
-      "extractionState" : "manual",
+    "New API key" : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Novo: %@"
+            "value" : "Novi API ključ"
+          }
+        }
+      }
+    },
+    "New token" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novi token"
+          }
+        }
+      }
+    },
+    "New SSH key" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novi SSH ključ"
+          }
+        }
+      }
+    },
+    "New env file" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novi env fajl"
+          }
+        }
+      }
+    },
+    "New secure item" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nova sigurna stavka"
           }
         }
       }
@@ -1356,13 +1595,222 @@
         }
       }
     },
-    "Paste values…" : {
+    "Paste .env…" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zalijepi vrijednosti…"
+            "value" : "Zalijepi .env…"
+          }
+        }
+      }
+    },
+    "Paste KEY=value lines to fill the fields. ⌘V in a field does the same." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zalijepi linije KEY=vrijednost da popuniš polja. ⌘V u polju radi isto."
+          }
+        }
+      }
+    },
+    "Name used when this field is exported as an environment variable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ime pod kojim se ovo polje izvozi kao varijabla okruženja"
+          }
+        }
+      }
+    },
+    "Move Up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pomjeri gore"
+          }
+        }
+      }
+    },
+    "Move Down" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pomjeri dolje"
+          }
+        }
+      }
+    },
+    "Raw" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekst"
+          }
+        }
+      }
+    },
+    "Edit the file as text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uredi fajl kao tekst"
+          }
+        }
+      }
+    },
+    "Fingerprint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otisak"
+          }
+        }
+      }
+    },
+    "Copy Public Key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiraj javni ključ"
+          }
+        }
+      }
+    },
+    "Public key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Javni ključ"
+          }
+        }
+      }
+    },
+    "Open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otvori"
+          }
+        }
+      }
+    },
+    "Hide Lockbox" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sakrij Lockbox"
+          }
+        }
+      }
+    },
+    "Hide Others" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sakrij ostale"
+          }
+        }
+      }
+    },
+    "Show All" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prikaži sve"
+          }
+        }
+      }
+    },
+    "Window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prozor"
+          }
+        }
+      }
+    },
+    "Minimize" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umanji"
+          }
+        }
+      }
+    },
+    "Zoom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zumiraj"
+          }
+        }
+      }
+    },
+    "Bring All to Front" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dovedi sve naprijed"
+          }
+        }
+      }
+    },
+    "Help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pomoć"
+          }
+        }
+      }
+    },
+    "Lockbox Help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lockbox pomoć"
           }
         }
       }
@@ -1619,17 +2067,6 @@
         }
       }
     },
-    "Save to File…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sačuvaj u fajl…"
-          }
-        }
-      }
-    },
     "Search" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1670,17 +2107,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sigurne stavke"
-          }
-        }
-      }
-    },
-    "Searching…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pretražujem…"
           }
         }
       }
@@ -1747,17 +2173,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Postaviti ključ za oporavak?"
-          }
-        }
-      }
-    },
-    "Settings" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Postavke"
           }
         }
       }
@@ -2535,12 +2950,13 @@
         }
       }
     },
-    "Right-click a secret to add it." : {
+    "Click the star on a secret to add it." : {
+      "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desni klik na tajnu da je dodate."
+            "value" : "Klikni zvjezdicu na tajni da je dodaš."
           }
         }
       }
@@ -2705,16 +3121,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Korpa je prazna"
-          }
-        }
-      }
-    },
-    "Deleted secrets stay here for 30 days." : {
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Izbrisane tajne ostaju ovdje 30 dana."
           }
         }
       }
@@ -2939,16 +3345,6 @@
         }
       }
     },
-    "https://…" : {
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "https://…"
-          }
-        }
-      }
-    },
     "Expires in %lld days" : {
       "localizations" : {
         "bs" : {
@@ -3005,22 +3401,102 @@
         }
       }
     },
-    "No %@ yet" : {
+    "No API keys yet" : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Još nema: %@"
+            "value" : "Još nema API ključeva"
           }
         }
       }
     },
-    "Add %@" : {
+    "No tokens yet" : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dodaj %@"
+            "value" : "Još nema tokena"
+          }
+        }
+      }
+    },
+    "No SSH keys yet" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Još nema SSH ključeva"
+          }
+        }
+      }
+    },
+    "No env files yet" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Još nema env fajlova"
+          }
+        }
+      }
+    },
+    "No secure items yet" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Još nema sigurnih stavki"
+          }
+        }
+      }
+    },
+    "Add API key" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj API ključ"
+          }
+        }
+      }
+    },
+    "Add token" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj token"
+          }
+        }
+      }
+    },
+    "Add SSH key" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj SSH ključ"
+          }
+        }
+      }
+    },
+    "Add env file" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj env fajl"
+          }
+        }
+      }
+    },
+    "Add secure item" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj sigurnu stavku"
           }
         }
       }
@@ -3031,26 +3507,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nema rezultata za “%@”"
-          }
-        }
-      }
-    },
-    "Click to copy" : {
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Klik za kopiranje"
-          }
-        }
-      }
-    },
-    "Click to copy · eye to reveal" : {
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Klik za kopiranje · oko za prikaz"
           }
         }
       }
@@ -3131,16 +3587,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pretraži tajne…"
-          }
-        }
-      }
-    },
-    "Lockbox is locked." : {
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lockbox je zaključan."
           }
         }
       }
@@ -3295,16 +3741,6 @@
         }
       }
     },
-    "Approve Lockbox in System Settings → Login Items." : {
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Odobrite Lockbox u System Settings → Login Items."
-          }
-        }
-      }
-    },
     "This is the only way back in if you forget your master password. It is shown once, so store it somewhere safe, outside this Mac." : {
       "localizations" : {
         "bs" : {
@@ -3355,12 +3791,152 @@
         }
       }
     },
-    "The lockbox tool answers only while the vault is unlocked. Build it with cargo and put target/release/lockbox on your PATH." : {
+    "When the vault is locked, a call from the lockbox tool asks you to unlock it." : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alat lockbox odgovara samo dok je trezor otključan. Izgradite ga sa cargo i stavite target/release/lockbox na svoj PATH."
+            "value" : "Kad je trezor zaključan, a alat lockbox zatraži tajnu, Lockbox te pita da ga otključaš."
+          }
+        }
+      }
+    },
+    "Command-line tool" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alat komandne linije"
+          }
+        }
+      }
+    },
+    "Install" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instaliraj"
+          }
+        }
+      }
+    },
+    "Installed" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalirano"
+          }
+        }
+      }
+    },
+    "lockbox is linked at %@." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link na lockbox je u %@."
+          }
+        }
+      }
+    },
+    "Links lockbox into /usr/local/bin. macOS asks for an administrator password if that folder needs one." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pravi link na lockbox u /usr/local/bin. macOS traži administratorsku lozinku ako je taj folder zahtijeva."
+          }
+        }
+      }
+    },
+    "This build does not include the lockbox tool. Run cargo build --release -p lockbox_cli in the Lockbox source folder and link target/release/lockbox into a folder on your PATH." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ova verzija ne sadrži alat lockbox. Pokreni cargo build --release -p lockbox_cli u folderu s izvornim kodom Lockboxa i napravi link na target/release/lockbox u nekom folderu na svom PATH-u."
+          }
+        }
+      }
+    },
+    "Command line: off" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komandna linija: isključena"
+          }
+        }
+      }
+    },
+    "Command line: allowed" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komandna linija: dozvoljena"
+          }
+        }
+      }
+    },
+    "Command line: waiting for approval" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komandna linija: čeka odobrenje"
+          }
+        }
+      }
+    },
+    "Revoke Access" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opozovi pristup"
+          }
+        }
+      }
+    },
+    "Recent Access" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nedavni pristupi"
+          }
+        }
+      }
+    },
+    "Nothing read from the command line yet" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Još ništa nije pročitano iz komandne linije"
+          }
+        }
+      }
+    },
+    "Lockbox, unlocked" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lockbox, otključan"
+          }
+        }
+      }
+    },
+    "Lockbox, locked" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lockbox, zaključan"
           }
         }
       }

@@ -4,6 +4,8 @@ import Combine
 import SwiftUI
 
 private final class GlobalHotKey {
+    private static let signature: OSType = 0x4C42_5851
+
     private var hotKeyRef: EventHotKeyRef?
     private var handlerRef: EventHandlerRef?
     let action: () -> Void
@@ -27,11 +29,10 @@ private final class GlobalHotKey {
             &handlerRef
         )
         guard status == noErr else { return nil }
-        let hotKeyID = EventHotKeyID(signature: OSType(0x4C42_5851), id: 1)
         let registered = RegisterEventHotKey(
             UInt32(kVK_Space),
             UInt32(cmdKey | shiftKey),
-            hotKeyID,
+            EventHotKeyID(signature: Self.signature, id: 1),
             GetEventDispatcherTarget(),
             0,
             &hotKeyRef
@@ -53,48 +54,83 @@ private final class GlobalHotKey {
     }
 }
 
-final class KeyablePanel: NSPanel {
-    var onCancel: (() -> Void)?
-
-    override var canBecomeKey: Bool { true }
-
-    override func cancelOperation(_ sender: Any?) {
-        onCancel?()
-    }
-}
-
+@MainActor
 final class GlobalAccessController: NSObject, NSWindowDelegate {
-    static let enabledKey = "globalQuickAccessEnabled"
+    private(set) static var shortcutIsTaken = false
 
     private let appState: AppState
     private let openWindow: () -> Void
     private var hotKey: GlobalHotKey?
     private var panel: KeyablePanel?
-    private var stageCancellable: AnyCancellable?
+    private var unlockDismissed: (() -> Void)?
+    private var opensPaletteOnUnlock = false
+    private var stageObserver: AnyCancellable?
     private var defaultsObserver: DefaultsChangeObserver?
 
     init(appState: AppState, openWindow: @escaping () -> Void) {
         self.appState = appState
         self.openWindow = openWindow
         super.init()
-        apply()
-        stageCancellable = appState.security.$stage
+        applyPreference()
+        stageObserver = appState.security.stageChanged
             .receive(on: DispatchQueue.main)
             .sink { [weak self] stage in
-                guard let self, let panel = self.panel, panel.isVisible,
-                      stage == .unlocked else { return }
-                panel.makeKeyAndOrderFront(nil)
+                self?.follow(stage)
             }
         defaultsObserver = DefaultsChangeObserver { [weak self] in
-            self?.apply()
+            self?.applyPreference()
         }
     }
 
-    private var enabled: Bool {
-        UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true
+    func presentUnlock(for requester: String? = nil, onDismiss: @escaping () -> Void = {}) {
+        let security: SecurityStore = appState.security
+        guard security.stage == .locked else { return }
+        guard security.canUnlockWithBiometrics, !appState.isBusy else {
+            showUnlockPanel(for: requester, onDismiss: onDismiss)
+            return
+        }
+        security.unlockWithBiometrics(for: requester) { [weak self] error in
+            if BiometricUnlock.isCancellation(error) {
+                onDismiss()
+            } else {
+                self?.showUnlockPanel(for: requester, onDismiss: onDismiss)
+            }
+        }
     }
 
-    private func apply() {
+    func cancelUnlock() {
+        opensPaletteOnUnlock = false
+        unlockDismissed = nil
+        close()
+        appState.security.cancelBiometricUnlock()
+    }
+
+    private func showUnlockPanel(for requester: String?, onDismiss: @escaping () -> Void) {
+        close()
+        appState.errorMessage = nil
+        present(QuickUnlockView(appState: appState, security: appState.security, requester: requester) { [weak self] in
+            self?.close()
+        })
+        unlockDismissed = onDismiss
+    }
+
+    private func follow(_ stage: VaultStage) {
+        guard stage == .unlocked else {
+            if unlockDismissed == nil {
+                close()
+            }
+            return
+        }
+        let opensPalette = opensPaletteOnUnlock
+        opensPaletteOnUnlock = false
+        close()
+        if opensPalette {
+            show()
+        }
+    }
+
+    private func applyPreference() {
+        let enabled = UserDefaults.standard.bool(forKey: PreferenceKey.globalQuickAccessEnabled)
         if enabled, hotKey == nil {
             hotKey = GlobalHotKey { [weak self] in
                 self?.toggle()
@@ -103,6 +139,7 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
             hotKey = nil
             close()
         }
+        Self.shortcutIsTaken = enabled && hotKey == nil
     }
 
     private func toggle() {
@@ -114,46 +151,37 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
     }
 
     private func show() {
+        guard appState.security.stage == .unlocked else {
+            presentUnlock { [weak self] in
+                self?.opensPaletteOnUnlock = false
+            }
+            opensPaletteOnUnlock = appState.security.stage == .locked
+            return
+        }
         close()
-        let panel = makePanel(content: QuickAccessView(
+        present(QuickAccessView(
             appState: appState,
             library: appState.library,
-            security: appState.security,
             onDismiss: { [weak self] in self?.close() },
-            onOpen: { [weak self] id in self?.openInApp(id) },
-            onOpenApp: { [weak self] in
-                self?.close()
-                NSApp.activate(ignoringOtherApps: true)
-                self?.openWindow()
-            }
+            onOpen: { [weak self] id in self?.openInApp(id) }
         ))
-        center(panel)
+    }
+
+    private func present(_ content: some View) {
+        let panel = KeyablePanel(
+            palette: NSHostingController(rootView: content),
+            styleMask: [.borderless, .nonactivatingPanel],
+            collectionBehavior: [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        )
+        panel.hidesOnDeactivate = false
+        panel.delegate = self
+        panel.onCancel = { [weak self] in self?.close() }
+        centerOnScreenUnderMouse(panel)
         panel.makeKeyAndOrderFront(nil)
         self.panel = panel
     }
 
-    private func makePanel(content: some View) -> KeyablePanel {
-        let panel = KeyablePanel(
-            contentRect: .zero,
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        panel.contentViewController = NSHostingController(rootView: content)
-        panel.backgroundColor = .clear
-        panel.isOpaque = false
-        panel.hasShadow = true
-        panel.level = .floating
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        panel.hidesOnDeactivate = false
-        panel.isReleasedWhenClosed = false
-        panel.delegate = self
-        panel.onCancel = { [weak self] in self?.close() }
-        panel.layoutIfNeeded()
-        return panel
-    }
-
-    private func center(_ panel: KeyablePanel) {
+    private func centerOnScreenUnderMouse(_ panel: KeyablePanel) {
         let screen = NSScreen.screens.first {
             NSMouseInRect(NSEvent.mouseLocation, $0.frame, false)
         } ?? NSScreen.main
@@ -168,11 +196,15 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
         panel?.orderOut(nil)
         panel?.contentViewController = nil
         panel = nil
+        let dismissed = unlockDismissed
+        unlockDismissed = nil
+        if appState.security.stage != .unlocked {
+            dismissed?()
+        }
     }
 
     private func openInApp(_ id: String) {
         close()
-        NSApp.activate(ignoringOtherApps: true)
         openWindow()
         appState.revealAndSelect(id)
     }
@@ -182,152 +214,5 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
             return
         }
         close()
-    }
-}
-
-private struct QuickAccessView: View {
-    let appState: AppState
-    @ObservedObject var library: SecretLibraryStore
-    @ObservedObject var security: SecurityStore
-    let onDismiss: () -> Void
-    let onOpen: (String) -> Void
-    let onOpenApp: () -> Void
-    @State private var query = ""
-    @State private var highlighted = 0
-    @FocusState private var focused: Bool
-
-    private var matches: [SecretSummary] {
-        library.quickMatches(query)
-    }
-
-    var body: some View {
-        Group {
-            if security.stage == .unlocked {
-                palette
-            } else {
-                lockedContent
-            }
-        }
-        .frame(width: 560)
-        .paletteChrome()
-        .onExitCommand(perform: onDismiss)
-        .onChange(of: security.stage) { _, stage in
-            if stage == .unlocked {
-                DispatchQueue.main.async { focused = true }
-            }
-        }
-    }
-
-    private var lockedContent: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "lock.fill")
-                .font(.system(size: 26, weight: .light))
-                .foregroundStyle(.secondary)
-            Text("Lockbox is locked.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            HStack(spacing: 10) {
-                if security.hasDeviceKey, BiometricUnlock.isEnrolled {
-                    Button("Unlock with Touch ID") {
-                        security.unlockWithBiometrics()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                }
-                Button("Open Lockbox", action: onOpenApp)
-                    .controlSize(.small)
-            }
-        }
-        .padding(24)
-        .onAppear {
-            if security.hasDeviceKey, BiometricUnlock.isEnrolled {
-                security.unlockWithBiometrics()
-            }
-        }
-    }
-
-    private var palette: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                TextField(String(localized: "Search secrets…"), text: $query)
-                    .textFieldStyle(.plain)
-                    .font(.title3)
-                    .focused($focused)
-                    .onKeyPress(keys: [.return], phases: .down) { press in
-                        if press.modifiers.contains(.command) {
-                            openHighlighted()
-                        } else {
-                            copyHighlighted()
-                        }
-                        return .handled
-                    }
-                    .paletteArrowNavigation(highlighted: $highlighted, count: matches.count)
-            }
-            .padding(14)
-
-            if matches.isEmpty {
-                Divider()
-                Text("No results")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .padding(14)
-            } else {
-                Divider()
-                VStack(spacing: 2) {
-                    ForEach(Array(matches.enumerated()), id: \.element.id) { index, secret in
-                        Button {
-                            appState.copyPrimary(id: secret.id)
-                            onDismiss()
-                        } label: {
-                            PaletteRow(secret: secret, isHighlighted: index == highlighted)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(index == highlighted ? .isSelected : [])
-                    }
-                }
-                .padding(8)
-                Divider()
-                HStack(spacing: 14) {
-                    hint("↩", label: "Copy")
-                    hint("⌘↩", label: "Open in Lockbox")
-                    Spacer()
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-            }
-        }
-        .onAppear { focused = true }
-        .onChange(of: query) { _, _ in
-            highlighted = 0
-        }
-    }
-
-    private func hint(_ key: String, label: LocalizedStringKey) -> some View {
-        HStack(spacing: 4) {
-            Text(key)
-                .font(.caption.monospaced())
-                .padding(.horizontal, 4)
-                .padding(.vertical, 1)
-                .background(
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .fill(Color(nsColor: .quaternarySystemFill))
-                )
-            Text(label)
-                .font(.caption)
-        }
-        .foregroundStyle(.secondary)
-    }
-
-    private func copyHighlighted() {
-        guard matches.indices.contains(highlighted) else { return }
-        appState.copyPrimary(id: matches[highlighted].id)
-        onDismiss()
-    }
-
-    private func openHighlighted() {
-        guard matches.indices.contains(highlighted) else { return }
-        onOpen(matches[highlighted].id)
     }
 }

@@ -1,7 +1,9 @@
 import AppKit
 import SwiftUI
 
-extension Environment {
+extension Environment: CaseIterable {
+    public static let allCases: [Environment] = [.development, .staging, .production]
+
     var label: String {
         switch self {
         case .development: return String(localized: "Dev")
@@ -19,12 +21,8 @@ extension Environment {
     }
 
     init?(cliName: String) {
-        switch cliName {
-        case "dev": self = .development
-        case "staging": self = .staging
-        case "prod": self = .production
-        default: return nil
-        }
+        guard let environment = Environment.allCases.first(where: { $0.cliName == cliName }) else { return nil }
+        self = environment
     }
 
     var tint: Color {
@@ -36,9 +34,6 @@ extension Environment {
     }
 
     var menuDot: NSImage {
-        let dot = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil) ?? NSImage()
-        let configuration = NSImage.SymbolConfiguration(pointSize: 7, weight: .regular)
-            .applying(.init(paletteColors: [NSColor(tint)]))
-        return dot.withSymbolConfiguration(configuration) ?? dot
+        NSImage.symbol("circle.fill", pointSize: 7, weight: .regular, color: NSColor(tint)) ?? NSImage()
     }
 }

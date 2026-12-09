@@ -6,6 +6,7 @@ struct AuthView: View {
     @State private var password = ""
     @State private var confirm = ""
     @FocusState private var passwordFocused: Bool
+    @FocusState private var confirmFocused: Bool
     @State private var submitted = false
     @State private var shakes = 0
 
@@ -13,20 +14,17 @@ struct AuthView: View {
 
     private var isSetup: Bool { security.stage == .setup }
 
+    private var newPassword: NewPassword {
+        NewPassword(password: password, confirmation: confirm)
+    }
+
     private var canSubmit: Bool {
         if appState.isBusy || password.isEmpty { return false }
-        if isSetup {
-            return password.count >= AppState.minimumPasswordLength && password == confirm
-        }
-        return true
+        return !isSetup || newPassword.isValid
     }
 
     private var biometricsReady: Bool {
-        !isSetup && security.hasDeviceKey && BiometricUnlock.isEnrolled
-    }
-
-    private var passwordsMismatch: Bool {
-        !confirm.isEmpty && confirm != password
+        !isSetup && security.canUnlockWithBiometrics
     }
 
     var body: some View {
@@ -40,10 +38,7 @@ struct AuthView: View {
                 if isSetup {
                     Text("Create your vault")
                         .font(.title3.weight(.semibold))
-                }
-
-                if isSetup {
-                    Text("Pick a master password. It is never stored.")
+                    Text("Pick a master password. Lockbox never stores it and cannot reset it.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -52,35 +47,22 @@ struct AuthView: View {
                 }
 
                 passwordField
-                LockNoticeText(notice: appState.lockNotice)
+                if let notice = appState.lockNotice {
+                    Text(notice)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
 
                 if isSetup {
                     confirmField
                     PasswordStrengthMeter(password: password)
                         .frame(width: fieldWidth)
-                    Text("Passwords do not match.")
-                        .font(.caption)
-                        .foregroundStyle(.red)
+                    PasswordMismatchText()
                         .frame(width: fieldWidth, alignment: .leading)
-                        .opacity(passwordsMismatch ? 1 : 0)
-                        .animation(.easeInOut(duration: 0.15), value: passwordsMismatch)
-                    Button {
-                        submit()
-                    } label: {
-                        HStack(spacing: 8) {
-                            if appState.isBusy {
-                                ProgressView()
-                                    .controlSize(.small)
-                            }
-                            Text(appState.isBusy ? String(localized: "Creating…") : String(localized: "Create Vault"))
-                        }
-                        .frame(minWidth: 110)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!canSubmit)
-                    .padding(.top, 6)
+                        .opacity(newPassword.isMismatched ? 1 : 0)
+                        .animation(.easeInOut(duration: 0.15), value: newPassword.isMismatched)
+                    createButton
                 }
 
                 if let errorMessage = appState.errorMessage {
@@ -116,73 +98,45 @@ struct AuthView: View {
                 confirm = ""
             } else {
                 passwordFocused = true
-                withAnimation(.linear(duration: 0.4)) {
-                    shakes += 1
-                }
+                MasterPasswordField.shake($shakes)
             }
         }
     }
 
     private var passwordField: some View {
-        HStack(spacing: 2) {
-            SecureField("Master password", text: $password)
-                .textFieldStyle(.plain)
-                .focused($passwordFocused)
-                .onSubmit(submit)
-                .disabled(appState.isBusy)
-                .padding(.leading, 12)
-
-            if appState.isBusy {
-                ProgressView()
-                    .controlSize(.small)
-                    .padding(.trailing, 10)
-            } else {
-                if biometricsReady {
-                    Button {
-                        security.unlockWithBiometrics()
-                    } label: {
-                        Image(systemName: "touchid")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 28, height: 28)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Unlock with Touch ID")
-                    .help("Unlock with Touch ID")
-                }
-                if !isSetup {
-                    Button(action: submit) {
-                        Image(systemName: "arrow.right.circle.fill")
-                            .font(.system(size: 21))
-                            .foregroundStyle(
-                                canSubmit
-                                    ? Color.accentColor
-                                    : Color(nsColor: .tertiaryLabelColor)
-                            )
-                            .frame(width: 28, height: 28)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Unlock")
-                    .disabled(!canSubmit)
-                    .padding(.trailing, 4)
-                }
-            }
-        }
-        .frame(width: fieldWidth, height: 38)
-        .bezel(focused: passwordFocused)
-        .modifier(ShakeEffect(animatableData: CGFloat(shakes)))
+        MasterPasswordField(
+            password: $password,
+            isBusy: appState.isBusy,
+            focused: $passwordFocused,
+            shakes: shakes,
+            canSubmit: canSubmit,
+            showsSubmit: !isSetup,
+            onTouchID: biometricsReady ? { security.unlockWithBiometrics() } : nil,
+            onSubmit: submit
+        )
+        .frame(width: fieldWidth)
     }
 
     private var confirmField: some View {
         SecureField("Confirm password", text: $confirm)
             .textFieldStyle(.plain)
+            .focused($confirmFocused)
             .onSubmit(submit)
             .disabled(appState.isBusy)
             .padding(.horizontal, 12)
             .frame(width: fieldWidth, height: 38)
-            .bezel()
+            .bezel(focused: confirmFocused)
+    }
+
+    private var createButton: some View {
+        SubmitButton(
+            title: appState.isBusy ? String(localized: "Creating…") : String(localized: "Create Vault"),
+            isBusy: appState.isBusy,
+            action: submit
+        )
+        .controlSize(.large)
+        .disabled(!canSubmit)
+        .padding(.top, 6)
     }
 
     private var footer: some View {
@@ -192,7 +146,7 @@ struct AuthView: View {
                     appState.errorMessage = nil
                     security.activeSheet = .recoveryUnlock
                 }
-                Text("·")
+                Text(verbatim: "·")
                     .foregroundStyle(.tertiary)
             }
             Button("Restore from Backup…") {
@@ -217,18 +171,5 @@ struct AuthView: View {
         } else {
             security.unlock(password: password)
         }
-    }
-}
-
-private struct ShakeEffect: GeometryEffect {
-    var amount: CGFloat = 8
-    var shakesPerUnit = 3.0
-    var animatableData: CGFloat
-
-    func effectValue(size: CGSize) -> ProjectionTransform {
-        ProjectionTransform(CGAffineTransform(
-            translationX: amount * sin(animatableData * .pi * CGFloat(shakesPerUnit) * 2),
-            y: 0
-        ))
     }
 }

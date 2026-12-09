@@ -1,21 +1,24 @@
 import AppKit
 
-private var retainedDelegate: AppDelegate?
-
 @main
 enum LockboxMain {
+    @MainActor
     static func main() {
+        PreferenceDefault.register()
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
         let delegate = AppDelegate()
-        retainedDelegate = delegate
         app.delegate = delegate
-        app.run()
+        withExtendedLifetime(delegate) {
+            app.run()
+        }
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let appState = AppState()
+    private let mainMenu = MainMenu()
     private var windowController: MainWindowController?
     private var statusItemController: StatusItemController?
     private var globalAccessController: GlobalAccessController?
@@ -24,20 +27,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         AppearanceMode.saved.apply()
         DockVisibility.apply()
-        NSApp.mainMenu = makeMainMenu()
+        NSApp.mainMenu = mainMenu.make()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let controller = MainWindowController(appState: appState)
         windowController = controller
         controller.start(showWindow: !LoginLaunch.wasLaunchedAtLogin)
-        statusItemController = StatusItemController(appState: appState) { [weak self] in
+        let globalAccess = GlobalAccessController(appState: appState) { [weak self] in
             self?.windowController?.bringToFront()
         }
-        globalAccessController = GlobalAccessController(appState: appState) { [weak self] in
-            self?.windowController?.bringToFront()
-        }
-        cliServer = CLIServer(appState: appState)
+        globalAccessController = globalAccess
+        statusItemController = StatusItemController(
+            appState: appState,
+            openWindow: { [weak self] in self?.windowController?.bringToFront() },
+            presentUnlock: { globalAccess.presentUnlock() }
+        )
+        cliServer = CLIServer(
+            appState: appState,
+            unlockPrompt: CLIUnlockWait.Prompt(
+                present: { globalAccess.presentUnlock(for: $0, onDismiss: $1) },
+                cancel: globalAccess.cancelUnlock
+            )
+        )
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -55,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         cliServer?.stop()
-        appState.handleTermination()
+        appState.clipboard.clearIfOurs()
     }
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
@@ -90,161 +102,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func dockLockVault() {
         NSApp.activate(ignoringOtherApps: true)
         appState.lock()
-    }
-
-    private func makeMainMenu() -> NSMenu {
-        let menu = NSMenu()
-        for submenu in [appMenu(), fileMenu(), editMenu(), viewMenu()] {
-            let item = NSMenuItem()
-            item.submenu = submenu
-            menu.addItem(item)
-        }
-        return menu
-    }
-
-    private func appMenu() -> NSMenu {
-        let menu = NSMenu()
-        menu.addItem(
-            withTitle: String(localized: "About Lockbox"),
-            action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
-            keyEquivalent: ""
-        )
-        menu.addItem(.separator())
-        menu.addItem(
-            withTitle: String(localized: "Settings…"),
-            action: #selector(MainWindowController.openSettings(_:)),
-            keyEquivalent: ","
-        )
-        menu.addItem(.separator())
-        menu.addItem(
-            withTitle: String(localized: "Lock Vault"),
-            action: #selector(MainWindowController.lockVault(_:)),
-            keyEquivalent: "l"
-        )
-        menu.addItem(.separator())
-        menu.addItem(
-            withTitle: String(localized: "Quit Lockbox"),
-            action: #selector(NSApplication.terminate(_:)),
-            keyEquivalent: "q"
-        )
-        return menu
-    }
-
-    private func fileMenu() -> NSMenu {
-        let menu = NSMenu(title: String(localized: "File"))
-        menu.addItem(
-            withTitle: String(localized: "New Secret"),
-            action: #selector(MainWindowController.newSecret(_:)),
-            keyEquivalent: "n"
-        )
-        let templateItem = NSMenuItem(title: String(localized: "New From Template"), action: nil, keyEquivalent: "")
-        templateItem.submenu = MainWindowController.templateMenu()
-        menu.addItem(templateItem)
-        menu.addItem(
-            withTitle: String(localized: "Duplicate"),
-            action: #selector(MainWindowController.duplicateSecret(_:)),
-            keyEquivalent: "d"
-        )
-        menu.addItem(
-            withTitle: String(localized: "History…"),
-            action: #selector(MainWindowController.showHistory(_:)),
-            keyEquivalent: "y"
-        )
-        menu.addItem(
-            withTitle: String(localized: "Save"),
-            action: #selector(MainWindowController.saveSecret(_:)),
-            keyEquivalent: "s"
-        )
-        menu.addItem(.separator())
-        menu.addItem(
-            withTitle: String(localized: "Back Up Vault…"),
-            action: #selector(MainWindowController.backupVault(_:)),
-            keyEquivalent: ""
-        )
-        menu.addItem(
-            withTitle: String(localized: "Restore from Backup…"),
-            action: #selector(MainWindowController.restoreVault(_:)),
-            keyEquivalent: ""
-        )
-        menu.addItem(.separator())
-        menu.addItem(
-            String(localized: "Move to Trash"),
-            action: #selector(MainWindowController.deleteSecret(_:)),
-            key: String(UnicodeScalar(8)!),
-            modifiers: [.command]
-        )
-        return menu
-    }
-
-    private func editMenu() -> NSMenu {
-        let menu = NSMenu(title: String(localized: "Edit"))
-        menu.delegate = self
-        menu.addItem(withTitle: String(localized: "Undo"), action: Selector(("undo:")), keyEquivalent: "z")
-        menu.addItem(withTitle: String(localized: "Redo"), action: Selector(("redo:")), keyEquivalent: "Z")
-        menu.addItem(.separator())
-        menu.addItem(withTitle: String(localized: "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        menu.addItem(withTitle: String(localized: "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        menu.addItem(withTitle: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        menu.addItem(
-            withTitle: String(localized: "Select All"),
-            action: #selector(NSText.selectAll(_:)),
-            keyEquivalent: "a"
-        )
-        menu.addItem(.separator())
-        menu.addItem(
-            String(localized: "Copy All"),
-            action: #selector(MainWindowController.copyAll(_:)),
-            key: "c",
-            modifiers: [.command, .shift]
-        )
-        menu.addItem(
-            String(localized: "Copy One-Time Code"),
-            action: #selector(MainWindowController.copyTOTP(_:)),
-            key: "c",
-            modifiers: [.command, .option]
-        )
-        menu.addItem(.separator())
-        menu.addItem(
-            withTitle: String(localized: "Find"),
-            action: #selector(MainWindowController.focusSearch(_:)),
-            keyEquivalent: "f"
-        )
-        return menu
-    }
-
-    private func viewMenu() -> NSMenu {
-        let menu = NSMenu(title: String(localized: "View"))
-        menu.addItem(
-            withTitle: String(localized: "Quick Open…"),
-            action: #selector(MainWindowController.quickOpen(_:)),
-            keyEquivalent: "k"
-        )
-        menu.addItem(.separator())
-        menu.addItem(
-            String(localized: "Toggle Sidebar"),
-            action: #selector(NSSplitViewController.toggleSidebar(_:)),
-            key: "s",
-            modifiers: [.command, .control]
-        )
-        return menu
-    }
-}
-
-extension AppDelegate: NSMenuDelegate {
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.items.first { $0.action == #selector(NSText.copy(_:)) }?.title = String(localized: "Copy")
-    }
-}
-
-private extension NSMenu {
-    func addItem(
-        _ title: String,
-        action: Selector,
-        key: String,
-        modifiers: NSEvent.ModifierFlags
-    ) {
-        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
-        item.keyEquivalentModifierMask = modifiers
-        addItem(item)
     }
 }

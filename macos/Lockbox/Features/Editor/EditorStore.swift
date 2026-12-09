@@ -1,10 +1,14 @@
 import Foundation
 
+@MainActor
 final class EditorStore: ObservableObject {
-    @Published var draft = Draft.empty
+    @Published var draft = Draft()
     @Published var showingHistory = false
-    var focusTitleOnNextLoad = false
+    @Published var showingPaste = false
+    @Published private(set) var titleFocusRequests = 0
+    @Published private(set) var untouchedNewDraft: Draft?
     private var loadedSecretId: String?
+    private var focusedFieldId: UUID?
 
     private unowned let appState: AppState
 
@@ -12,67 +16,86 @@ final class EditorStore: ObservableObject {
         self.appState = appState
     }
 
+    var isNew: Bool {
+        untouchedNewDraft != nil
+    }
+
     var isDirty: Bool {
-        draft.isDirty(against: appState.library.selected)
+        if let untouchedNewDraft {
+            return draft != untouchedNewDraft
+        }
+        return draft.isDirty(against: appState.library.selected)
     }
 
     var canSave: Bool {
-        guard let selected = appState.library.selected, selected.deletedAt == nil else { return false }
-        return isDirty && !draft.title.trimmingCharacters(in: .whitespaces).isEmpty
+        guard canEdit else { return false }
+        return (isNew || isDirty) && !draft.title.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     var canCopyAll: Bool {
-        draft.fields.contains {
-            !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !$0.value.isEmpty
+        draft.fields.contains { !$0.trimmedName.isEmpty || !$0.value.isEmpty }
+    }
+
+    var canEditFields: Bool {
+        canEdit && !draft.secretType.usesTextEditor
+    }
+
+    private var canEdit: Bool {
+        isNew || appState.library.selected?.isTrashed == false
+    }
+
+    func beginNew(_ draft: Draft) {
+        loadedSecretId = nil
+        untouchedNewDraft = draft
+        self.draft = draft
+        titleFocusRequests += 1
+    }
+
+    func setTitle(_ title: String) {
+        if isNew {
+            draft.retitleRenamingStarterField(title)
+        } else {
+            draft.title = title
         }
     }
 
+    func changeType(to type: SecretType) {
+        draft.changeType(to: type, renamingStarterField: isNew)
+    }
+
+    func addField() {
+        draft.fields.append(EditorField(name: "", value: "", hidden: true))
+    }
+
+    func setFieldFocused(_ focused: Bool, id: UUID) {
+        if focused {
+            focusedFieldId = id
+        } else if focusedFieldId == id {
+            focusedFieldId = nil
+        }
+    }
+
+    func canMoveFocusedField(by offset: Int) -> Bool {
+        guard canEditFields, let index = draft.fields.firstIndex(where: { $0.id == focusedFieldId })
+        else { return false }
+        return draft.fields.indices.contains(index + offset)
+    }
+
+    func moveFocusedField(by offset: Int) {
+        guard let focusedFieldId else { return }
+        draft.moveField(id: focusedFieldId, by: offset)
+    }
+
     func load(from secret: Secret) {
-        let ids = secret.id == loadedSecretId ? draft.fields.map(\.id) : []
+        let fieldIds = secret.id == loadedSecretId ? draft.fields.map(\.id) : []
         loadedSecretId = secret.id
-        draft = .from(secret, keepingIds: ids)
+        untouchedNewDraft = nil
+        draft = .from(secret, reusingFieldIds: fieldIds)
     }
 
     func reset() {
         loadedSecretId = nil
-        draft = .empty
-    }
-
-    func applyPastedText(_ text: String) {
-        if draft.secretType.usesTextEditor {
-            draft.body = text
-            return
-        }
-        if let parsed = EnvFormat.parse(text) {
-            draft.fields = merging(parsed, into: draft.fields)
-            return
-        }
-        if draft.fields.count == 1 {
-            draft.fields[0].value = text
-            return
-        }
-        let hidden = draft.fields.first?.hidden ?? true
-        draft.fields = [EditorField(name: "secret", value: text, hidden: hidden)]
-    }
-
-    /// Keeps the id, name and hidden flag of fields whose name still matches a pasted key,
-    /// and keeps unnamed rows, which the .env text can't carry.
-    private func merging(_ parsed: [EditorField], into existing: [EditorField]) -> [EditorField] {
-        var unmatched = existing.filter {
-            !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
-        let merged = parsed.map { row -> EditorField in
-            let match = unmatched.firstIndex {
-                $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == row.name
-            } ?? unmatched.firstIndex { EnvFormat.sanitizeKey($0.name) == row.name }
-            guard let match else { return row }
-            var field = unmatched.remove(at: match)
-            field.value = row.value
-            return field
-        }
-        let unnamed = existing.filter {
-            $0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !$0.value.isEmpty
-        }
-        return merged + unnamed
+        untouchedNewDraft = nil
+        draft = Draft()
     }
 }

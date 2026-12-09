@@ -17,6 +17,11 @@ enum DisplayDate {
         formatter.timeStyle = .short
         return formatter
     }()
+    private static let relativeFormatter: RelativeDateTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        return formatter
+    }()
 
     static func format(_ rfc3339: String) -> String {
         guard let date = parse(rfc3339) else {
@@ -33,24 +38,11 @@ enum DisplayDate {
         iso.string(from: date)
     }
 
-    private static let relativeFormatter: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .full
-        return formatter
-    }()
-
     static func relative(_ rfc3339: String) -> String {
         guard let date = parse(rfc3339) else { return rfc3339 }
         if Date().timeIntervalSince(date) < 60 {
             return String(localized: "Just now")
         }
         return relativeFormatter.localizedString(for: date, relativeTo: Date())
-    }
-
-    static func daysUntilPurge(deletedAt: String, retentionDays: Int = VaultLimits.trashRetentionDays) -> Int {
-        guard let deleted = parse(deletedAt) else { return retentionDays }
-        let expiry = deleted.addingTimeInterval(TimeInterval(retentionDays) * .day)
-        let remaining = expiry.timeIntervalSinceNow / .day
-        return max(0, Int(remaining.rounded(.up)))
     }
 }

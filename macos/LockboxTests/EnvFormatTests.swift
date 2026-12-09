@@ -10,7 +10,7 @@ import Testing
             EditorField(name: "WINPATH", value: "C:\\dir\\file", hidden: true),
         ]
         let encoded = EnvFormat.encode(fields)
-        let decoded = try #require(EnvFormat.parse(encoded))
+        let decoded = try #require(EnvFormat.parseStrict(encoded))
         #expect(decoded.map(\.name) == fields.map(\.name))
         #expect(decoded.map(\.value) == fields.map(\.value))
     }
@@ -23,7 +23,7 @@ import Testing
     }
 
     @Test func parseHandlesExportPrefixAndQuoting() throws {
-        let decoded = try #require(EnvFormat.parse("""
+        let decoded = try #require(EnvFormat.parseStrict("""
         export FOO=bar
         SINGLE='keep me'
         DOUBLE="tab\\\\slash"
@@ -35,7 +35,7 @@ import Testing
     }
 
     @Test func parseSkipsComments() throws {
-        let decoded = try #require(EnvFormat.parse("""
+        let decoded = try #require(EnvFormat.parseStrict("""
         # comment line
         FOO=1
 
@@ -44,19 +44,27 @@ import Testing
         #expect(decoded.map(\.name) == ["FOO", "BAR"])
     }
 
-    @Test func parseRejectsMixedInput() {
-        // One unparseable line means the paste is a raw value, not .env.
-        #expect(EnvFormat.parse("""
+    @Test func oneUnparseableLineRejectsTheWholeText() {
+        #expect(EnvFormat.parseStrict("""
         FOO=1
         9BAD=2
         no equals here
         """) == nil)
-        #expect(EnvFormat.parse("dGVzdA==") == nil)
+    }
+
+    @Test func base64WithPaddingIsNotAnAssignment() {
+        #expect(EnvFormat.parseStrict("dGVzdA==") == nil)
+        #expect(EnvFormat.parseStrict("dGVzdGluZw=") == nil)
+    }
+
+    @Test func emptyAssignmentAmongOthersIsKept() throws {
+        let decoded = try #require(EnvFormat.parseStrict("FOO=\nBAR=1"))
+        #expect(decoded.map(\.value) == ["", "1"])
     }
 
     @Test func parseReturnsNilWhenNothingUsable() {
-        #expect(EnvFormat.parse("") == nil)
-        #expect(EnvFormat.parse("   \n# just a comment\n") == nil)
+        #expect(EnvFormat.parseStrict("") == nil)
+        #expect(EnvFormat.parseStrict("   \n# just a comment\n") == nil)
     }
 
     @Test func singleFieldEncoding() {
@@ -78,5 +86,13 @@ import Testing
         #expect(EnvFormat.sanitizeKey("a--b") == "A_B")
         #expect(EnvFormat.sanitizeKey("") == "_")
         #expect(EnvFormat.sanitizeKey("already_OK_2") == "ALREADY_OK_2")
+    }
+
+    @Test func validKeysAreIdentifiers() {
+        #expect(EnvFormat.isValidKey("_private"))
+        #expect(EnvFormat.isValidKey("Api_Key2"))
+        #expect(!EnvFormat.isValidKey("2fa"))
+        #expect(!EnvFormat.isValidKey("with space"))
+        #expect(!EnvFormat.isValidKey(""))
     }
 }

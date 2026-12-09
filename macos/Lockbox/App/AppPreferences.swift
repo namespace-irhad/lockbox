@@ -1,14 +1,46 @@
 import AppKit
 import ServiceManagement
 
+enum PreferenceKey {
+    static let appearanceMode = "appearanceMode"
+    static let dockIconHidden = "dockIconHidden"
+    static let menuBarEnabled = "menuBarEnabled"
+    static let globalQuickAccessEnabled = "globalQuickAccessEnabled"
+    static let autoLockSeconds = "autoLockSeconds"
+    static let clipboardClearSeconds = "clipboardClearSeconds"
+    static let cliAccessEnabled = "cliAccessEnabled"
+    static let cliChangesEnabled = "cliChangesEnabled"
+    static let favoriteSecretIds = "favoriteSecretIds"
+    static let recoveryPromptDismissed = "recoveryPromptDismissed"
+    static let recoveryKeyMissing = "recoveryKeyMissing"
+    static let generatorLength = "generatorLength"
+    static let generatorUpper = "generatorUpper"
+    static let generatorDigits = "generatorDigits"
+    static let generatorSymbols = "generatorSymbols"
+}
+
+enum PreferenceDefault {
+    static let menuBarEnabled = true
+    static let globalQuickAccessEnabled = true
+    static let autoLockSeconds = 300
+    static let clipboardClearSeconds = 30
+
+    static func register() {
+        UserDefaults.standard.register(defaults: [
+            PreferenceKey.menuBarEnabled: menuBarEnabled,
+            PreferenceKey.globalQuickAccessEnabled: globalQuickAccessEnabled,
+            PreferenceKey.autoLockSeconds: autoLockSeconds,
+            PreferenceKey.clipboardClearSeconds: clipboardClearSeconds,
+        ])
+    }
+}
+
 enum AppearanceMode: String, CaseIterable, Identifiable {
     case system
     case light
     case dark
 
     var id: String { rawValue }
-
-    static let defaultsKey = "appearanceMode"
 
     var label: String {
         switch self {
@@ -26,21 +58,21 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
         }
     }
 
+    @MainActor
     func apply() {
         NSApp.appearance = appearance
     }
 
     static var saved: AppearanceMode {
-        UserDefaults.standard.string(forKey: defaultsKey)
+        UserDefaults.standard.string(forKey: PreferenceKey.appearanceMode)
             .flatMap(AppearanceMode.init(rawValue:)) ?? .system
     }
 }
 
+@MainActor
 enum DockVisibility {
-    static let hiddenKey = "dockIconHidden"
-
     static var hidden: Bool {
-        UserDefaults.standard.bool(forKey: hiddenKey)
+        UserDefaults.standard.bool(forKey: PreferenceKey.dockIconHidden)
     }
 
     static func apply() {
@@ -54,6 +86,7 @@ enum DockVisibility {
     }
 }
 
+@MainActor
 enum LoginLaunch {
     static var isEnabled: Bool {
         SMAppService.mainApp.status == .enabled
@@ -79,27 +112,21 @@ enum LoginLaunch {
     }
 }
 
-enum SettingsAction {
-    case changePassword
-    case regenerateRecovery
-}
-
+@MainActor
 final class DefaultsChangeObserver {
-    private var observer: NSObjectProtocol?
+    private let observer: NSObjectProtocol
 
-    init(_ onChange: @escaping () -> Void) {
+    init(_ onChange: @escaping @MainActor () -> Void) {
         observer = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification,
             object: nil,
             queue: .main
         ) { _ in
-            onChange()
+            MainActor.assumeIsolated(onChange)
         }
     }
 
     deinit {
-        if let observer {
-            NotificationCenter.default.removeObserver(observer)
-        }
+        NotificationCenter.default.removeObserver(observer)
     }
 }

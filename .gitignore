@@ -1,8 +1,14 @@
 /target
+dist/
 .DS_Store
 xcuserdata/
 DerivedData/
 *.xcuserstate
 .idea/
-macos/Lockbox/Support/liblockbox_ffi.dylib
 macos/build/
+macos/Lockbox/Support/liblockbox_ffi.dylib
+macos/Lockbox/Support/LockboxFFI.swift
+macos/Lockbox/Support/lockbox_ffiFFI.h
+macos/Lockbox/Support/lockbox_ffiFFI.modulemap
+*.db
+.env

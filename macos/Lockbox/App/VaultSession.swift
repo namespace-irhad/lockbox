@@ -1,9 +1,10 @@
 import Foundation
 
+@MainActor
 final class VaultSession {
     private(set) var vault: Vault?
-    private let queue = DispatchQueue(label: "ba.lockbox.vault", qos: .userInitiated)
-    private var depth = 0
+    private let queue = DispatchQueue(label: "app.lockbox.vault", qos: .userInitiated)
+    private var nestedPerformDepth = 0
 
     var onBusyChanged: ((Bool) -> Void)?
     var onError: ((String?) -> Void)?
@@ -24,30 +25,35 @@ final class VaultSession {
         return vault
     }
 
-    func perform(_ work: () throws -> Void) {
+    @discardableResult
+    func perform(_ work: () throws -> Void) -> Bool {
         begin()
         defer { end() }
         do {
             try work()
+            return true
         } catch {
             onError?(Self.message(for: error))
+            return false
         }
     }
 
-    func performAsync<T>(
-        _ work: @escaping (Vault) throws -> T,
-        onSuccess: @escaping (T) -> Void,
-        onFailure: ((Error) -> Void)? = nil
+    func performAsync<T: Sendable>(
+        _ work: @escaping @Sendable (Vault) throws -> T,
+        onSuccess: @escaping @MainActor (T) -> Void,
+        onFailure: (@MainActor (Error) -> Void)? = nil
     ) {
-        guard let vault else {
-            onError?(String(localized: "Vault is not open."))
+        let vault: Vault
+        do {
+            vault = try require()
+        } catch {
+            onError?(Self.message(for: error))
             return
         }
         begin()
-        queue.async { [weak self] in
+        queue.async {
             let outcome = Result { try work(vault) }
             DispatchQueue.main.async {
-                guard let self else { return }
                 switch outcome {
                 case .success(let value):
                     onSuccess(value)
@@ -63,23 +69,22 @@ final class VaultSession {
         }
     }
 
-    // Nested perform calls share one busy span; busy/settled fire only at the outermost level.
     private func begin() {
-        depth += 1
-        if depth == 1 {
+        nestedPerformDepth += 1
+        if nestedPerformDepth == 1 {
             onBusyChanged?(true)
         }
         onError?(nil)
     }
 
     private func end() {
-        depth -= 1
-        guard depth == 0 else { return }
+        nestedPerformDepth -= 1
+        guard nestedPerformDepth == 0 else { return }
         onBusyChanged?(false)
         onSettled?()
     }
 
-    static func message(for error: Error) -> String {
+    nonisolated static func message(for error: Error) -> String {
         (error as? VaultError)?.userMessage ?? error.localizedDescription
     }
 }

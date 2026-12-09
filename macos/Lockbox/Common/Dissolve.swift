@@ -1,8 +1,9 @@
 import SwiftUI
 
 struct Dissolve: ViewModifier, Animatable {
+    private static let cell = 3.0
+
     var progress: Double
-    var cell: Double
 
     var animatableData: Double {
         get { progress }
@@ -10,13 +11,13 @@ struct Dissolve: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        content.colorEffect(ShaderLibrary.dissolve(.float(progress), .float(cell)))
+        content.colorEffect(ShaderLibrary.dissolve(.float(progress), .float(Self.cell)))
     }
 }
 
 extension View {
-    func dissolved(_ visible: Bool, duration: Double = 0.45, cell: Double = 3) -> some View {
-        modifier(Dissolve(progress: visible ? 1 : 0, cell: cell))
+    func dissolved(_ visible: Bool, duration: Double) -> some View {
+        modifier(Dissolve(progress: visible ? 1 : 0))
             .animation(.easeInOut(duration: duration), value: visible)
     }
 }

@@ -1,16 +1,20 @@
 import AppKit
 
+@MainActor
 final class AutoLockController {
     enum LockReason {
         case idle
         case screenLock
     }
 
-    static let timeoutKey = "autoLockSeconds"
-    static let defaultTimeout = 300
+    private static let idleCheckInterval: TimeInterval = 5
+    private static let screenLockedNotification = Notification.Name("com.apple.screenIsLocked")
 
-    static var timeoutSeconds: Int {
-        UserDefaults.standard.object(forKey: timeoutKey) as? Int ?? defaultTimeout
+    private(set) static var timeoutSeconds = 0
+
+    static func setTimeout(seconds: Int) {
+        timeoutSeconds = seconds
+        UserDefaults.standard.set(seconds, forKey: PreferenceKey.autoLockSeconds)
     }
 
     var onLockRequested: ((LockReason) -> Void)?
@@ -21,37 +25,21 @@ final class AutoLockController {
     private var armed = false
 
     init() {
+        Self.timeoutSeconds = UserDefaults.standard.integer(forKey: PreferenceKey.autoLockSeconds)
         let workspace = NSWorkspace.shared.notificationCenter
-        workspace.addObserver(
-            self,
-            selector: #selector(lockNow),
-            name: NSWorkspace.screensDidSleepNotification,
-            object: nil
-        )
-        workspace.addObserver(
-            self,
-            selector: #selector(lockNow),
-            name: NSWorkspace.willSleepNotification,
-            object: nil
-        )
-        workspace.addObserver(
-            self,
-            selector: #selector(lockNow),
-            name: NSWorkspace.sessionDidResignActiveNotification,
-            object: nil
-        )
+        for name in [
+            NSWorkspace.screensDidSleepNotification,
+            NSWorkspace.willSleepNotification,
+            NSWorkspace.sessionDidResignActiveNotification,
+        ] {
+            workspace.addObserver(self, selector: #selector(lockNow), name: name, object: nil)
+        }
         DistributedNotificationCenter.default().addObserver(
             self,
             selector: #selector(lockNow),
-            name: Notification.Name("com.apple.screenIsLocked"),
+            name: Self.screenLockedNotification,
             object: nil
         )
-    }
-
-    deinit {
-        NSWorkspace.shared.notificationCenter.removeObserver(self)
-        DistributedNotificationCenter.default().removeObserver(self)
-        disarm()
     }
 
     func arm() {
@@ -66,8 +54,10 @@ final class AutoLockController {
             }
         }
         if timer == nil {
-            let timer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
-                self?.tick()
+            let timer = Timer(timeInterval: Self.idleCheckInterval, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.lockIfIdle()
+                }
             }
             timer.tolerance = 2
             RunLoop.main.add(timer, forMode: .common)
@@ -90,10 +80,9 @@ final class AutoLockController {
         onLockRequested?(.screenLock)
     }
 
-    private func tick() {
-        guard armed else { return }
+    private func lockIfIdle() {
         let timeout = Self.timeoutSeconds
-        guard timeout > 0 else { return }
+        guard armed, timeout > 0 else { return }
         if Date().timeIntervalSince(lastActivity) >= TimeInterval(timeout) {
             onLockRequested?(.idle)
         }

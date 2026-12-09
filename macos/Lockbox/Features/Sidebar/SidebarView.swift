@@ -26,7 +26,7 @@ struct SidebarView: View {
                 }
             }
             Section("Types") {
-                ForEach(SecretType.all, id: \.self) { type in
+                ForEach(SecretType.allCases, id: \.self) { type in
                     if library.count(for: .type(type)) > 0 {
                         Label {
                             Text(type.label)
@@ -40,32 +40,11 @@ struct SidebarView: View {
                 }
             }
             Section("Folders") {
-                ForEach(library.folders, id: \.self) { folder in
-                    Label(folder, systemImage: dropTarget == folder ? "folder.fill" : "folder")
-                        .badge(library.count(for: .folder(folder)))
-                        .tag(SidebarFilter.folder(folder))
-                        .folderDropTarget(folder, library: library, highlighted: $dropTarget)
-                        .contextMenu {
-                            Button("Rename…") {
-                                if let name = MacAlerts.promptText(
-                                    title: String(localized: "Rename “\(folder)”"),
-                                    message: String(localized: "Secrets in this folder will move to the new name."),
-                                    initial: folder
-                                ) {
-                                    library.renameFolder(folder, to: name)
-                                }
-                            }
-                            if library.count(for: .folder(folder)) == 0 {
-                                Button("Remove Folder", role: .destructive) {
-                                    library.removeEmptyFolder(folder)
-                                }
-                            }
-                        }
-                }
+                ForEach(library.folders, id: \.self, content: folderRow)
                 Button {
                     promptNewFolder()
                 } label: {
-                    Label("Add Folder…", systemImage: "plus")
+                    Label("New Folder…", systemImage: "plus")
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
@@ -95,12 +74,31 @@ struct SidebarView: View {
         }
     }
 
+    private func folderRow(_ folder: String) -> some View {
+        Label(folder, systemImage: dropTarget == folder ? "folder.fill" : "folder")
+            .badge(library.count(for: .folder(folder)))
+            .tag(SidebarFilter.folder(folder))
+            .folderDropTarget(folder, library: library, highlighted: $dropTarget)
+            .contextMenu {
+                Button("Rename…") {
+                    if let name = MacAlerts.promptText(
+                        title: String(localized: "Rename “\(folder)”"),
+                        message: String(localized: "Secrets in this folder will move to the new name."),
+                        initial: folder
+                    ) {
+                        library.renameFolder(folder, to: name)
+                    }
+                }
+                if library.count(for: .folder(folder)) == 0 {
+                    Button("Remove Folder", role: .destructive) {
+                        library.removeEmptyFolder(folder)
+                    }
+                }
+            }
+    }
+
     private func promptNewFolder() {
-        if let name = MacAlerts.promptText(
-            title: String(localized: "New Folder"),
-            message: String(localized: "Name the folder."),
-            initial: ""
-        ) {
+        if let name = MacAlerts.promptNewFolder() {
             library.addFolder(name)
             library.filter = .folder(name)
         }
