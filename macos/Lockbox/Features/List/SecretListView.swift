@@ -12,19 +12,18 @@ struct SecretListView: View {
             get: { library.selectedId },
             set: { id in
                 guard let id else { return }
-                if !appState.requestSelect(id) {
-                    // The table already moved its highlight; push it back to the real selection.
-                    DispatchQueue.main.async { library.objectWillChange.send() }
+                if !appState.trySelect(id) {
+                    restoreListHighlight()
                 }
             }
         )
     }
 
-    private var groups: [(name: String, secrets: [SecretSummary])] {
-        let grouped = Dictionary(grouping: library.visibleSecrets, by: \.project)
-        return grouped.keys
-            .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
-            .map { (name: $0, secrets: grouped[$0] ?? []) }
+    private var groupsByFolder: Bool {
+        switch library.filter {
+        case .all, .favorites, .type: return true
+        case .folder, .expiring, .archive, .trash: return false
+        }
     }
 
     private var allowsNewFromContextMenu: Bool {
@@ -32,60 +31,72 @@ struct SecretListView: View {
     }
 
     var body: some View {
-        Group {
-            if library.visibleSecrets.isEmpty {
-                emptyState
-                    .contentShape(Rectangle())
-                    .contextMenu { NewSecretMenuItems(appState: appState) }
-            } else {
-                rowsList
-                    .contextMenu {
-                        if allowsNewFromContextMenu {
-                            NewSecretMenuItems(appState: appState)
-                        }
+        let visible = library.visibleSecrets
+        if visible.isEmpty {
+            emptyState
+                .contentShape(Rectangle())
+                .contextMenu { NewSecretMenuItems(appState: appState) }
+        } else {
+            rowsList(visible)
+                .contextMenu {
+                    if allowsNewFromContextMenu {
+                        NewSecretMenuItems(appState: appState)
                     }
-            }
+                }
         }
     }
 
-    @ViewBuilder
-    private var rowsList: some View {
+    private func rowsList(_ visible: [SecretSummary]) -> some View {
         List(selection: selection) {
-            switch library.filter {
-            case .trash:
-                ForEach(library.visibleSecrets, id: \.id) { secret in
-                    trashRow(secret)
-                }
-            case .archive:
-                ForEach(library.visibleSecrets, id: \.id) { secret in
-                    archiveRow(secret)
-                }
-            case .folder, .expiring:
-                ForEach(library.visibleSecrets, id: \.id) { secret in
-                    row(secret)
-                }
-            default:
-                ForEach(Array(groups.enumerated()), id: \.element.name) { index, group in
+            if groupsByFolder {
+                ForEach(Array(folderGroups(of: visible).enumerated()), id: \.element.name) { index, group in
                     folderHeader(name: group.name, count: group.secrets.count)
                         .padding(.top, index == 0 ? 0 : 2)
                     if !collapsedFolders.contains(group.name) {
-                        ForEach(group.secrets, id: \.id) { secret in
-                            row(secret)
-                        }
+                        ForEach(group.secrets, id: \.id, content: row)
                     }
                 }
+            } else {
+                ForEach(visible, id: \.id, content: row)
             }
         }
         .listStyle(.inset)
         .onDeleteCommand {
             appState.deleteSelected()
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if library.filter == .trash {
+                emptyTrashBar
+            }
+        }
+    }
+
+    private var emptyTrashBar: some View {
+        VStack(spacing: 0) {
+            Divider()
+            Button("Empty Trash…", role: .destructive, action: appState.emptyTrash)
+                .controlSize(.small)
+                .padding(8)
+        }
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+    }
+
+    private func restoreListHighlight() {
+        DispatchQueue.main.async { library.objectWillChange.send() }
+    }
+
+    private func folderGroups(of secrets: [SecretSummary]) -> [(name: String, secrets: [SecretSummary])] {
+        let grouped = Dictionary(grouping: secrets, by: \.folder)
+        return SecretLibraryStore.sorted(folders: grouped.keys)
+            .map { (name: $0, secrets: grouped[$0] ?? []) }
     }
 
     private func folderHeader(name: String, count: Int) -> some View {
-        Button {
+        let collapsed = collapsedFolders.contains(name)
+        return Button {
             withAnimation(.snappy) {
-                if collapsedFolders.contains(name) {
+                if collapsed {
                     collapsedFolders.remove(name)
                 } else {
                     collapsedFolders.insert(name)
@@ -96,7 +107,7 @@ struct SecretListView: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(collapsedFolders.contains(name) ? 0 : 90))
+                    .rotationEffect(.degrees(collapsed ? 0 : 90))
                     .frame(width: 10)
                 Image(systemName: "folder.fill")
                     .font(.system(size: 9.5, weight: .semibold))
@@ -105,7 +116,7 @@ struct SecretListView: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text("\(count)")
+                Text(verbatim: "\(count)")
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -120,6 +131,7 @@ struct SecretListView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityValue(collapsed ? Text("Collapsed") : Text("Expanded"))
         .listRowSeparator(.hidden)
         .selectionDisabled()
         .folderDropTarget(name, library: library, highlighted: $dropTargetFolder)
@@ -129,11 +141,10 @@ struct SecretListView: View {
         if let hint = ExpiryHint(expiresAt: secret.expiresAt) {
             return (hint.text, hint.tint)
         }
-        return (detail(secret) ?? DisplayDate.relative(secret.updatedAt), nil)
+        return (fieldNamesSummary(secret) ?? DisplayDate.relative(secret.updatedAt), nil)
     }
 
-    /// Describes what's inside using field names only; values never reach the list.
-    private func detail(_ secret: SecretSummary) -> String? {
+    private func fieldNamesSummary(_ secret: SecretSummary) -> String? {
         let names = secret.fieldNames
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
@@ -141,28 +152,31 @@ struct SecretListView: View {
         case .sshKey:
             return nil
         case .envFile:
-            // A single field holds raw pasted text, so there's nothing to count.
             return names.count > 1 ? String(localized: "\(names.count) variables") : nil
         default:
             return names.isEmpty ? nil : names.joined(separator: " · ")
         }
     }
 
+    @ViewBuilder
     private func row(_ secret: SecretSummary) -> some View {
+        switch library.filter {
+        case .trash: trashRow(secret)
+        case .archive: archiveRow(secret)
+        default: activeRow(secret)
+        }
+    }
+
+    private func activeRow(_ secret: SecretSummary) -> some View {
         SecretRow(
             secret: secret,
             isFavorite: library.isFavorite(secret.id),
             subtitle: subtitle(secret)
         )
             .draggable(secret.id)
-            .tag(secret.id)
-            .listRowSeparator(.hidden)
+            .secretListRow(id: secret.id)
             .contextMenu {
-                Button(
-                    library.isFavorite(secret.id)
-                        ? String(localized: "Remove from Favorites")
-                        : String(localized: "Add to Favorites")
-                ) {
+                Button(library.favoriteActionTitle(secret.id)) {
                     library.toggleFavorite(secret.id)
                 }
                 Divider()
@@ -177,15 +191,12 @@ struct SecretListView: View {
                         Button(folder) {
                             library.moveToFolder(id: secret.id, folder: folder)
                         }
-                        .disabled(folder == secret.project)
+                        .disabled(folder == secret.folder)
                     }
                     Divider()
                     Button("New Folder…") {
-                        if let name = MacAlerts.promptText(
-                            title: String(localized: "New Folder"),
-                            message: String(localized: "Move “\(secret.title)” to:"),
-                            initial: ""
-                        ) {
+                        let message = String(localized: "Move “\(secret.title)” to:")
+                        if let name = MacAlerts.promptNewFolder(message: message) {
                             library.moveToFolder(id: secret.id, folder: name)
                         }
                     }
@@ -200,40 +211,30 @@ struct SecretListView: View {
 
     private func moveToTrashButton(_ secret: SecretSummary) -> some View {
         Button("Move to Trash", role: .destructive) {
-            appState.requestSelect(secret.id)
-            if library.selectedId == secret.id {
+            if appState.trySelect(secret.id) {
                 appState.deleteSelected()
             }
         }
     }
 
     private func trashRow(_ secret: SecretSummary) -> some View {
-        SecretRow(
-            secret: secret,
-            subtitle: (
-                text: String(
-                    localized: "\(DisplayDate.daysUntilPurge(deletedAt: secret.deletedAt ?? "")) days left"
-                ),
-                tint: nil
-            )
-        )
-        .tag(secret.id)
-        .listRowSeparator(.hidden)
-        .contextMenu {
-            Button("Restore") {
-                appState.restoreFromTrash(id: secret.id)
+        let daysLeft = Expiry.daysUntilPurge(deletedAt: secret.deletedAt ?? "")
+        return SecretRow(secret: secret, subtitle: (String(localized: "\(daysLeft) days left"), nil))
+            .secretListRow(id: secret.id)
+            .contextMenu {
+                Button("Restore") {
+                    appState.restoreFromTrash(id: secret.id)
+                }
+                Divider()
+                Button("Delete Forever…", role: .destructive) {
+                    appState.deleteForever(id: secret.id)
+                }
             }
-            Divider()
-            Button("Delete Forever…", role: .destructive) {
-                appState.deleteForever(id: secret.id)
-            }
-        }
     }
 
     private func archiveRow(_ secret: SecretSummary) -> some View {
         SecretRow(secret: secret, subtitle: subtitle(secret))
-            .tag(secret.id)
-            .listRowSeparator(.hidden)
+            .secretListRow(id: secret.id)
             .contextMenu {
                 Button("Unarchive") {
                     appState.unarchiveSecret(id: secret.id)
@@ -245,16 +246,12 @@ struct SecretListView: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        if library.isDeepSearching {
-            EmptyStateView(
-                systemImage: "magnifyingglass",
-                title: "Searching…"
-            )
-        } else if !library.searchQuery.isEmpty {
+        if !library.searchQuery.isEmpty {
             EmptyStateView(
                 systemImage: "magnifyingglass",
                 title: "No matches for “\(library.searchQuery)”",
-                message: "Try a different search."
+                message: "Try a different search.",
+                iconSize: 28
             )
         } else {
             switch library.filter {
@@ -262,22 +259,19 @@ struct SecretListView: View {
                 EmptyStateView(
                     systemImage: "archivebox",
                     title: "Archive is empty",
-                    message: "Archived secrets stay out of lists and search.",
-                    iconSize: 24
+                    message: "Archived secrets stay out of lists and search."
                 )
             case .trash:
                 EmptyStateView(
                     systemImage: "trash",
                     title: "Trash is empty",
-                    message: "Deleted secrets stay here for \(VaultLimits.trashRetentionDays) days.",
-                    iconSize: 24
+                    message: "Deleted secrets stay here for \(VaultLimits.trashRetentionDays) days."
                 )
             case .folder:
                 EmptyStateView(
                     systemImage: "folder",
                     title: "No secrets in this folder",
                     message: "Create one with ⌘N.",
-                    iconSize: 24,
                     buttonTitle: "New Secret",
                     action: { appState.newSecret() }
                 )
@@ -285,30 +279,27 @@ struct SecretListView: View {
                 EmptyStateView(
                     systemImage: "star",
                     title: "No favorites",
-                    message: "Right-click a secret to add it.",
-                    iconSize: 24
+                    message: "Click the star on a secret to add it."
                 )
             case .expiring:
                 EmptyStateView(
                     systemImage: "clock.badge.exclamationmark",
                     title: "Nothing expiring soon",
-                    message: "Secrets expiring within \(SecretLibraryStore.expiryWarningDays) days appear here.",
-                    iconSize: 24
+                    message: "Secrets expiring within \(Expiry.warningDays) days appear here."
                 )
             case .type(let type):
                 EmptyStateView(
                     systemImage: type.symbol,
-                    title: "No \(type.label.lowercased()) yet",
+                    title: type.emptyListTitle,
                     iconSize: 28,
-                    buttonTitle: "Add \(type.singular)",
+                    buttonTitle: type.addButtonTitle,
                     action: { appState.newSecret(type: type) }
                 )
             case .all:
                 EmptyStateView(
                     systemImage: nil,
-                    title: "No secrets",
-                    message: "Create one with ⌘N.",
-                    iconSize: 34,
+                    title: "No secrets yet",
+                    message: "Create one with ⌘N, or paste a .env file into a new secret.",
                     buttonTitle: "New Secret",
                     action: { appState.newSecret() }
                 )
@@ -317,65 +308,8 @@ struct SecretListView: View {
     }
 }
 
-private struct SecretRow: View {
-    let secret: SecretSummary
-    var isFavorite = false
-    let subtitle: (text: String, tint: Color?)
-
-    var body: some View {
-        HStack(spacing: 9) {
-            SecretTypeTile(type: secret.secretType, side: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(secret.title)
-                    .lineLimit(1)
-                HStack(spacing: 5) {
-                    EnvBadge(environment: secret.environment)
-                    Text(subtitle.text)
-                        .font(.caption)
-                        .foregroundStyle(EmphasisStyle(
-                            standard: subtitle.tint ?? Color.secondary,
-                            emphasized: Color.white.opacity(0.85)
-                        ))
-                        .lineLimit(1)
-                }
-            }
-            Spacer(minLength: 4)
-            if isFavorite {
-                Image(systemName: "star.fill")
-                    .font(.system(size: 8))
-                    .foregroundStyle(EmphasisStyle(
-                        standard: Color(nsColor: .systemYellow),
-                        emphasized: Color.white.opacity(0.9)
-                    ))
-            }
-        }
-        .padding(.vertical, 3)
-    }
-}
-
-private struct EnvBadge: View {
-    let environment: Environment
-
-    // Dev is the default, so it stays quiet; staging and prod keep their colour.
-    private var tint: Color {
-        environment == .development ? Color.secondary : environment.tint
-    }
-
-    var body: some View {
-        Text(environment.label.uppercased())
-            .font(.system(size: 8, weight: .bold))
-            .foregroundStyle(EmphasisStyle(
-                standard: tint,
-                emphasized: Color.white
-            ))
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1.5)
-            .background(
-                Capsule().fill(EmphasisStyle(
-                    standard: tint.opacity(0.14),
-                    emphasized: Color.clear
-                ))
-            )
-            .fixedSize()
+private extension View {
+    func secretListRow(id: String) -> some View {
+        tag(id).listRowSeparator(.hidden)
     }
 }

@@ -2,15 +2,17 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+@MainActor
 enum EmergencyKit {
-    @MainActor
+    fileprivate static let pageSize = CGSize(width: 595, height: 842)
+
     static func save(code: String, vaultPath: String) {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "Lockbox-Emergency-Kit.pdf"
         panel.allowedContentTypes = [.pdf]
         panel.message = String(localized: "The kit holds your recovery key in plain text. Avoid iCloud Drive and other synced folders.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        guard !isSyncedLocation(url) || confirmSyncedLocation() else { return }
+        guard !looksCloudSynced(url) || confirmSyncedLocation() else { return }
 
         let page = EmergencyKitPage(
             code: code,
@@ -19,28 +21,8 @@ enum EmergencyKit {
             vaultPath: vaultPath,
             date: Date().formatted(date: .long, time: .omitted)
         )
-        let pdf = NSMutableData()
-        let renderer = ImageRenderer(content: page)
-        renderer.render { _, draw in
-            var mediaBox = CGRect(x: 0, y: 0, width: 595, height: 842)
-            guard let consumer = CGDataConsumer(data: pdf as CFMutableData),
-                  let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil)
-            else { return }
-            context.beginPDFPage(nil)
-            draw(context)
-            context.endPDFPage()
-            context.closePDF()
-        }
-
         do {
-            guard pdf.length > 0 else { throw CocoaError(.fileWriteUnknown) }
-            let fm = FileManager.default
-            let attributes: [FileAttributeKey: Any] = [.posixPermissions: 0o600]
-            guard fm.createFile(atPath: url.path, contents: pdf as Data, attributes: attributes)
-            else { throw CocoaError(.fileWriteUnknown) }
-            try fm.setAttributes(attributes, ofItemAtPath: url.path)
-            let size = try fm.attributesOfItem(atPath: url.path)[.size] as? Int ?? 0
-            guard size > 0 else { throw CocoaError(.fileWriteUnknown) }
+            try write(renderPDF(page), to: url)
         } catch {
             MacAlerts.info(
                 title: String(localized: "Emergency Kit Not Saved"),
@@ -49,9 +31,32 @@ enum EmergencyKit {
         }
     }
 
-    // Heuristic: iCloud Drive, File Provider folders (Dropbox, OneDrive, Google Drive),
-    // and Desktop/Documents when iCloud syncs them.
-    private static func isSyncedLocation(_ url: URL) -> Bool {
+    private static func renderPDF(_ page: EmergencyKitPage) -> Data {
+        let pdf = NSMutableData()
+        ImageRenderer(content: page).render { _, draw in
+            var mediaBox = CGRect(origin: .zero, size: pageSize)
+            guard let consumer = CGDataConsumer(data: pdf as CFMutableData),
+                  let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil)
+            else { return }
+            context.beginPDFPage(nil)
+            draw(context)
+            context.endPDFPage()
+            context.closePDF()
+        }
+        return pdf as Data
+    }
+
+    private static func write(_ pdf: Data, to url: URL) throws {
+        let fm = FileManager.default
+        let ownerOnly: [FileAttributeKey: Any] = [.posixPermissions: 0o600]
+        guard !pdf.isEmpty, fm.createFile(atPath: url.path, contents: pdf, attributes: ownerOnly)
+        else { throw CocoaError(.fileWriteUnknown) }
+        try fm.setAttributes(ownerOnly, ofItemAtPath: url.path)
+        let size = try fm.attributesOfItem(atPath: url.path)[.size] as? Int ?? 0
+        guard size > 0 else { throw CocoaError(.fileWriteUnknown) }
+    }
+
+    private static func looksCloudSynced(_ url: URL) -> Bool {
         let path = url.path
         if path.contains("/Library/Mobile Documents/") || path.contains("/Library/CloudStorage/") {
             return true
@@ -61,15 +66,12 @@ enum EmergencyKit {
         return values?.isUbiquitousItem == true
     }
 
-    @MainActor
     private static func confirmSyncedLocation() -> Bool {
-        let alert = NSAlert()
-        alert.messageText = String(localized: "Save the Emergency Kit to a synced folder?")
-        alert.informativeText = String(localized: "This folder looks like it syncs to the cloud. Anyone with access to that account could read your recovery key.")
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: String(localized: "Save Anyway"))
-        alert.addButton(withTitle: String(localized: "Cancel"))
-        return MacAlerts.present(alert) == .alertFirstButtonReturn
+        MacAlerts.confirm(
+            title: String(localized: "Save the Emergency Kit to a synced folder?"),
+            message: String(localized: "This folder looks like it syncs to the cloud. Anyone with access to that account could read your recovery key."),
+            action: String(localized: "Save Anyway")
+        )
     }
 }
 
@@ -109,7 +111,7 @@ private struct EmergencyKitPage: View {
             footer
         }
         .padding(48)
-        .frame(width: 595, height: 842, alignment: .top)
+        .frame(width: EmergencyKit.pageSize.width, height: EmergencyKit.pageSize.height, alignment: .top)
         .background(Color.white)
         .environment(\.colorScheme, .light)
     }
@@ -161,11 +163,7 @@ private struct EmergencyKitPage: View {
                         .frame(width: 110, height: 110)
                 }
             }
-            .padding(18)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color(white: 0.8), lineWidth: 1)
-            )
+            .outlinedBox()
         }
     }
 
@@ -182,11 +180,7 @@ private struct EmergencyKitPage: View {
                     .foregroundStyle(Color(white: 0.45))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(18)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color(white: 0.8), lineWidth: 1)
-            )
+            .outlinedBox()
         }
     }
 
@@ -196,12 +190,7 @@ private struct EmergencyKitPage: View {
             VStack(alignment: .leading, spacing: 6) {
                 detailRow("Vault file", value: vaultPath)
                 detailRow("Mac", value: machineName)
-                detailRow(
-                    "App version",
-                    value: Bundle.main.object(
-                        forInfoDictionaryKey: "CFBundleShortVersionString"
-                    ) as? String ?? "1.0"
-                )
+                detailRow("App version", value: AppInfo.version)
             }
         }
     }
@@ -229,5 +218,15 @@ private struct EmergencyKitPage: View {
                 .foregroundStyle(Color(white: 0.45))
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+private extension View {
+    func outlinedBox() -> some View {
+        padding(18)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color(white: 0.8), lineWidth: 1)
+            )
     }
 }

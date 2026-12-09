@@ -1,30 +1,116 @@
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
+mod client;
+mod env_names;
+mod flags;
+mod masking;
+mod project_file;
+mod run;
+mod terminal;
+#[cfg(test)]
+mod test_support;
+
+use client::{command, request, MALFORMED};
+use flags::{Parsed, Spec};
 use serde_json::{json, Value};
-use std::io::{IsTerminal, Read, Write};
-use std::os::unix::net::UnixStream;
-use std::os::unix::process::CommandExt;
-use std::process::{Command, ExitCode};
+use std::fmt::Display;
+use std::io::{ErrorKind, IsTerminal, Read, Write};
+use std::process::ExitCode;
+use terminal::printable;
 
 const USAGE: &str = "\
 Usage:
-  lockbox list                          List secrets
-  lockbox get <name> [--field <field>] [--reveal]
+  lockbox list [--json]                 List secrets: title, type, folder, environment
+  lockbox fields <name> [--env <env>]   List a secret's field names and the env vars run sets
+  lockbox get <name> [--field <field>] [--env <env>] [--reveal]
                                         Print a secret value (pipe it, or pass --reveal)
-  lockbox totp <name>                   Print the current one-time code
-  lockbox run <name> -- <cmd> [args]    Run a command with the secret's fields as env vars
+  lockbox totp <name> [--env <env>]     Print the current one-time code
+  lockbox run <name> [--env <env>] [--mask | --no-mask] -- <cmd> [args]
+                                        Run a command with the secret's fields as env vars
+  lockbox run [--env <env>] [--mask | --no-mask] -- <cmd> [args]
+                                        Run a command with the env vars from the .lockbox file
   lockbox create <name> [--type <type>] [--folder <folder>] [--env <env>]
-                                        Create a secret; values are read from stdin
-                                        (env-file type parses KEY=VALUE lines)
-  lockbox set <name> <field>            Set one field; the value is read from stdin
-  lockbox rm <name>                     Move a secret to the trash
+                                        Create a secret; the value is read from stdin
+  lockbox set <name> <field> [--env <env>]
+                                        Set one field; the value is read from stdin
+  lockbox rm <name> [--env <env>]       Move a secret to the trash
+  lockbox --help                        Print this text
+  lockbox --version                     Print the version
 
 Types: api-key, token, ssh-key, env-file, secure-item. Environments: dev, staging, prod.
 Secret values never pass through arguments, only stdin.
-The Lockbox app must be running with command-line access enabled in Settings.";
+When secrets in different environments share a name, --env picks one.
 
+A .lockbox file maps env var names to secrets, one per line. It holds names only:
+  STRIPE_SECRET_KEY = Stripe/secret_key
+  DATABASE_URL = Postgres/url
+run without a name looks for it in the current directory and its parents, up to your
+home directory. The app asks you to allow each .lockbox file the first time it is used,
+and run prints the file and the variable names it exports to stderr.
+
+When stdout or stderr is not a terminal, run replaces exported values in the
+command's output with [lockbox:NAME]. --mask does that on a terminal too, and so
+does LOCKBOX_MASK=always in the environment. --no-mask turns it off.
+
+The Lockbox app must be running, with command-line access turned on in
+Settings > Security. If the vault is locked, the app asks you to unlock it and the
+command waits up to 60 seconds. create, set and rm also need \"Allow command-line
+changes\". set and rm take the exact secret name. run refuses names that are not
+plain environment variable names or would change how programs load (PATH, DYLD_*, ...).
+
+Exit codes:
+  0  success
+  1  error
+  2  wrong usage
+  3  Lockbox is not running, command-line access is off, or the vault is locked";
+
+const SET_NEEDS_A_VALUE: &str =
+    "pipe the value on stdin, for example: pbpaste | lockbox set name field";
+const CREATE_GOT_NOTHING: &str =
+    "nothing arrived on stdin. Pipe the value, for example: pbpaste | lockbox create name";
+
+const EXIT_ERROR: u8 = 1;
+const EXIT_USAGE: u8 = 2;
+const EXIT_UNAVAILABLE: u8 = 3;
+
+const LIST: Spec = Spec {
+    values: &[],
+    switches: &["--json"],
+    positionals: 0..=0,
+};
+const NAMED: Spec = Spec {
+    values: &["--env"],
+    switches: &[],
+    positionals: 1..=1,
+};
+const GET: Spec = Spec {
+    values: &["--field", "--env"],
+    switches: &["--reveal"],
+    positionals: 1..=1,
+};
+const CREATE: Spec = Spec {
+    values: &["--type", "--folder", "--env"],
+    switches: &[],
+    positionals: 1..=1,
+};
+const SET: Spec = Spec {
+    values: &["--env"],
+    switches: &[],
+    positionals: 2..=2,
+};
+
+const PAYLOAD_KEYS: &[(&str, &str)] = &[
+    ("--env", "environment"),
+    ("--field", "field"),
+    ("--type", "type"),
+    ("--folder", "folder"),
+];
+
+#[derive(Debug)]
 enum CliError {
     Usage,
+    Arguments(String),
+    Unavailable(String),
     Message(String),
 }
 
@@ -40,370 +126,356 @@ impl From<&str> for CliError {
     }
 }
 
+impl CliError {
+    fn exit_code(&self) -> u8 {
+        match self {
+            Self::Usage | Self::Arguments(_) => EXIT_USAGE,
+            Self::Unavailable(_) => EXIT_UNAVAILABLE,
+            Self::Message(_) => EXIT_ERROR,
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
+        Some("--help" | "-h") => print_lines([USAGE]),
+        Some("--version") => print_lines([concat!("lockbox ", env!("CARGO_PKG_VERSION"))]),
         Some("list") => list(&args[1..]),
+        Some("fields") => fields(&args[1..]),
         Some("get") => get(&args[1..]),
         Some("totp") => totp(&args[1..]),
-        Some("run") => run(&args[1..]),
+        Some("run") => run::run(&args[1..]),
         Some("create") => create(&args[1..]),
         Some("set") => set(&args[1..]),
         Some("rm") => remove(&args[1..]),
         _ => Err(CliError::Usage),
     };
-    match result {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(CliError::Usage) => {
-            eprintln!("{USAGE}");
-            ExitCode::from(2)
-        }
-        Err(CliError::Message(message)) => {
-            eprintln!("lockbox: {message}");
-            ExitCode::FAILURE
-        }
+    let Err(error) = result else {
+        return ExitCode::SUCCESS;
+    };
+    match &error {
+        CliError::Usage => eprintln!("{USAGE}"),
+        CliError::Arguments(message)
+        | CliError::Unavailable(message)
+        | CliError::Message(message) => eprintln!("lockbox: {message}"),
     }
+    ExitCode::from(error.exit_code())
 }
 
-fn usage_error(args: &[String], expected: usize) -> CliError {
-    match args.get(expected) {
-        Some(extra) => CliError::Message(format!("unexpected argument: {extra}")),
-        None => CliError::Usage,
+fn payload(command: &str, positionals: &[&str], parsed: &Parsed<'_>) -> Value {
+    let mut payload = json!({"cmd": command});
+    for (key, value) in positionals.iter().zip(&parsed.positionals) {
+        payload[*key] = json!(value);
     }
+    for (flag, key) in PAYLOAD_KEYS {
+        if let Some(value) = parsed.value(flag) {
+            payload[*key] = json!(value);
+        }
+    }
+    payload
+}
+
+fn named(command: &str, args: &[String]) -> Result<Value, CliError> {
+    Ok(payload(command, &["query"], &flags::parse(args, &NAMED)?))
 }
 
 fn list(args: &[String]) -> Result<(), CliError> {
-    if !args.is_empty() {
-        return Err(usage_error(args, 0));
+    let as_json = flags::parse(args, &LIST)?.has("--json");
+    let response = request(&json!({"cmd": command::LIST}))?;
+    let secrets = response["secrets"].as_array().ok_or(MALFORMED)?;
+    if as_json {
+        print_lines([format!("{:#}", response["secrets"])])
+    } else {
+        print_rows(secrets, &["title", "type", "folder", "environment"])
     }
-    let response = request(json!({"cmd": "list"}))?;
-    let secrets = response["secrets"].as_array().ok_or("malformed response")?;
-    for secret in secrets {
-        println!(
-            "{}\t{}\t{}",
-            secret["title"].as_str().unwrap_or(""),
-            secret["type"].as_str().unwrap_or(""),
-            secret["folder"].as_str().unwrap_or("")
-        );
+}
+
+fn fields(args: &[String]) -> Result<(), CliError> {
+    let response = request(&named(command::FIELDS, args)?)?;
+    let fields = response["fields"].as_array().ok_or(MALFORMED)?;
+    print_rows(fields, &["name", "variable"])
+}
+
+fn print_rows(rows: &[Value], columns: &[&str]) -> Result<(), CliError> {
+    print_lines(rows.iter().map(|row| tab_separated(row, columns)))
+}
+
+fn print_lines<T: Display>(lines: impl IntoIterator<Item = T>) -> Result<(), CliError> {
+    write_lines(std::io::stdout().lock(), lines)
+}
+
+fn write_lines<T: Display>(
+    mut output: impl Write,
+    lines: impl IntoIterator<Item = T>,
+) -> Result<(), CliError> {
+    for line in lines {
+        match writeln!(output, "{line}") {
+            Err(error) if error.kind() == ErrorKind::BrokenPipe => return Ok(()),
+            written => written.map_err(|error| error.to_string())?,
+        }
     }
     Ok(())
 }
 
+fn tab_separated(row: &Value, columns: &[&str]) -> String {
+    columns
+        .iter()
+        .map(|column| printable(row[*column].as_str().unwrap_or("")))
+        .collect::<Vec<_>>()
+        .join("\t")
+}
+
 fn get(args: &[String]) -> Result<(), CliError> {
-    let mut name = None;
-    let mut field = None;
-    let mut reveal = false;
-    let mut iter = args.iter();
-    while let Some(arg) = iter.next() {
-        match arg.as_str() {
-            "--field" => field = Some(iter.next().ok_or("--field needs a value")?.clone()),
-            "--reveal" => reveal = true,
-            other if name.is_none() => name = Some(other.to_string()),
-            other => return Err(format!("unexpected argument: {other}").into()),
-        }
-    }
-    let name = name.ok_or(CliError::Usage)?;
-    if !reveal && std::io::stdout().is_terminal() {
+    let parsed = flags::parse(args, &GET)?;
+    if !parsed.has("--reveal") && std::io::stdout().is_terminal() {
         return Err(
             "refusing to print a secret to the terminal. Pipe the output or pass --reveal".into(),
         );
     }
-    let mut payload = json!({"cmd": "get", "query": name});
-    if let Some(field) = field {
-        payload["field"] = Value::String(field);
-    }
-    Ok(print_value(payload)?)
+    print_value(&payload(command::GET, &["query"], &parsed))
 }
 
 fn totp(args: &[String]) -> Result<(), CliError> {
-    let [name] = args else {
-        return Err(usage_error(args, 1));
-    };
-    Ok(print_value(json!({"cmd": "totp", "query": name}))?)
+    print_value(&named(command::TOTP, args)?)
 }
 
-fn print_value(payload: Value) -> Result<(), String> {
+fn print_value(payload: &Value) -> Result<(), CliError> {
     let response = request(payload)?;
-    println!(
-        "{}",
-        response["value"].as_str().ok_or("malformed response")?
-    );
-    Ok(())
-}
-
-fn split_run_args(args: &[String]) -> Result<(&str, &str, &[String]), String> {
-    let separator = args
-        .iter()
-        .position(|arg| arg == "--")
-        .ok_or("run needs a command after --")?;
-    let name = match &args[..separator] {
-        [name] => name,
-        [] => return Err("run needs a secret name before --".into()),
-        [_, extra, ..] => return Err(format!("unexpected argument: {extra}")),
-    };
-    let [command, rest @ ..] = &args[separator + 1..] else {
-        return Err("run needs a command after --".into());
-    };
-    Ok((name, command, rest))
-}
-
-fn run(args: &[String]) -> Result<(), CliError> {
-    let (name, command, rest) = split_run_args(args)?;
-
-    let response = request(json!({"cmd": "fields", "query": name}))?;
-    let fields = response["fields"].as_array().ok_or("malformed response")?;
-
-    let mut child = Command::new(command);
-    child.args(rest);
-    for field in fields {
-        let key = field["name"].as_str().unwrap_or("");
-        let value = field["value"].as_str().unwrap_or("");
-        if !key.is_empty() {
-            child.env(key, value);
-        }
-    }
-    Err(format!("failed to run {command}: {}", child.exec()).into())
+    print_lines([response["value"].as_str().ok_or(MALFORMED)?])
 }
 
 fn create(args: &[String]) -> Result<(), CliError> {
-    let mut name = None;
-    let mut kind = "secure-item".to_string();
-    let mut folder = None;
-    let mut environment = "dev".to_string();
-    let mut iter = args.iter();
-    while let Some(arg) = iter.next() {
-        match arg.as_str() {
-            "--type" => kind = iter.next().ok_or("--type needs a value")?.clone(),
-            "--folder" => folder = Some(iter.next().ok_or("--folder needs a value")?.clone()),
-            "--env" => environment = iter.next().ok_or("--env needs a value")?.clone(),
-            other if name.is_none() => name = Some(other.to_string()),
-            other => return Err(format!("unexpected argument: {other}").into()),
-        }
+    let mut payload = payload(command::CREATE, &["title"], &flags::parse(args, &CREATE)?);
+    if !std::io::stdin().is_terminal() {
+        payload["content"] = json!(piped_value(std::io::stdin(), CREATE_GOT_NOTHING)?);
     }
-    let name = name.ok_or(CliError::Usage)?;
-
-    let fields = if std::io::stdin().is_terminal() {
-        Vec::new()
-    } else {
-        let mut input = String::new();
-        std::io::stdin()
-            .read_to_string(&mut input)
-            .map_err(|error| error.to_string())?;
-        if kind == "env-file" {
-            parse_env(&input)
-        } else {
-            let value = input.trim_end_matches('\n');
-            if value.is_empty() {
-                Vec::new()
-            } else {
-                vec![(default_field_name(&kind).to_string(), value.to_string())]
-            }
-        }
-    };
-
-    let mut payload = json!({
-        "cmd": "create",
-        "title": name,
-        "type": kind,
-        "environment": environment,
-        "fields": fields
-            .iter()
-            .map(|(key, value)| json!({"name": key, "value": value}))
-            .collect::<Vec<_>>(),
-    });
-    if let Some(folder) = folder {
-        payload["folder"] = Value::String(folder);
-    }
-    let response = request(payload)?;
-    eprintln!("created {}", response["value"].as_str().unwrap_or(&name));
+    eprintln!("created {}", changed_title(&request(&payload)?));
     Ok(())
 }
 
 fn set(args: &[String]) -> Result<(), CliError> {
-    let [name, field] = args else {
-        return Err(usage_error(args, 2));
-    };
+    let mut payload = payload(
+        command::SET,
+        &["query", "field"],
+        &flags::parse(args, &SET)?,
+    );
     if std::io::stdin().is_terminal() {
-        return Err(
-            "pipe the value on stdin, for example: pbpaste | lockbox set name field".into(),
-        );
+        return Err(SET_NEEDS_A_VALUE.into());
     }
-    let mut value = String::new();
-    std::io::stdin()
-        .read_to_string(&mut value)
-        .map_err(|error| error.to_string())?;
-    let value = value.trim_end_matches('\n');
-    let response = request(json!({
-        "cmd": "set", "query": name, "field": field, "value": value,
-    }))?;
-    eprintln!("updated {}", response["value"].as_str().unwrap_or(name));
+    payload["value"] = json!(piped_value(std::io::stdin(), SET_NEEDS_A_VALUE)?);
+    eprintln!("updated {}", changed_title(&request(&payload)?));
     Ok(())
 }
 
 fn remove(args: &[String]) -> Result<(), CliError> {
-    let [name] = args else {
-        return Err(usage_error(args, 1));
-    };
-    let response = request(json!({"cmd": "trash", "query": name}))?;
-    eprintln!(
-        "moved {} to the trash",
-        response["value"].as_str().unwrap_or(name)
-    );
+    let response = request(&named(command::TRASH, args)?)?;
+    eprintln!("moved {} to the trash", changed_title(&response));
     Ok(())
 }
 
-fn default_field_name(kind: &str) -> &'static str {
-    match kind {
-        "api-key" | "ssh-key" => "key",
-        "token" => "token",
-        _ => "secret",
-    }
+fn changed_title(response: &Value) -> String {
+    printable(response["value"].as_str().unwrap_or_default())
 }
 
-fn parse_env(input: &str) -> Vec<(String, String)> {
-    input
-        .lines()
-        .filter_map(|line| {
-            let line = line.trim().strip_prefix("export ").unwrap_or(line.trim());
-            if line.is_empty() || line.starts_with('#') {
-                return None;
-            }
-            let (key, value) = line.split_once('=')?;
-            let key = key.trim();
-            if key.is_empty() {
-                return None;
-            }
-            let value = value.trim();
-            let value = value
-                .strip_prefix('"')
-                .and_then(|rest| rest.strip_suffix('"'))
-                .or_else(|| {
-                    value
-                        .strip_prefix('\'')
-                        .and_then(|rest| rest.strip_suffix('\''))
-                })
-                .unwrap_or(value);
-            Some((key.to_string(), value.to_string()))
-        })
-        .collect()
-}
-
-fn socket_path() -> Result<String, String> {
-    let home = std::env::var("HOME").map_err(|_| "HOME is not set")?;
-    Ok(socket_path_in(&home))
-}
-
-fn socket_path_in(home: &str) -> String {
-    format!("{home}/Library/Application Support/Lockbox/cli.sock")
-}
-
-fn request(payload: Value) -> Result<Value, String> {
-    let path = socket_path()?;
-    let mut stream = UnixStream::connect(&path).map_err(|_| {
-        "the Lockbox app is not running, or command-line access is disabled in Settings"
-    })?;
-    let mut line = payload.to_string();
-    line.push('\n');
-    stream
-        .write_all(line.as_bytes())
+fn piped_value(mut source: impl Read, when_empty: &str) -> Result<String, CliError> {
+    let mut input = String::new();
+    source
+        .read_to_string(&mut input)
         .map_err(|error| error.to_string())?;
-    let mut raw = String::new();
-    stream
-        .read_to_string(&mut raw)
-        .map_err(|error| error.to_string())?;
-    let response: Value =
-        serde_json::from_str(raw.trim()).map_err(|_| "malformed response from the app")?;
-    if response["ok"].as_bool() == Some(true) {
-        return Ok(response);
+    let value = input.trim_end_matches('\n');
+    if value.is_empty() {
+        return Err(when_empty.into());
     }
-    match response["error"].as_str() {
-        Some("locked") => Err("the vault is locked. Unlock Lockbox first".into()),
-        Some("not-found") => Err("no secret matches that name".into()),
-        Some("ambiguous") => {
-            let candidates = response["candidates"]
-                .as_array()
-                .map(|list| {
-                    list.iter()
-                        .filter_map(Value::as_str)
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                })
-                .unwrap_or_default();
-            Err(format!("several secrets match: {candidates}"))
-        }
-        Some(other) => Err(other.to_string()),
-        None => Err("malformed response from the app".into()),
-    }
+    Ok(value.to_string())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::split_run_args;
+    use super::{
+        flags, named, payload, piped_value, tab_separated, write_lines, CliError, CREATE, GET,
+        LIST, SET, SET_NEEDS_A_VALUE, USAGE,
+    };
+    use crate::test_support::words;
+    use serde_json::json;
+    use std::io::{self, ErrorKind, Write};
 
-    fn words(input: &str) -> Vec<String> {
-        input.split_whitespace().map(str::to_string).collect()
+    struct ClosedPipe {
+        writes: usize,
+        failure: ErrorKind,
+    }
+
+    impl Write for ClosedPipe {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            self.writes += 1;
+            Err(self.failure.into())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
     }
 
     #[test]
-    fn parses_env_lines() {
-        let parsed = super::parse_env(
-            "# comment\nexport A=1\nB = \"two\"\n\nC='three'\nbroken\n=nokey\nD=\nURL=postgres://u:p@h?x=1\nE=\"unclosed\n",
-        );
+    fn an_empty_value_on_stdin_is_refused() {
+        for input in ["", "\n", "\n\n"] {
+            assert!(matches!(
+                piped_value(input.as_bytes(), SET_NEEDS_A_VALUE),
+                Err(CliError::Message(message)) if message == SET_NEEDS_A_VALUE
+            ));
+        }
         assert_eq!(
-            parsed,
-            vec![
-                ("A".to_string(), "1".to_string()),
-                ("B".to_string(), "two".to_string()),
-                ("C".to_string(), "three".to_string()),
-                ("D".to_string(), String::new()),
-                ("URL".to_string(), "postgres://u:p@h?x=1".to_string()),
-                ("E".to_string(), "\"unclosed".to_string()),
-            ]
-        );
-    }
-
-    #[test]
-    fn socket_path_uses_home() {
-        assert_eq!(
-            super::socket_path_in("/tmp/testhome"),
-            "/tmp/testhome/Library/Application Support/Lockbox/cli.sock"
-        );
-    }
-
-    #[test]
-    fn run_without_separator_is_rejected() {
-        assert_eq!(
-            split_run_args(&words("")).unwrap_err(),
-            "run needs a command after --"
-        );
-        assert_eq!(
-            split_run_args(&words("name")).unwrap_err(),
-            "run needs a command after --"
+            piped_value(" a\nb\n\n".as_bytes(), SET_NEEDS_A_VALUE).unwrap(),
+            " a\nb"
         );
     }
 
     #[test]
-    fn run_without_name_is_rejected() {
+    fn a_closed_pipe_ends_the_output_without_an_error() {
+        let mut pipe = ClosedPipe {
+            writes: 0,
+            failure: ErrorKind::BrokenPipe,
+        };
+        assert!(write_lines(&mut pipe, ["a", "b"]).is_ok());
+        assert_eq!(pipe.writes, 1);
+
+        let mut disk = ClosedPipe {
+            writes: 0,
+            failure: ErrorKind::StorageFull,
+        };
+        assert!(matches!(
+            write_lines(&mut disk, ["a"]),
+            Err(CliError::Message(_))
+        ));
+    }
+
+    #[test]
+    fn exit_codes_are_distinct() {
+        assert_eq!(CliError::Message(String::new()).exit_code(), 1);
+        assert_eq!(CliError::Usage.exit_code(), 2);
+        assert_eq!(CliError::Arguments(String::new()).exit_code(), 2);
+        assert_eq!(CliError::Unavailable(String::new()).exit_code(), 3);
+    }
+
+    #[test]
+    fn get_takes_a_name_and_optional_flags() {
+        let args = words("--reveal stripe --field key --env prod");
+        let parsed = flags::parse(&args, &GET).unwrap();
         assert_eq!(
-            split_run_args(&words("--")).unwrap_err(),
-            "run needs a secret name before --"
+            payload("get", &["query"], &parsed),
+            json!({"cmd": "get", "query": "stripe", "field": "key", "environment": "prod"})
+        );
+        assert!(parsed.has("--reveal"));
+    }
+
+    #[test]
+    fn named_commands_take_a_name_and_an_environment() {
+        assert_eq!(
+            named("totp", &words("stripe")).unwrap(),
+            json!({"cmd": "totp", "query": "stripe"})
+        );
+        assert_eq!(
+            named("trash", &words("--env prod stripe")).unwrap(),
+            json!({"cmd": "trash", "query": "stripe", "environment": "prod"})
         );
     }
 
     #[test]
-    fn run_rejects_extra_positional() {
+    fn named_commands_reject_missing_extra_and_unknown_arguments() {
+        assert!(matches!(named("totp", &words("")), Err(CliError::Usage)));
+        for (input, expected) in [
+            ("a b", "unexpected argument: b"),
+            ("a --env", "--env needs a value"),
+            ("--help", "unknown option: --help"),
+            ("a --reveal", "unknown option: --reveal"),
+        ] {
+            assert!(matches!(
+                named("totp", &words(input)),
+                Err(CliError::Arguments(message)) if message == expected
+            ));
+        }
+    }
+
+    #[test]
+    fn set_takes_a_name_and_a_field() {
+        let args = words("stripe key --env dev");
         assert_eq!(
-            split_run_args(&words("a b -- echo")).unwrap_err(),
-            "unexpected argument: b"
+            payload(
+                "set",
+                &["query", "field"],
+                &flags::parse(&args, &SET).unwrap()
+            ),
+            json!({"cmd": "set", "query": "stripe", "field": "key", "environment": "dev"})
+        );
+        assert!(matches!(
+            flags::parse(&words("a --env dev"), &SET),
+            Err(CliError::Usage)
+        ));
+    }
+
+    #[test]
+    fn create_sends_only_the_flags_that_were_given() {
+        let args = words("stripe");
+        assert_eq!(
+            payload("create", &["title"], &flags::parse(&args, &CREATE).unwrap()),
+            json!({"cmd": "create", "title": "stripe"})
+        );
+        let args = words("--type api-key stripe --folder Work --env prod");
+        assert_eq!(
+            payload("create", &["title"], &flags::parse(&args, &CREATE).unwrap()),
+            json!({
+                "cmd": "create",
+                "title": "stripe",
+                "type": "api-key",
+                "folder": "Work",
+                "environment": "prod",
+            })
+        );
+        assert!(matches!(
+            flags::parse(&words("--type token"), &CREATE),
+            Err(CliError::Usage)
+        ));
+    }
+
+    #[test]
+    fn list_takes_only_the_json_flag() {
+        assert!(!flags::parse(&words(""), &LIST).unwrap().has("--json"));
+        assert!(flags::parse(&words("--json"), &LIST).unwrap().has("--json"));
+        for (input, extra) in [("stripe", "stripe"), ("--json more", "more")] {
+            assert!(matches!(
+                flags::parse(&words(input), &LIST),
+                Err(CliError::Arguments(message)) if message == format!("unexpected argument: {extra}")
+            ));
+        }
+    }
+
+    #[test]
+    fn rows_are_tab_separated_and_never_carry_other_keys() {
+        let row = json!({"title": "Stripe", "type": "api-key", "folder": "Work", "value": "x"});
+        assert_eq!(
+            tab_separated(&row, &["title", "type", "folder", "environment"]),
+            "Stripe\tapi-key\tWork\t"
         );
     }
 
     #[test]
-    fn run_splits_name_command_and_args() {
-        let args = words("a -- echo hi");
-        let (name, command, rest) = split_run_args(&args).unwrap();
-        assert_eq!(name, "a");
-        assert_eq!(command, "echo");
-        assert_eq!(rest, ["hi".to_string()]);
+    fn a_title_with_tabs_or_escape_sequences_stays_in_its_own_cell() {
+        let row = json!({"title": "a\tb\n\u{1b}[31m", "type": "token"});
+        assert_eq!(
+            tab_separated(&row, &["title", "type"]),
+            "a\\tb\\n\\u{1b}[31m\ttoken"
+        );
+    }
+
+    #[test]
+    fn usage_names_every_command() {
+        for command in [
+            "list", "fields", "get", "totp", "run", "create", "set", "rm",
+        ] {
+            assert!(
+                USAGE.contains(&format!("  lockbox {command} ")),
+                "{command}"
+            );
+        }
     }
 }

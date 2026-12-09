@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Floating ⌘K palette anchored near the top of the main window.
+@MainActor
 final class QuickOpenPanelController: NSObject, NSWindowDelegate {
     private let appState: AppState
     private weak var parentWindow: NSWindow?
@@ -25,6 +25,10 @@ final class QuickOpenPanelController: NSObject, NSWindowDelegate {
                     self?.dismiss()
                     self?.appState.revealAndSelect(id)
                 },
+                onCopy: { [weak self] id in
+                    self?.dismiss()
+                    self?.appState.copyPrimary(id: id)
+                },
                 onCreate: { [weak self] title in
                     self?.dismiss()
                     self?.appState.newSecret(title: title)
@@ -36,21 +40,12 @@ final class QuickOpenPanelController: NSObject, NSWindowDelegate {
         )
         hosting.sizingOptions = .preferredContentSize
         let panel = KeyablePanel(
-            contentRect: .zero,
+            palette: hosting,
             styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
+            collectionBehavior: .fullScreenAuxiliary
         )
-        panel.contentViewController = hosting
-        panel.backgroundColor = .clear
-        panel.isOpaque = false
-        panel.hasShadow = true
-        panel.level = .floating
-        panel.collectionBehavior = .fullScreenAuxiliary
-        panel.isReleasedWhenClosed = false
         panel.delegate = self
         panel.onCancel = { [weak self] in self?.dismiss() }
-        panel.layoutIfNeeded()
         position(panel)
         panel.makeKeyAndOrderFront(nil)
         self.panel = panel

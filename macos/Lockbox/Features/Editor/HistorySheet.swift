@@ -1,5 +1,18 @@
 import SwiftUI
 
+private protocol VersionedContent {
+    var title: String { get }
+    var folder: String { get }
+    var environment: Environment { get }
+    var secretType: SecretType { get }
+    var fields: [SecretField] { get }
+    var notes: String { get }
+    var url: String { get }
+}
+
+extension Secret: VersionedContent {}
+extension SecretVersion: VersionedContent {}
+
 struct HistorySheet: View {
     private static let detailLabelWidth: CGFloat = 110
 
@@ -9,9 +22,9 @@ struct HistorySheet: View {
     @SwiftUI.Environment(\.dismiss) private var dismiss
     @State private var versions: [SecretVersion] = []
     @State private var loaded = false
+    @State private var loadFailure: String?
     @State private var expanded: Set<UInt32> = []
-    @State private var revealed: Set<String> = []
-    @State private var revealTimer = AutoHide()
+    @StateObject private var reveal = TimedReveal<String>()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -31,12 +44,14 @@ struct HistorySheet: View {
             if !loaded {
                 ProgressView()
                     .frame(maxWidth: .infinity, minHeight: 200)
+            } else if let loadFailure {
+                ErrorText(message: loadFailure)
+                    .frame(maxWidth: .infinity, minHeight: 200)
             } else if versions.isEmpty {
                 EmptyStateView(
                     systemImage: "clock.arrow.circlepath",
                     title: "No history yet",
-                    message: "Earlier versions appear here after you save changes.",
-                    iconSize: 24
+                    message: "Earlier versions appear here after you save changes."
                 )
                 .frame(minHeight: 200)
             } else {
@@ -60,70 +75,34 @@ struct HistorySheet: View {
                 .frame(maxHeight: 420)
 
                 Divider()
-                Text("Restoring keeps the current version in history. The last \(VaultLimits.versionCap) versions are kept.")
+                Text("Restoring keeps the current version in history. Lockbox keeps the first version and the newest \(VaultLimits.versionCap - 1).")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 10)
             }
         }
         .frame(width: 500)
-        .onAppear {
-            do {
-                versions = try appState.session.require().listVersions(id: secretId)
-            } catch {
-                appState.errorMessage = VaultSession.message(for: error)
-            }
-            loaded = true
-        }
+        .onAppear(perform: loadVersions)
         .onChange(of: expanded) { _, _ in
-            revealTimer.cancel()
-            revealed = []
-        }
-        .onDisappear {
-            revealTimer.cancel()
+            reveal.hide()
         }
     }
 
-    private struct Snapshot {
-        let title: String
-        let project: String
-        let environment: Environment
-        let secretType: SecretType
-        let fields: [SecretField]
-        let notes: String
-        let url: String
-
-        init(_ secret: Secret) {
-            title = secret.title
-            project = secret.project
-            environment = secret.environment
-            secretType = secret.secretType
-            fields = secret.fields
-            notes = secret.notes
-            url = secret.url
+    private func loadVersions() {
+        do {
+            versions = try library.versions(id: secretId)
+        } catch {
+            loadFailure = VaultSession.message(for: error)
         }
-
-        init(_ version: SecretVersion) {
-            title = version.title
-            project = version.project
-            environment = version.environment
-            secretType = version.secretType
-            fields = version.fields
-            notes = version.notes
-            url = version.url
-        }
+        loaded = true
     }
 
     private func changes(at index: Int) -> String? {
-        let older = Snapshot(versions[index])
-        let newer: Snapshot
-        if index == 0 {
-            guard let current = library.selected else { return nil }
-            newer = Snapshot(current)
-        } else {
-            newer = Snapshot(versions[index - 1])
-        }
+        let older: VersionedContent = versions[index]
+        let newer: VersionedContent? = index == 0 ? library.selected : versions[index - 1]
+        guard let newer else { return nil }
         let comparisons: [(String, Bool)] = [
             (String(localized: "Name"), older.title != newer.title),
             (String(localized: "Fields"), older.fields != newer.fields),
@@ -131,11 +110,10 @@ struct HistorySheet: View {
             (String(localized: "URL"), older.url != newer.url),
             (String(localized: "Environment"), older.environment != newer.environment),
             (String(localized: "Type"), older.secretType != newer.secretType),
-            (String(localized: "Folder"), older.project != newer.project),
+            (String(localized: "Folder"), older.folder != newer.folder),
         ]
         let labels = comparisons.filter(\.1).map(\.0)
-        guard !labels.isEmpty else { return nil }
-        return labels.joined(separator: ", ")
+        return labels.isEmpty ? nil : labels.joined(separator: ", ")
     }
 
     private var currentRow: some View {
@@ -211,7 +189,7 @@ struct HistorySheet: View {
     private func details(_ version: SecretVersion) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(version.fields.enumerated()), id: \.offset) { index, field in
-                detailField(field, key: "\(version.version)-\(index)")
+                detailField(EditorField(field), revealKey: "\(version.version)-\(index)")
             }
             if !version.url.isEmpty {
                 detailCaption("URL", value: version.url)
@@ -225,11 +203,10 @@ struct HistorySheet: View {
         .padding(.bottom, 12)
     }
 
-    private func detailField(_ field: SecretField, key: String) -> some View {
-        let editorField = EditorField(field)
-        let shown = !field.hidden || revealed.contains(key)
+    private func detailField(_ field: EditorField, revealKey: String) -> some View {
+        let shown = !field.hidden || reveal.isRevealed(revealKey)
         return HStack(spacing: 6) {
-            Text(editorField.displayName)
+            Text(field.displayName)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .frame(width: Self.detailLabelWidth, alignment: .leading)
@@ -244,20 +221,20 @@ struct HistorySheet: View {
                     .font(.system(.callout, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .accessibilityLabel(Text("Hidden"))
+                    .accessibilityLabel(Text("\(field.displayName), hidden"))
             }
             Spacer(minLength: 4)
             if field.hidden {
-                RevealToggleButton(revealed: shown) {
-                    if revealed.insert(key).inserted {
-                        revealTimer.schedule { revealed = [] }
-                    } else {
-                        revealed.remove(key)
-                    }
+                RevealToggleButton(name: field.displayName, revealed: shown) {
+                    reveal.toggle(revealKey)
                 }
             }
-            CopyFlashButton(help: "Copy") {
-                appState.copyTransient(field.value, label: editorField.displayName)
+            CopyIconButton(
+                clipboard: appState.clipboard,
+                mark: .version(revealKey),
+                help: "Copy \(field.displayName)"
+            ) {
+                appState.copyText(field.value, label: field.displayName, mark: .version(revealKey))
             }
         }
     }

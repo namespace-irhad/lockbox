@@ -1,20 +1,11 @@
 import AppKit
 import SwiftUI
 
-enum SecuritySheet: Identifiable, Equatable {
+enum SecuritySheet: Equatable {
     case recoveryKey(String)
     case recoveryUnlock
     case changePassword
     case resetPassword
-
-    var id: String {
-        switch self {
-        case .recoveryKey: return "recoveryKey"
-        case .recoveryUnlock: return "recoveryUnlock"
-        case .changePassword: return "changePassword"
-        case .resetPassword: return "resetPassword"
-        }
-    }
 }
 
 struct SecuritySheetView: View {
@@ -41,8 +32,6 @@ private struct RecoveryKeySheet: View {
     @ObservedObject var appState: AppState
     @ObservedObject var security: SecurityStore
     @State private var stored = false
-    @State private var copied = false
-    @State private var copyFlash: Task<Void, Never>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -59,15 +48,8 @@ private struct RecoveryKeySheet: View {
                 .bezel()
 
             HStack(spacing: 10) {
-                CopyTextButton(copied: copied) {
-                    appState.copyTransient(code)
-                    copied = true
-                    copyFlash?.cancel()
-                    copyFlash = Task { @MainActor in
-                        try? await Task.sleep(for: .seconds(ClipboardService.flashSeconds))
-                        guard !Task.isCancelled else { return }
-                        copied = false
-                    }
+                CopyTextButton(clipboard: appState.clipboard, mark: .recoveryKey) {
+                    appState.copyText(code, mark: .recoveryKey)
                 }
                 Button("Save Emergency Kit…") {
                     EmergencyKit.save(code: code, vaultPath: appState.vaultPath)
@@ -75,7 +57,7 @@ private struct RecoveryKeySheet: View {
                 Spacer()
             }
 
-            Toggle("I've stored this recovery key somewhere safe", isOn: $stored)
+            Toggle("I’ve stored this recovery key somewhere safe", isOn: $stored)
 
             HStack {
                 Spacer()
@@ -88,35 +70,41 @@ private struct RecoveryKeySheet: View {
         }
         .padding(24)
         .frame(width: 480)
-        .onDisappear { copyFlash?.cancel() }
     }
 }
 
 private struct RecoveryUnlockSheet: View {
+    private static let placeholder = Array(repeating: "XXXX", count: VaultLimits.recoveryCodeLength / 4)
+        .joined(separator: "-")
+
     @ObservedObject var appState: AppState
     @ObservedObject var security: SecurityStore
     @State private var code = ""
 
-    private var cleanedCount: Int {
+    private var enteredCharacters: Int {
         code.filter { !$0.isWhitespace && $0 != "-" }.count
+    }
+
+    private var canSubmit: Bool {
+        enteredCharacters == VaultLimits.recoveryCodeLength && !appState.isBusy
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label("Unlock with Recovery Key", systemImage: "key.horizontal")
                 .font(.headline)
-            Text("Enter the recovery key you saved when you set up the vault. You'll pick a new master password right after.")
+            Text("Enter the recovery key you saved when you set up the vault. You’ll pick a new master password right after.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            TextField("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX", text: $code)
+            TextField("Recovery Key", text: $code, prompt: Text(verbatim: Self.placeholder))
                 .textFieldStyle(.roundedBorder)
                 .font(.system(.body, design: .monospaced))
                 .autocorrectionDisabled()
                 .onSubmit(submit)
 
             HStack {
-                Text("\(min(cleanedCount, VaultLimits.recoveryCodeLength)) of \(VaultLimits.recoveryCodeLength) characters")
+                Text("\(min(enteredCharacters, VaultLimits.recoveryCodeLength)) of \(VaultLimits.recoveryCodeLength) characters")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -132,19 +120,8 @@ private struct RecoveryUnlockSheet: View {
                     security.activeSheet = nil
                 }
                 .keyboardShortcut(.cancelAction)
-                Button {
-                    submit()
-                } label: {
-                    HStack(spacing: 6) {
-                        if appState.isBusy {
-                            ProgressView().controlSize(.small)
-                        }
-                        Text("Unlock")
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
-                .disabled(cleanedCount != VaultLimits.recoveryCodeLength || appState.isBusy)
+                SubmitButton(title: String(localized: "Unlock"), isBusy: appState.isBusy, action: submit)
+                    .disabled(!canSubmit)
             }
         }
         .padding(24)
@@ -152,7 +129,7 @@ private struct RecoveryUnlockSheet: View {
     }
 
     private func submit() {
-        guard cleanedCount == VaultLimits.recoveryCodeLength, !appState.isBusy else { return }
+        guard canSubmit else { return }
         security.unlockWithRecovery(code)
     }
 }
@@ -170,9 +147,13 @@ private struct PasswordSheet: View {
     @State private var newPassword = ""
     @State private var confirm = ""
 
-    private var isValid: Bool {
+    private var entry: NewPassword {
+        NewPassword(password: newPassword, confirmation: confirm)
+    }
+
+    private var canSubmit: Bool {
         if mode == .change && current.isEmpty { return false }
-        return newPassword.count >= AppState.minimumPasswordLength && newPassword == confirm
+        return entry.isValid && !appState.isBusy
     }
 
     var body: some View {
@@ -204,10 +185,8 @@ private struct PasswordSheet: View {
                 SecureField("Confirm new password", text: $confirm)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(submit)
-                if !confirm.isEmpty, confirm != newPassword {
-                    Text("Passwords do not match.")
-                        .font(.caption)
-                        .foregroundStyle(Theme.production)
+                if entry.isMismatched {
+                    PasswordMismatchText()
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -224,19 +203,12 @@ private struct PasswordSheet: View {
                     }
                     .keyboardShortcut(.cancelAction)
                 }
-                Button {
-                    submit()
-                } label: {
-                    HStack(spacing: 6) {
-                        if appState.isBusy {
-                            ProgressView().controlSize(.small)
-                        }
-                        Text(mode == .change ? String(localized: "Change Password") : String(localized: "Set Password"))
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
-                .disabled(!isValid || appState.isBusy)
+                SubmitButton(
+                    title: mode == .change ? String(localized: "Change Password") : String(localized: "Set Password"),
+                    isBusy: appState.isBusy,
+                    action: submit
+                )
+                .disabled(!canSubmit)
             }
         }
         .padding(24)
@@ -244,7 +216,7 @@ private struct PasswordSheet: View {
     }
 
     private func submit() {
-        guard isValid, !appState.isBusy else { return }
+        guard canSubmit else { return }
         if mode == .change {
             security.changePassword(current: current, new: newPassword)
         } else {

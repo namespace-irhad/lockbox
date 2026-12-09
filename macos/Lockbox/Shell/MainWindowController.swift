@@ -1,22 +1,22 @@
 import AppKit
 import Combine
 import SwiftUI
-
-extension NSToolbarItem.Identifier {
-    static let newSecret = NSToolbarItem.Identifier("newSecret")
-    static let lockVault = NSToolbarItem.Identifier("lockVault")
-    static let search = NSToolbarItem.Identifier("search")
-}
+import UniformTypeIdentifiers
 
 final class MainWindowController: NSWindowController {
-    private let appState: AppState
+    private static let backupFileExtension = "lockboxbackup"
+    private static let backupContentTypes = [UTType(filenameExtension: backupFileExtension)].compactMap { $0 }
+
+    let appState: AppState
+    weak var searchItem: NSSearchToolbarItem?
     private let autoLock = AutoLockController()
-    private var settingsWindow: NSWindow?
-    private weak var searchItem: NSSearchToolbarItem?
     private var sheetController: NSViewController?
     private var cancellables: Set<AnyCancellable> = []
     private lazy var toast = ToastPresenter(window: window)
     private lazy var quickOpenPanel = QuickOpenPanelController(appState: appState, parentWindow: window)
+    private lazy var settings = SettingsWindowController(appState: appState) { [weak self] in
+        self?.bringToFront()
+    }
     private lazy var authController = NSHostingController(
         rootView: AuthView(appState: appState, security: appState.security)
     )
@@ -30,7 +30,7 @@ final class MainWindowController: NSWindowController {
             backing: .buffered,
             defer: false
         )
-        window.title = "Lockbox"
+        window.title = AppInfo.name
         window.titleVisibility = .hidden
         window.minSize = NSSize(width: 820, height: 520)
         window.isReleasedWhenClosed = false
@@ -42,9 +42,11 @@ final class MainWindowController: NSWindowController {
         autoLock.onLockRequested = { [weak self] reason in
             self?.appState.forceLock(reason: reason)
         }
-        appState.security.onStageChange = { [weak self] stage in
-            self?.apply(stage)
-        }
+        appState.security.stageChanged
+            .sink { [weak self] stage in
+                self?.apply(stage)
+            }
+            .store(in: &cancellables)
         Publishers.CombineLatest(appState.editor.$draft, appState.library.$selected)
             .sink { [weak self] draft, selected in
                 self?.syncWindowTitle(draft: draft, selected: selected)
@@ -75,10 +77,9 @@ final class MainWindowController: NSWindowController {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func start(showWindow: Bool = true) {
+    func start(showWindow: Bool) {
         appState.bootstrap()
         apply(appState.security.stage)
-        syncWindowTitle()
         window?.center()
         window?.setFrameAutosaveName("LockboxMain")
         guard showWindow else { return }
@@ -115,20 +116,16 @@ final class MainWindowController: NSWindowController {
         } else {
             window.toolbar = nil
             autoLock.disarm()
-            settingsWindow?.close()
+            settings.close()
         }
-        syncWindowTitle()
-        presentSheet(appState.security.activeSheet)
-    }
-
-    private func syncWindowTitle() {
         syncWindowTitle(draft: appState.editor.draft, selected: appState.library.selected)
+        presentSheet(appState.security.activeSheet)
     }
 
     private func syncWindowTitle(draft: Draft, selected: Secret?) {
         let name = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        window?.title = name.isEmpty ? "Lockbox" : name
-        window?.isDocumentEdited = draft.isDirty(against: selected)
+        window?.title = name.isEmpty ? AppInfo.name : name
+        window?.isDocumentEdited = appState.editor.isNew || draft.isDirty(against: selected)
     }
 
     private func presentSheet(_ sheet: SecuritySheet?) {
@@ -158,275 +155,136 @@ final class MainWindowController: NSWindowController {
     }
 
     private func dismissSheet() {
-        dismiss(&sheetController)
+        guard let sheetController else { return }
+        sheetController.presentingViewController?.dismiss(sheetController)
+        self.sheetController = nil
     }
 
-    private func dismiss(_ controller: inout NSViewController?) {
-        guard let target = controller else { return }
-        target.presentingViewController?.dismiss(target)
-        controller = nil
+    private var isMainContentFrontmost: Bool {
+        sheetController == nil && !quickOpenPanel.isPresented && window?.attachedSheet == nil
     }
 
-    // MARK: - Actions
-
-    @IBAction func lockVault(_ sender: Any?) {
+    @objc func lockVault(_ sender: Any?) {
         appState.lock()
     }
 
-    @IBAction func newSecret(_ sender: Any?) {
+    @objc func newSecret(_ sender: Any?) {
         appState.newSecret()
     }
 
     @objc func newFromTemplate(_ sender: NSMenuItem) {
-        guard sender.tag >= 0, sender.tag < SecretType.all.count else { return }
-        appState.newSecret(type: SecretType.all[sender.tag])
+        guard SecretType.allCases.indices.contains(sender.tag) else { return }
+        appState.newSecret(type: SecretType.allCases[sender.tag])
     }
 
-    @IBAction func duplicateSecret(_ sender: Any?) {
+    @objc func duplicateSecret(_ sender: Any?) {
         appState.duplicate()
     }
 
-    @IBAction func showHistory(_ sender: Any?) {
+    @objc func showHistory(_ sender: Any?) {
         appState.editor.showingHistory = true
     }
 
-    @IBAction func saveSecret(_ sender: Any?) {
+    @objc func saveSecret(_ sender: Any?) {
         appState.saveCurrentDraft()
     }
 
-    @IBAction func deleteSecret(_ sender: Any?) {
+    @objc func deleteSecret(_ sender: Any?) {
         appState.deleteSelected()
     }
 
-    @IBAction func copyAll(_ sender: Any?) {
+    @objc func toggleFavorite(_ sender: Any?) {
+        guard let id = appState.library.selectedId else { return }
+        appState.library.toggleFavorite(id)
+    }
+
+    @objc func toggleArchived(_ sender: Any?) {
+        if appState.library.selected?.isArchived == true {
+            appState.unarchiveSecret()
+        } else {
+            appState.archiveSecret()
+        }
+    }
+
+    @objc func emptyTrash(_ sender: Any?) {
+        appState.emptyTrash()
+    }
+
+    @objc func pasteEnv(_ sender: Any?) {
+        appState.editor.showingPaste = true
+    }
+
+    @objc func addField(_ sender: Any?) {
+        appState.editor.addField()
+    }
+
+    @objc func moveFieldUp(_ sender: Any?) {
+        appState.editor.moveFocusedField(by: -1)
+    }
+
+    @objc func moveFieldDown(_ sender: Any?) {
+        appState.editor.moveFocusedField(by: 1)
+    }
+
+    @objc func copyAll(_ sender: Any?) {
         appState.copyAll()
     }
 
-    private var canCopyFromList: Bool {
-        sheetController == nil && !quickOpenPanel.isPresented && window?.attachedSheet == nil
-    }
-
     @objc func copy(_ sender: Any?) {
-        guard canCopyFromList else { return }
+        guard isMainContentFrontmost else { return }
         appState.copyPrimary()
     }
 
-    @IBAction func copyTOTP(_ sender: Any?) {
-        guard canCopyFromList else { return }
+    @objc func copyTOTP(_ sender: Any?) {
+        guard isMainContentFrontmost else { return }
         appState.copyTOTP()
     }
 
-    @IBAction func focusSearch(_ sender: Any?) {
+    @objc func focusSearch(_ sender: Any?) {
         searchItem?.beginSearchInteraction()
     }
 
-    @IBAction func quickOpen(_ sender: Any?) {
+    @objc func quickOpen(_ sender: Any?) {
         guard appState.security.stage == .unlocked, sheetController == nil else { return }
         quickOpenPanel.present()
     }
 
-    @IBAction func backupVault(_ sender: Any?) {
+    @objc func backupVault(_ sender: Any?) {
         let panel = NSSavePanel()
-        let stamp = ISO8601DateFormatter.string(
-            from: Date(),
-            timeZone: .current,
-            formatOptions: [.withFullDate]
-        )
-        panel.nameFieldStringValue = "Lockbox-Backup-\(stamp).lockboxbackup"
+        let today = Date().formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+        panel.nameFieldStringValue = "Lockbox-Backup-\(today).\(Self.backupFileExtension)"
+        panel.allowedContentTypes = Self.backupContentTypes
         guard panel.runModal() == .OK, let url = panel.url else { return }
         appState.exportBackup(to: url)
     }
 
-    @IBAction func restoreVault(_ sender: Any?) {
+    @objc func restoreVault(_ sender: Any?) {
+        guard appState.security.stage != .unlocked else {
+            MacAlerts.info(title: String(localized: "Lock the vault first to restore from a backup."))
+            return
+        }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = Self.backupContentTypes
         guard panel.runModal() == .OK, let url = panel.url else { return }
         appState.restoreBackup(from: url)
     }
 
-    @IBAction func openSettings(_ sender: Any?) {
-        if settingsWindow == nil {
-            settingsWindow = makeSettingsWindow()
-        }
-        settingsWindow?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+    @objc func openSettings(_ sender: Any?) {
+        settings.show()
     }
 
-    private func makeSettingsWindow() -> NSWindow {
-        let tabs = NSTabViewController()
-        tabs.tabStyle = .toolbar
-
-        func tab(_ label: String, symbol: String, root: some View) -> NSTabViewItem {
-            let item = NSTabViewItem(viewController: NSHostingController(rootView: root))
-            item.label = label
-            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-            return item
-        }
-
-        tabs.addTabViewItem(tab(
-            String(localized: "General"),
-            symbol: "gearshape",
-            root: GeneralSettingsView()
-        ))
-        tabs.addTabViewItem(tab(
-            String(localized: "Security"),
-            symbol: "lock.shield",
-            root: SecuritySettingsView(
-                appState: appState,
-                security: appState.security
-            ) { [weak self] action in
-                self?.handleSettingsAction(action)
-            }
-        ))
-
-        let window = NSWindow(contentViewController: tabs)
-        window.title = String(localized: "Settings")
-        window.styleMask = [.titled, .closable]
-        window.toolbarStyle = .preference
-        window.isReleasedWhenClosed = false
-        window.center()
-        return window
-    }
-
-    @objc private func searchChanged(_ sender: Any?) {
-        appState.library.searchQuery = (sender as? NSSearchField)?.stringValue ?? ""
-    }
-
-    private func handleSettingsAction(_ action: SettingsAction) {
-        settingsWindow?.close()
-        bringToFront()
-        switch action {
-        case .changePassword:
-            appState.errorMessage = nil
-            appState.security.activeSheet = .changePassword
-        case .regenerateRecovery:
-            if !appState.security.hasRecovery || MacAlerts.confirmRegenerateRecovery() {
-                appState.security.generateRecoveryCode()
-            }
-        }
-    }
-
-    // MARK: - Toolbar
-
-    static func templateMenu() -> NSMenu {
-        let menu = NSMenu()
-        for (index, type) in SecretType.all.enumerated() {
-            let item = NSMenuItem(
-                title: type.singular,
-                action: #selector(newFromTemplate(_:)),
-                keyEquivalent: ""
-            )
-            item.tag = index
-            menu.addItem(item)
-        }
-        return menu
-    }
-
-    private func makeToolbar() -> NSToolbar {
-        let toolbar = NSToolbar(identifier: "LockboxToolbar")
-        toolbar.delegate = self
-        toolbar.displayMode = .iconOnly
-        toolbar.allowsUserCustomization = false
-        return toolbar
-    }
-}
-
-extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation {
-    func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
-        if item.itemIdentifier == .lockVault {
-            return appState.security.stage == .unlocked && !appState.isBusy
-        }
-        return true
-    }
-
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.toggleSidebar, .newSecret, .flexibleSpace, .search, .lockVault]
-    }
-
-    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        toolbarDefaultItemIdentifiers(toolbar)
-    }
-
-    func toolbar(
-        _ toolbar: NSToolbar,
-        itemForItemIdentifier identifier: NSToolbarItem.Identifier,
-        willBeInsertedIntoToolbar: Bool
-    ) -> NSToolbarItem? {
-        switch identifier {
-        case .newSecret:
-            let item = NSMenuToolbarItem(itemIdentifier: identifier)
-            item.image = NSImage(systemSymbolName: "plus", accessibilityDescription: String(localized: "New Secret"))
-            item.label = String(localized: "New Secret")
-            item.toolTip = String(localized: "New Secret")
-            item.isBordered = true
-            item.showsIndicator = false
-            item.menu = Self.templateMenu()
-            return item
-        case .lockVault:
-            return makeItem(identifier, symbol: "lock.fill", label: String(localized: "Lock Vault"), action: #selector(lockVault(_:)))
-        case .search:
-            let item = NSSearchToolbarItem(itemIdentifier: identifier)
-            item.label = String(localized: "Search")
-            item.preferredWidthForSearchField = 190
-            item.searchField.placeholderString = String(localized: "Search")
-            item.searchField.sendsSearchStringImmediately = true
-            item.searchField.sendsWholeSearchString = false
-            item.searchField.target = self
-            item.searchField.action = #selector(searchChanged(_:))
-            item.searchField.delegate = self
-            item.searchField.stringValue = appState.library.searchQuery
-            searchItem = item
-            return item
-        default:
-            return nil
-        }
-    }
-
-    private func makeItem(
-        _ identifier: NSToolbarItem.Identifier,
-        symbol: String,
-        label: String,
-        action: Selector
-    ) -> NSToolbarItem {
-        let item = NSToolbarItem(itemIdentifier: identifier)
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
-        item.label = label
-        item.paletteLabel = label
-        item.toolTip = label
-        item.isBordered = true
-        item.target = self
-        item.action = action
-        return item
-    }
-}
-
-extension MainWindowController: NSSearchFieldDelegate {
-    func control(
-        _ control: NSControl,
-        textView: NSTextView,
-        doCommandBy commandSelector: Selector
-    ) -> Bool {
-        guard control === searchItem?.searchField else { return false }
-        if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
-            guard control.stringValue.isEmpty else { return false }
-            window?.makeFirstResponder(nil)
-            return true
-        }
-        if commandSelector == #selector(NSResponder.insertNewline(_:)) {
-            guard let first = appState.library.visibleSecrets.first else { return true }
-            appState.requestSelect(first.id)
-            window?.makeFirstResponder(nil)
-            return true
-        }
-        return false
+    @objc func setUpCommandLine(_ sender: Any?) {
+        settings.show(.security)
     }
 }
 
 extension MainWindowController: NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         let unlocked = appState.security.stage == .unlocked
-        let hasSelection = appState.library.selectedId != nil
+        let selected = appState.library.selected
+        let hasSelection = selected != nil
         switch menuItem.action {
         case #selector(newSecret(_:)), #selector(newFromTemplate(_:)), #selector(focusSearch(_:)),
              #selector(backupVault(_:)):
@@ -436,29 +294,43 @@ extension MainWindowController: NSMenuItemValidation {
         case #selector(quickOpen(_:)):
             return unlocked && appState.security.activeSheet == nil
         case #selector(saveSecret(_:)):
-            return unlocked && hasSelection && appState.editor.canSave
+            return unlocked && appState.editor.canSave
         case #selector(deleteSecret(_:)):
-            menuItem.title = appState.library.selected?.deletedAt != nil
+            menuItem.title = selected?.isTrashed == true
                 ? String(localized: "Delete Forever…")
                 : String(localized: "Move to Trash")
             return unlocked && hasSelection
         case #selector(duplicateSecret(_:)):
             return unlocked && hasSelection
         case #selector(showHistory(_:)):
-            return unlocked
-                && hasSelection
-                && appState.library.selected?.deletedAt == nil
-                && canCopyFromList
+            return unlocked && selected?.isTrashed == false && isMainContentFrontmost
+        case #selector(toggleFavorite(_:)):
+            menuItem.title = selected.map { appState.library.favoriteActionTitle($0.id) }
+                ?? String(localized: "Add to Favorites")
+            return unlocked && selected?.isTrashed == false && selected?.isArchived == false
+        case #selector(toggleArchived(_:)):
+            menuItem.title = selected?.isArchived == true
+                ? String(localized: "Unarchive")
+                : String(localized: "Move to Archive")
+            return unlocked && selected?.isTrashed == false
+        case #selector(emptyTrash(_:)):
+            return unlocked && !appState.library.trashed.isEmpty
+        case #selector(pasteEnv(_:)), #selector(addField(_:)):
+            return appState.editor.canEditFields && isMainContentFrontmost
+        case #selector(moveFieldUp(_:)):
+            return appState.editor.canMoveFocusedField(by: -1) && isMainContentFrontmost
+        case #selector(moveFieldDown(_:)):
+            return appState.editor.canMoveFocusedField(by: 1) && isMainContentFrontmost
         case #selector(restoreVault(_:)):
-            return !unlocked && !appState.isBusy
+            return !appState.isBusy
         case #selector(copyAll(_:)):
             return unlocked && appState.editor.canCopyAll
         case #selector(copy(_:)):
-            let label = canCopyFromList ? appState.primaryCopyLabel : nil
+            let label = isMainContentFrontmost ? appState.primaryCopyLabel : nil
             menuItem.title = label.map { String(localized: "Copy \($0)") } ?? String(localized: "Copy")
             return label != nil
         case #selector(copyTOTP(_:)):
-            return unlocked && appState.selectedTOTPConfig != nil && canCopyFromList
+            return unlocked && appState.selectedTOTPConfig != nil && isMainContentFrontmost
         default:
             return true
         }

@@ -10,7 +10,7 @@ final class WorkspaceSplitController: NSSplitViewController {
                 rootView: SidebarView(appState: appState, library: appState.library)
             )
         )
-        sidebar.minimumThickness = 160
+        sidebar.minimumThickness = 184
         sidebar.maximumThickness = 240
         sidebar.holdingPriority = .defaultHigh
 
@@ -44,5 +44,14 @@ final class WorkspaceSplitController: NSSplitViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override func validateUserInterfaceItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
+        if item.action == #selector(toggleSidebar(_:)), let menuItem = item as? NSMenuItem {
+            menuItem.title = splitViewItems.first?.isCollapsed == true
+                ? String(localized: "Show Sidebar")
+                : String(localized: "Hide Sidebar")
+        }
+        return super.validateUserInterfaceItem(item)
     }
 }

@@ -1,10 +1,18 @@
 import AppKit
 
+@MainActor
 final class ClipboardService: ObservableObject {
     enum Mark: Equatable {
         case none
         case field(UUID)
+        case oneTimeCode(UUID)
+        case variable(String)
+        case version(String)
+        case body
         case all
+        case pastedText
+        case generatedPassword
+        case recoveryKey
     }
 
     struct Toast: Equatable {
@@ -18,61 +26,51 @@ final class ClipboardService: ObservableObject {
         let total: TimeInterval
     }
 
-    static let clearSecondsKey = "clipboardClearSeconds"
-    static let defaultClearSeconds = 30
-    static let flashSeconds: TimeInterval = 1.5
-    private static let toastSeconds: TimeInterval = 2.6
+    private static let flashDuration: Duration = .seconds(1.5)
+    private static let toastDuration: Duration = .seconds(2.6)
 
-    @Published private(set) var copiedFieldId: UUID?
-    @Published private(set) var copiedAll = false
+    @Published private var flashed: Mark = .none
     @Published private(set) var toast: Toast?
     @Published private(set) var countdown: Countdown?
 
-    static var clearSeconds: Int {
-        UserDefaults.standard.object(forKey: clearSecondsKey) as? Int ?? defaultClearSeconds
+    private(set) static var clearSeconds = 0
+
+    static func setClearDelay(seconds: Int) {
+        clearSeconds = seconds
+        UserDefaults.standard.set(seconds, forKey: PreferenceKey.clipboardClearSeconds)
     }
 
     private let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
     private var changeCount = 0
-    private var clearTimer: Timer?
-    private var flashTimer: Timer?
-    private var toastTimer: Timer?
+    private var pendingClear = DelayedAction()
+    private var pendingFlashReset = DelayedAction()
+    private var pendingToastDismissal = DelayedAction()
+
+    init() {
+        Self.clearSeconds = UserDefaults.standard.integer(forKey: PreferenceKey.clipboardClearSeconds)
+    }
 
     func copy(_ text: String, mark: Mark, label: String? = nil) {
-        let pasteboard = NSPasteboard.general
-        // Clears and keeps the contents off Universal Clipboard; declareTypes would clear again and drop the option.
-        pasteboard.prepareForNewContents(with: .currentHostOnly)
-        pasteboard.setString(text, forType: .string)
-        pasteboard.setString("", forType: concealedType)
-        changeCount = pasteboard.changeCount
-        switch mark {
-        case .none:
-            copiedFieldId = nil
-            copiedAll = false
-        case .field(let id):
-            copiedFieldId = id
-            copiedAll = false
-        case .all:
-            copiedFieldId = nil
-            copiedAll = true
-        }
+        writeToThisMacOnly(text)
+        flashed = mark
         let seconds = Self.clearSeconds
         if seconds > 0 {
             let total = TimeInterval(seconds)
             countdown = Countdown(mark: mark, clearsAt: Date().addingTimeInterval(total), total: total)
-            schedule(&clearTimer, after: total) { [weak self] in
+            pendingClear.schedule(after: .seconds(seconds)) { [weak self] in
                 self?.clearIfOurs()
             }
         } else {
             countdown = nil
-            clearTimer?.invalidate()
-            clearTimer = nil
+            pendingClear.cancel()
         }
-        schedule(&flashTimer, after: Self.flashSeconds) { [weak self] in
-            self?.copiedFieldId = nil
-            self?.copiedAll = false
+        pendingFlashReset.schedule(after: Self.flashDuration) { [weak self] in
+            self?.flashed = .none
         }
-        showToast(Toast(label: label, clearSeconds: seconds))
+        toast = Toast(label: label, clearSeconds: seconds)
+        pendingToastDismissal.schedule(after: Self.toastDuration) { [weak self] in
+            self?.toast = nil
+        }
     }
 
     func clearIfOurs() {
@@ -81,30 +79,23 @@ final class ClipboardService: ObservableObject {
             pasteboard.clearContents()
         }
         changeCount = 0
-        clearTimer?.invalidate()
-        clearTimer = nil
+        pendingClear.cancel()
         countdown = nil
     }
 
+    func justCopied(_ mark: Mark) -> Bool {
+        mark != .none && flashed == mark
+    }
+
     func countdown(for mark: Mark) -> Countdown? {
-        countdown?.mark == mark ? countdown : nil
+        mark != .none && countdown?.mark == mark ? countdown : nil
     }
 
-    private func showToast(_ value: Toast) {
-        toast = value
-        schedule(&toastTimer, after: Self.toastSeconds) { [weak self] in
-            self?.toast = nil
-        }
-    }
-
-    private func schedule(
-        _ timer: inout Timer?,
-        after seconds: TimeInterval,
-        _ body: @escaping () -> Void
-    ) {
-        timer?.invalidate()
-        let next = Timer(timeInterval: seconds, repeats: false) { _ in body() }
-        RunLoop.main.add(next, forMode: .common)
-        timer = next
+    private func writeToThisMacOnly(_ text: String) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.prepareForNewContents(with: .currentHostOnly)
+        pasteboard.setString(text, forType: .string)
+        pasteboard.setString("", forType: concealedType)
+        changeCount = pasteboard.changeCount
     }
 }

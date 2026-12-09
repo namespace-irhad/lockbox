@@ -8,17 +8,13 @@ enum BiometricError: Error {
 }
 
 enum BiometricUnlock {
-    private static var blobURL: URL {
-        AppPaths.biometricBlob
-    }
-
     static var isAvailable: Bool {
         SecureEnclave.isAvailable
             && LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
     }
 
     static var isEnrolled: Bool {
-        FileManager.default.fileExists(atPath: blobURL.path)
+        FileManager.default.fileExists(atPath: AppPaths.biometricBlob.path)
     }
 
     static func enroll() throws -> Data {
@@ -39,23 +35,22 @@ enum BiometricUnlock {
             ephemeralPublicKey: ephemeral.publicKey.rawRepresentation
         )
         let data = try JSONEncoder().encode(blob)
-        try data.write(to: blobURL, options: .atomic)
+        try data.write(to: AppPaths.biometricBlob, options: .atomic)
         try FileManager.default.setAttributes(
             [.posixPermissions: 0o600],
-            ofItemAtPath: blobURL.path
+            ofItemAtPath: AppPaths.biometricBlob.path
         )
         return deviceKey(from: shared)
     }
 
-    static func deviceKey() throws -> Data {
-        let blob = try JSONDecoder().decode(Blob.self, from: Data(contentsOf: blobURL))
-        let context = LAContext()
+    static func deviceKey(context: LAContext, reason: String) throws -> Data {
+        let blob = try JSONDecoder().decode(Blob.self, from: Data(contentsOf: AppPaths.biometricBlob))
         var success = false
         var authError: Error?
         let semaphore = DispatchSemaphore(value: 0)
         context.evaluatePolicy(
             .deviceOwnerAuthenticationWithBiometrics,
-            localizedReason: String(localized: "unlock your Lockbox vault")
+            localizedReason: reason
         ) { ok, error in
             success = ok
             authError = error
@@ -76,7 +71,7 @@ enum BiometricUnlock {
     }
 
     static func remove() {
-        try? FileManager.default.removeItem(at: blobURL)
+        try? FileManager.default.removeItem(at: AppPaths.biometricBlob)
     }
 
     static func isCancellation(_ error: Error) -> Bool {
@@ -85,11 +80,9 @@ enum BiometricUnlock {
             .contains(laError.code)
     }
 
-    // Wrong device key, missing wrap, or a Secure Enclave key that no longer works
-    // (biometry changed, blob damaged). Storage or other vault errors keep enrollment.
-    static func isKeyInvalidated(_ error: Error) -> Bool {
+    static func requiresReenrollment(after error: Error) -> Bool {
         switch error {
-        case VaultError.InvalidPassword, VaultError.DeviceKeyNotConfigured:
+        case VaultError.InvalidDeviceKey, VaultError.DeviceKeyNotConfigured:
             return true
         case is VaultError, is LAError:
             return false

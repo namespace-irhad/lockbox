@@ -1,32 +1,44 @@
 import SwiftUI
 
-struct SecretTextSheet: View {
-    @Binding var text: String
-    let copied: Bool
-    let onCopy: () -> Void
-    let onApply: () -> Void
+struct PasteSheet: View {
+    let clipboard: ClipboardService
+    @State var text: String
+    let onCopy: (String) -> Void
+    let onApply: (String) -> Void
     @SwiftUI.Environment(\.dismiss) private var dismiss
+
+    private var applyTitle: LocalizedStringKey {
+        EnvFormat.parseStrict(text) == nil ? "Apply" : "Replace Fields"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Paste")
-                .font(.headline)
-            MonospacedTextEditor(
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Paste .env")
+                    .font(.headline)
+                Text("One KEY=value per line. Matching fields are updated, new ones are added, and fields left out are removed.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            PlaceholderTextEditor(
                 text: $text,
-                placeholder: String(localized: "Paste a .env file, key, or any text…")
+                placeholder: String(localized: "KEY=value lines, or a single value…")
             )
             .bezel()
 
             HStack(spacing: 12) {
-                CopyTextButton(copied: copied, action: onCopy)
-                    .disabled(text.isEmpty)
+                CopyTextButton(clipboard: clipboard, mark: .pastedText) {
+                    onCopy(text)
+                }
+                .disabled(text.isEmpty)
                 Spacer()
                 Button("Cancel") {
                     dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
-                Button("Apply") {
-                    onApply()
+                Button(applyTitle) {
+                    onApply(text)
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
@@ -40,7 +52,7 @@ struct SecretTextSheet: View {
 
 struct FieldExpandSheet: View {
     @Binding var field: EditorField
-    let copied: Bool
+    let clipboard: ClipboardService
     let onCopy: () -> Void
     @SwiftUI.Environment(\.dismiss) private var dismiss
 
@@ -49,12 +61,12 @@ struct FieldExpandSheet: View {
             Text(field.displayName)
                 .font(.headline)
                 .lineLimit(1)
-            MonospacedTextEditor(text: $field.value)
+            PlaceholderTextEditor(text: $field.value)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .bezel()
 
             HStack(spacing: 12) {
-                CopyTextButton(copied: copied, action: onCopy)
+                CopyTextButton(clipboard: clipboard, mark: .field(field.id), action: onCopy)
                 Spacer()
                 Button("Done") {
                     dismiss()

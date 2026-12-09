@@ -1,10 +1,11 @@
 import AppKit
-import SwiftUI
+import Combine
 
+@MainActor
 final class StatusItemController: NSObject, NSMenuDelegate, NSMenuItemValidation {
-    static let enabledKey = "menuBarEnabled"
+    private static let recentSecretLimit = 10
 
-    private struct FieldRef {
+    private struct CopyTarget {
         enum Kind {
             case field(Int)
             case totp(Int)
@@ -15,8 +16,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSMenuItemValidation
         let kind: Kind
     }
 
-    /// Submenu whose items are built (and the secret decrypted) only when it opens.
-    private final class SecretSubmenu: NSMenu {
+    private final class LazySecretSubmenu: NSMenu {
         let secretId: String
 
         init(secretId: String) {
@@ -32,84 +32,78 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSMenuItemValidation
 
     private let appState: AppState
     private let openWindow: () -> Void
+    private let presentUnlock: () -> Void
     private var statusItem: NSStatusItem?
+    private var stageObserver: AnyCancellable?
     private var defaultsObserver: DefaultsChangeObserver?
 
-    init(appState: AppState, openWindow: @escaping () -> Void) {
+    init(appState: AppState, openWindow: @escaping () -> Void, presentUnlock: @escaping () -> Void) {
         self.appState = appState
         self.openWindow = openWindow
+        self.presentUnlock = presentUnlock
         super.init()
-        apply()
+        applyPreference()
+        stageObserver = appState.security.stageChanged.sink { [weak self] stage in
+            self?.showIcon(for: stage)
+        }
         defaultsObserver = DefaultsChangeObserver { [weak self] in
-            self?.apply()
+            self?.applyPreference()
         }
     }
 
-    private var enabled: Bool {
-        DockVisibility.hidden
-            || (UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true)
-    }
-
-    private func apply() {
+    private func applyPreference() {
+        let enabled = DockVisibility.hidden
+            || UserDefaults.standard.bool(forKey: PreferenceKey.menuBarEnabled)
         if enabled, statusItem == nil {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-            item.button?.image = NSImage(
-                systemSymbolName: "lock.fill",
-                accessibilityDescription: "Lockbox"
-            )?.withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
             let menu = NSMenu()
             menu.delegate = self
             item.menu = menu
             statusItem = item
+            showIcon(for: appState.security.stage)
         } else if !enabled, let item = statusItem {
             NSStatusBar.system.removeStatusItem(item)
             statusItem = nil
         }
     }
 
+    private func showIcon(for stage: VaultStage) {
+        let unlocked = stage == .unlocked
+        let image = NSImage.symbol(unlocked ? "lock.open.fill" : "lock.fill", pointSize: 14, weight: .medium)
+        image?.isTemplate = true
+        image?.accessibilityDescription = unlocked
+            ? String(localized: "Lockbox, unlocked")
+            : String(localized: "Lockbox, locked")
+        statusItem?.button?.image = image
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        if let submenu = menu as? SecretSubmenu {
-            populateFields(submenu)
+        if let submenu = menu as? LazySecretSubmenu {
+            addCopyItems(to: submenu)
             return
         }
-        if appState.security.stage == .unlocked {
-            let secrets = Array(appState.library.secrets.prefix(10))
-            menu.addItem(.sectionHeader(title: String(localized: "Recent")))
-            if secrets.isEmpty {
-                let empty = NSMenuItem(
-                    title: String(localized: "No secrets"),
-                    action: nil,
-                    keyEquivalent: ""
-                )
-                empty.isEnabled = false
-                menu.addItem(empty)
-            }
-            for summary in secrets {
-                let item = NSMenuItem(title: summary.title, action: nil, keyEquivalent: "")
-                item.image = symbolImage(
-                    summary.secretType.symbol,
-                    color: NSColor(summary.secretType.tint)
-                )
-                item.badge = NSMenuItemBadge(string: summary.environment.label)
-                let submenu = SecretSubmenu(secretId: summary.id)
-                submenu.delegate = self
-                item.submenu = submenu
-                menu.addItem(item)
-            }
+        switch appState.security.stage {
+        case .unlocked:
+            addRecentSecrets(to: menu)
             menu.addItem(.separator())
             menu.addItem(makeItem(
                 String(localized: "Lock Vault"),
                 symbol: "lock.fill",
                 action: #selector(lockVault)
             ))
-        } else {
+            menu.addItem(.separator())
+        case .locked:
             menu.addItem(makeItem(
-                String(localized: "Unlock Lockbox"),
+                String(localized: "Unlock Vault…"),
                 symbol: "lock.open.fill",
-                action: #selector(openApp)
+                action: #selector(unlockVault)
             ))
+            menu.addItem(.separator())
+        case .setup:
+            break
         }
+        addCommandLineItems(to: menu)
         menu.addItem(.separator())
         menu.addItem(makeItem(
             String(localized: "Open Lockbox"),
@@ -123,33 +117,93 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSMenuItemValidation
         ))
     }
 
-    private func symbolImage(_ name: String, color: NSColor? = nil) -> NSImage? {
-        let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
-        var configuration = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium)
-        if let color {
-            configuration = configuration.applying(.init(paletteColors: [color]))
-        }
-        return image?.withSymbolConfiguration(configuration)
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        menuItem.action != #selector(lockVault) || !appState.isBusy
     }
 
-    private func populateFields(_ menu: SecretSubmenu) {
-        guard appState.security.stage == .unlocked,
-              let secret = try? appState.session.require().getSecret(id: menu.secretId)
-        else { return }
+    private func addRecentSecrets(to menu: NSMenu) {
+        let secrets = appState.library.secrets.prefix(Self.recentSecretLimit)
+        menu.addItem(.sectionHeader(title: String(localized: "Recent")))
+        if secrets.isEmpty {
+            menu.addItem(Self.plainItem(String(localized: "No secrets yet")))
+        }
+        for summary in secrets {
+            let item = NSMenuItem(title: summary.title, action: nil, keyEquivalent: "")
+            item.image = Self.menuSymbol(summary.secretType.symbol, color: NSColor(summary.secretType.tint))
+            item.badge = NSMenuItemBadge(string: summary.environment.label)
+            let submenu = LazySecretSubmenu(secretId: summary.id)
+            submenu.delegate = self
+            item.submenu = submenu
+            menu.addItem(item)
+        }
+    }
+
+    private var commandLineStatus: String {
+        if !appState.cliAccess.isEnabled {
+            return String(localized: "Command line: off")
+        }
+        if appState.cliApproval.isPrompting {
+            return String(localized: "Command line: waiting for approval")
+        }
+        return appState.cliApproval.hasApprovedCaller
+            ? String(localized: "Command line: allowed")
+            : String(localized: "Command line: on, nothing approved yet")
+    }
+
+    private func addCommandLineItems(to menu: NSMenu) {
+        menu.addItem(Self.plainItem(commandLineStatus))
+        guard appState.cliAccess.isEnabled else { return }
+        if appState.cliApproval.hasApprovedCaller {
+            menu.addItem(makeItem(
+                String(localized: "Revoke Access"),
+                symbol: "hand.raised",
+                action: #selector(revokeCommandLineAccess)
+            ))
+        }
+        let recent = NSMenuItem(title: String(localized: "Recent Access"), action: nil, keyEquivalent: "")
+        recent.image = Self.menuSymbol("clock.arrow.circlepath")
+        let submenu = NSMenu()
+        let entries = appState.cliAccessLog.entries
+        if entries.isEmpty {
+            submenu.addItem(Self.plainItem(String(localized: "Nothing yet")))
+        } else {
+            for entry in entries {
+                let time = entry.date.formatted(date: .omitted, time: .shortened)
+                submenu.addItem(Self.plainItem("\(time)  \(entry.command)  \(entry.title)"))
+            }
+            submenu.addItem(.separator())
+            submenu.addItem(makeItem(
+                String(localized: "Clear"),
+                symbol: "xmark.circle",
+                action: #selector(clearCommandLineLog)
+            ))
+        }
+        recent.submenu = submenu
+        menu.addItem(recent)
+    }
+
+    private static func plainItem(_ title: String) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.isEnabled = false
+        return item
+    }
+
+    private func addCopyItems(to menu: LazySecretSubmenu) {
+        guard let secret = unlockedSecret(id: menu.secretId) else { return }
         let fields = secret.editorFields
         for (index, field) in fields.enumerated() {
             menu.addItem(makeItem(
                 field.displayName,
                 symbol: "square.on.square",
-                action: #selector(copyField(_:)),
-                represented: FieldRef(secretId: secret.id, kind: .field(index))
+                action: #selector(copySecretValue(_:)),
+                target: CopyTarget(secretId: secret.id, kind: .field(index))
             ))
-            if TOTP.config(for: field) != nil {
+            if field.totpConfig != nil {
                 menu.addItem(makeItem(
                     String(localized: "Copy Code"),
                     symbol: "clock",
-                    action: #selector(copyField(_:)),
-                    represented: FieldRef(secretId: secret.id, kind: .totp(index))
+                    action: #selector(copySecretValue(_:)),
+                    target: CopyTarget(secretId: secret.id, kind: .totp(index))
                 ))
             }
         }
@@ -158,55 +212,48 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSMenuItemValidation
             menu.addItem(makeItem(
                 String(localized: "Copy All"),
                 symbol: "doc.on.doc",
-                action: #selector(copyField(_:)),
-                represented: FieldRef(secretId: secret.id, kind: .all)
+                action: #selector(copySecretValue(_:)),
+                target: CopyTarget(secretId: secret.id, kind: .all)
             ))
         }
+    }
+
+    private func unlockedSecret(id: String) -> Secret? {
+        guard appState.security.stage == .unlocked else { return nil }
+        return try? appState.library.secret(id: id)
+    }
+
+    private static func menuSymbol(_ name: String, color: NSColor? = nil) -> NSImage? {
+        NSImage.symbol(name, pointSize: 12, weight: .medium, color: color)
     }
 
     private func makeItem(
         _ title: String,
         symbol: String,
         action: Selector,
-        represented: FieldRef? = nil
+        target: CopyTarget? = nil
     ) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
         item.target = self
-        item.representedObject = represented
-        item.image = symbolImage(symbol)
+        item.representedObject = target
+        item.image = Self.menuSymbol(symbol)
         return item
     }
 
-    @objc private func openSettings() {
-        NSApp.activate(ignoringOtherApps: true)
-        openWindow()
-        NSApp.sendAction(
-            #selector(MainWindowController.openSettings(_:)),
-            to: nil,
-            from: nil
-        )
-    }
-
-    @objc private func copyField(_ sender: NSMenuItem) {
-        guard let ref = sender.representedObject as? FieldRef,
-              appState.security.stage == .unlocked,
-              let secret = try? appState.session.require().getSecret(id: ref.secretId)
+    @objc private func copySecretValue(_ sender: NSMenuItem) {
+        guard let target = sender.representedObject as? CopyTarget,
+              let secret = unlockedSecret(id: target.secretId)
         else { return }
         let fields = secret.editorFields
-        switch ref.kind {
+        switch target.kind {
         case .field(let index):
             guard fields.indices.contains(index) else { return }
-            appState.copyTransient(fields[index].value, label: fields[index].displayName)
+            appState.copyText(fields[index].value, label: fields[index].displayName)
         case .totp(let index):
-            guard fields.indices.contains(index),
-                  let config = TOTP.config(for: fields[index])
-            else { return }
-            appState.copyTransient(TOTP.code(config), label: String(localized: "One-time code"))
+            guard fields.indices.contains(index), let config = fields[index].totpConfig else { return }
+            appState.copyOneTimeCode(TOTP.code(config))
         case .all:
-            appState.copyTransient(
-                Draft.textForCopy(type: secret.secretType, fields: fields),
-                label: String(localized: "All fields")
-            )
+            appState.copyAllFields(of: secret)
         }
     }
 
@@ -216,12 +263,28 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSMenuItemValidation
         appState.lock()
     }
 
-    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        menuItem.action != #selector(lockVault) || !appState.isBusy
+    @objc private func unlockVault() {
+        presentUnlock()
+    }
+
+    @objc private func revokeCommandLineAccess() {
+        appState.cliApproval.reset()
+    }
+
+    @objc private func clearCommandLineLog() {
+        appState.cliAccessLog.clear()
     }
 
     @objc private func openApp() {
-        NSApp.activate(ignoringOtherApps: true)
         openWindow()
+    }
+
+    @objc private func openSettings() {
+        openApp()
+        NSApp.sendAction(
+            #selector(MainWindowController.openSettings(_:)),
+            to: nil,
+            from: nil
+        )
     }
 }

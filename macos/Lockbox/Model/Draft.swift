@@ -1,0 +1,233 @@
+import Foundation
+
+struct Draft: Equatable {
+    var title = ""
+    var folder = VaultLimits.defaultFolder
+    var environment: Environment = .development
+    var secretType: SecretType = .secureItem
+    var fields: [EditorField] = []
+    var notes = ""
+    var url = ""
+    var expiresAt: String?
+
+    static func from(_ secret: Secret, reusingFieldIds ids: [UUID] = []) -> Draft {
+        Draft(
+            title: secret.title,
+            folder: secret.folder,
+            environment: secret.environment,
+            secretType: secret.secretType,
+            fields: secret.fields.enumerated().map { index, field in
+                EditorField(field, id: index < ids.count ? ids[index] : UUID())
+            },
+            notes: secret.notes,
+            url: secret.url,
+            expiresAt: secret.expiresAt
+        )
+    }
+
+    static func new(type: SecretType, title: String?, folder: String) -> Draft {
+        let title = title ?? type.defaultTitle
+        let starter = EditorField(name: type.starterFieldName(title: title), value: "", hidden: true)
+        return Draft(title: title, folder: folder, secretType: type, fields: [starter])
+    }
+
+    mutating func changeType(to type: SecretType, renamingStarterField: Bool = false) {
+        let oldStarterName = starterFieldName
+        if title == secretType.defaultTitle {
+            title = type.defaultTitle
+        }
+        secretType = type
+        if renamingStarterField {
+            renameStarterField(from: oldStarterName)
+        }
+    }
+
+    mutating func retitleRenamingStarterField(_ newTitle: String) {
+        let oldStarterName = starterFieldName
+        title = newTitle
+        renameStarterField(from: oldStarterName)
+    }
+
+    private var starterFieldName: String {
+        secretType.starterFieldName(title: title)
+    }
+
+    private mutating func renameStarterField(from oldName: String) {
+        guard fields.count == 1, fields[0].name == oldName else { return }
+        fields[0].name = starterFieldName
+    }
+
+    mutating func moveField(id: UUID, by offset: Int) {
+        guard let index = fields.firstIndex(where: { $0.id == id }),
+              fields.indices.contains(index + offset)
+        else { return }
+        fields.swapAt(index, index + offset)
+    }
+
+    func isDirty(against secret: Secret?) -> Bool {
+        guard let secret else { return false }
+        return title != secret.title
+            || folder != secret.folder
+            || environment != secret.environment
+            || secretType != secret.secretType
+            || notes != secret.notes
+            || url != secret.url
+            || expiresAt != secret.expiresAt
+            || fields.map(\.secretField) != secret.fields
+    }
+
+    func toSecretDraft(id: String?) -> SecretDraft {
+        SecretDraft(
+            id: id,
+            title: title,
+            folder: folder,
+            environment: environment,
+            secretType: secretType,
+            fields: fields.map(\.secretField),
+            notes: notes,
+            url: url,
+            expiresAt: expiresAt
+        )
+    }
+
+    static func textForCopy(type: SecretType, fields: [EditorField]) -> String {
+        type.usesTextEditor ? bodyText(of: fields) : EnvFormat.encode(fields)
+    }
+
+    private static func bodyText(of fields: [EditorField]) -> String {
+        fields.count == 1 ? fields[0].value : EnvFormat.encode(fields)
+    }
+
+    var body: String {
+        get {
+            Self.bodyText(of: fields)
+        }
+        set {
+            if fields.count == 1 {
+                fields[0].value = newValue
+            } else {
+                fields = [EditorField(name: secretType.starterFieldName, value: newValue, hidden: bodyHidden)]
+            }
+        }
+    }
+
+    var bodyHidden: Bool {
+        get {
+            fields.isEmpty || fields.contains(where: \.hidden)
+        }
+        set {
+            if fields.isEmpty {
+                fields = [EditorField(name: secretType.starterFieldName, value: "", hidden: newValue)]
+            } else {
+                for index in fields.indices {
+                    fields[index].hidden = newValue
+                }
+            }
+        }
+    }
+
+    mutating func applyPastedText(_ text: String) {
+        if secretType.usesTextEditor {
+            body = text
+        } else if let pasted = EnvFormat.parseStrict(text) {
+            fields = Self.merging(pasted, into: fields, keepingUnmatched: false)
+        } else if fields.count == 1 {
+            fields[0].value = text
+        } else {
+            let hidden = fields.first?.hidden ?? true
+            fields = [EditorField(name: SecretType.secureItem.starterFieldName, value: text, hidden: hidden)]
+        }
+    }
+
+    mutating func mergePastedEnvLines(_ text: String) -> Bool {
+        let isMultiLine = text.trimmingCharacters(in: .whitespacesAndNewlines).contains(where: \.isNewline)
+        guard !secretType.usesTextEditor, isMultiLine, let pasted = EnvFormat.parseStrict(text) else {
+            return false
+        }
+        fields = Self.merging(pasted, into: fields, keepingUnmatched: true)
+        return true
+    }
+
+    private static func merging(
+        _ pasted: [EditorField],
+        into existing: [EditorField],
+        keepingUnmatched: Bool
+    ) -> [EditorField] {
+        var unmatched = existing.filter { !$0.trimmedName.isEmpty }
+        let merged = pasted.map { row -> EditorField in
+            let match = unmatched.firstIndex { $0.trimmedName == row.name }
+                ?? unmatched.firstIndex { EnvFormat.sanitizeKey($0.name) == row.name }
+            guard let match else { return row }
+            var field = unmatched.remove(at: match)
+            field.value = row.value
+            return field
+        }
+        let unnamedWithValue = existing.filter { $0.trimmedName.isEmpty && !$0.value.isEmpty }
+        let keptUnmatched = keepingUnmatched ? unmatched.filter { !$0.value.isEmpty } : []
+        return merged + keptUnmatched + unnamedWithValue
+    }
+}
+
+struct PrimaryCopy {
+    let label: String
+    let value: String
+    let fieldId: UUID?
+
+    init?(type: SecretType, fields: [EditorField]) {
+        if type.usesTextEditor {
+            let text = Draft.textForCopy(type: type, fields: fields)
+            guard !text.isEmpty else { return nil }
+            label = type.bodyLabel
+            value = text
+            fieldId = nil
+        } else {
+            guard let field = fields.primary else { return nil }
+            label = field.displayName
+            value = field.value
+            fieldId = field.id
+        }
+    }
+}
+
+extension Draft {
+    var primaryCopy: PrimaryCopy? {
+        PrimaryCopy(type: secretType, fields: fields)
+    }
+}
+
+extension Secret {
+    func makeDraft(
+        id: String?,
+        title: String? = nil,
+        folder: String? = nil,
+        fields: [SecretField]? = nil
+    ) -> SecretDraft {
+        SecretDraft(
+            id: id,
+            title: title ?? self.title,
+            folder: folder ?? self.folder,
+            environment: environment,
+            secretType: secretType,
+            fields: fields ?? self.fields,
+            notes: notes,
+            url: url,
+            expiresAt: expiresAt
+        )
+    }
+
+    var editorFields: [EditorField] {
+        fields.map { EditorField($0) }
+    }
+
+    var isTrashed: Bool {
+        deletedAt != nil
+    }
+
+    var isArchived: Bool {
+        archivedAt != nil
+    }
+
+    var primaryCopy: PrimaryCopy? {
+        PrimaryCopy(type: secretType, fields: editorFields)
+    }
+}

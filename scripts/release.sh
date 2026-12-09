@@ -1,61 +1,64 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
-# Lockbox release pipeline.
-#
-# Runs fully today for an unsigned build. The signing and notarization steps
-# activate once these are set (see docs/RELEASING.md for one-time setup):
-#   SIGNING_IDENTITY  "Developer ID Application: Your Name (TEAMID)"
-#   NOTARY_PROFILE    notarytool keychain profile name
+# Set SIGNING_IDENTITY ("Developer ID Application: Name (TEAMID)") to sign for
+# distribution and NOTARY_PROFILE (a notarytool keychain profile) to notarize.
+# Without them the build is ad hoc signed. See docs/RELEASING.md.
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-identity="${SIGNING_IDENTITY:-}"
+cd "$root"
+
+identity="${SIGNING_IDENTITY:--}"
 profile="${NOTARY_PROFILE:-}"
 dist="$root/dist"
-entitlements="$root/macos/Lockbox/Lockbox.entitlements"
+app="$dist/build/Lockbox.app"
+zip="$dist/Lockbox.zip"
+
+timestamp=--timestamp
+if [[ "$identity" == - ]]; then
+  timestamp=--timestamp=none
+fi
+
+sign() {
+  codesign --force --options runtime "$timestamp" -s "$identity" "$@"
+}
 
 rm -rf "$dist"
 mkdir -p "$dist"
 
-echo "==> Rust core and CLI (release)"
-"$root/scripts/build-core.sh"
+echo "==> Rust core and CLI"
+./scripts/build-core.sh
 cargo build --release -p lockbox_cli
 
-echo "==> App (Release configuration)"
-xcodebuild -project "$root/macos/Lockbox.xcodeproj" \
-  -scheme Lockbox -configuration Release \
-  CONFIGURATION_BUILD_DIR="$dist/build" build | tail -1
+echo "==> App"
+xcodebuild -project macos/Lockbox.xcodeproj -scheme Lockbox \
+  -configuration Release -quiet ONLY_ACTIVE_ARCH=YES \
+  CONFIGURATION_BUILD_DIR="$dist/build" build
 
-app="$dist/build/Lockbox.app"
-
-echo "==> Embedding CLI into the bundle"
+echo "==> Embedding the CLI and signing"
 mkdir -p "$app/Contents/Helpers"
-cp "$root/target/release/lockbox" "$app/Contents/Helpers/lockbox"
+cp target/release/lockbox "$app/Contents/Helpers/lockbox"
 
-if [[ -z "$identity" ]]; then
-  echo "==> SIGNING_IDENTITY not set: leaving the build ad hoc signed."
-  echo "    The app is at $app but will not pass Gatekeeper on other Macs."
-  exit 0
-fi
-
-echo "==> Signing nested code, then the app"
-find "$app/Contents/Frameworks" -name "*.dylib" -print0 2>/dev/null \
-  | xargs -0 -I{} codesign --force --options runtime --timestamp -s "$identity" "{}"
-codesign --force --options runtime --timestamp -s "$identity" \
-  "$app/Contents/Helpers/lockbox"
-codesign --force --options runtime --timestamp \
-  --entitlements "$entitlements" -s "$identity" "$app"
+sign "$app"/Contents/Frameworks/*.dylib "$app/Contents/Helpers/lockbox"
+sign --entitlements macos/Lockbox/Lockbox.entitlements "$app"
 codesign --verify --deep --strict "$app"
 
-echo "==> Notarizing"
-if [[ -z "$profile" ]]; then
-  echo "    NOTARY_PROFILE not set: skipping notarization."
+if [[ "$identity" == - ]]; then
+  echo "==> Done: $app (ad hoc signed, will not pass Gatekeeper on other Macs)"
   exit 0
 fi
-ditto -c -k --keepParent "$app" "$dist/Lockbox.zip"
-xcrun notarytool submit "$dist/Lockbox.zip" \
-  --keychain-profile "$profile" --wait
+
+ditto -c -k --keepParent "$app" "$zip"
+
+if [[ -z "$profile" ]]; then
+  echo "==> Done: $zip (signed, not notarized)"
+  exit 0
+fi
+
+echo "==> Notarizing"
+xcrun notarytool submit "$zip" --keychain-profile "$profile" --wait
 xcrun stapler staple "$app"
 spctl --assess --type execute --verbose "$app"
+ditto -c -k --keepParent "$app" "$zip"
 
-echo "==> Done: $app"
+echo "==> Done: $zip"

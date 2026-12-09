@@ -14,6 +14,8 @@ pub enum CoreError {
     InvalidPassword,
     #[error("invalid recovery code")]
     InvalidRecoveryCode,
+    #[error("invalid device key")]
+    InvalidDeviceKey,
     #[error("recovery key is not configured")]
     RecoveryNotConfigured,
     #[error("device key is not configured")]
@@ -30,7 +32,7 @@ pub enum CoreError {
     InvalidState(&'static str),
     #[error("the vault is already open in another Lockbox instance")]
     VaultInUse,
-    #[error("this vault was created by a newer version of Lockbox")]
+    #[error("this vault's format is not supported by this version of Lockbox")]
     UnsupportedVersion,
     #[error(transparent)]
     Crypto(#[from] CryptoError),
@@ -52,3 +54,36 @@ impl From<StoreError> for CoreError {
 }
 
 pub type CoreResult<T> = Result<T, CoreError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn store_errors_map_to_their_core_meaning() {
+        assert!(matches!(
+            CoreError::from(StoreError::AlreadyOpen),
+            CoreError::VaultInUse
+        ));
+        assert!(matches!(
+            CoreError::from(StoreError::SecretNotFound),
+            CoreError::SecretNotFound
+        ));
+        assert!(matches!(
+            CoreError::from(StoreError::InvalidState("reason")),
+            CoreError::InvalidState("reason")
+        ));
+        assert!(matches!(
+            CoreError::from(StoreError::UnsupportedVersion(3)),
+            CoreError::UnsupportedVersion
+        ));
+        assert!(matches!(
+            CoreError::from(StoreError::Corrupt),
+            CoreError::TamperDetected
+        ));
+        assert!(matches!(
+            CoreError::from(StoreError::VaultMetaMissing),
+            CoreError::Store(StoreError::VaultMetaMissing)
+        ));
+    }
+}
