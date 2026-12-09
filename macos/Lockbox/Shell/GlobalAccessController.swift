@@ -63,6 +63,7 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
     private var hotKey: GlobalHotKey?
     private var panel: KeyablePanel?
     private var unlockDismissed: (() -> Void)?
+    private var unlockPasswordIsBeingTyped = false
     private var opensPaletteOnUnlock = false
     private var stageObserver: AnyCancellable?
     private var defaultsObserver: DefaultsChangeObserver?
@@ -101,16 +102,22 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
     func cancelUnlock() {
         opensPaletteOnUnlock = false
         unlockDismissed = nil
-        close()
         appState.security.cancelBiometricUnlock()
+        if !unlockPasswordIsBeingTyped {
+            close()
+        }
     }
 
     private func showUnlockPanel(for requester: String?, onDismiss: @escaping () -> Void) {
         close()
         appState.errorMessage = nil
-        present(QuickUnlockView(appState: appState, security: appState.security, requester: requester) { [weak self] in
-            self?.close()
-        })
+        present(QuickUnlockView(
+            appState: appState,
+            security: appState.security,
+            requester: requester,
+            onPasswordChange: { [weak self] in self?.unlockPasswordIsBeingTyped = !$0.isEmpty },
+            onDismiss: { [weak self] in self?.close() }
+        ))
         unlockDismissed = onDismiss
     }
 
@@ -196,6 +203,7 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
         panel?.orderOut(nil)
         panel?.contentViewController = nil
         panel = nil
+        unlockPasswordIsBeingTyped = false
         let dismissed = unlockDismissed
         unlockDismissed = nil
         if appState.security.stage != .unlocked {

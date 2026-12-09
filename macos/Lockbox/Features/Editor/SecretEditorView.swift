@@ -18,6 +18,10 @@ struct SecretEditorView: View {
         library.selected?.isArchived == true
     }
 
+    private var sectionIdentity: [String?] {
+        [library.selected?.id, String(editor.resetCount)]
+    }
+
     var body: some View {
         Group {
             if library.selected != nil || editor.isNew {
@@ -123,7 +127,7 @@ struct SecretEditorView: View {
                             optionHeld: optionHeld,
                             updatedAt: library.selected?.updatedAt
                         )
-                        .id(library.selected?.id)
+                        .id(sectionIdentity)
                         notesAndTimestamps
                     }
                     .padding(24)
@@ -139,7 +143,7 @@ struct SecretEditorView: View {
                                 updatedAt: library.selected?.updatedAt,
                                 firstValueFocus: $firstValueFocused
                             )
-                            .id(library.selected?.id)
+                            .id(sectionIdentity)
                             notesAndTimestamps
                         }
                         .padding(24)

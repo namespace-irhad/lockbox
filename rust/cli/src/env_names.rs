@@ -31,6 +31,24 @@ const BLOCKED: &[&str] = &[
     "_JAVA_OPTIONS",
     "DOTNET_STARTUP_HOOKS",
     "RUSTC_WRAPPER",
+    "RUSTFLAGS",
+    "CARGO_HOME",
+    "CARGO_BUILD_*",
+    "CARGO_TARGET_*",
+    "CARGO_ALIAS_*",
+    "GOFLAGS",
+    "PIP_CONFIG_FILE",
+    "GEM_PATH",
+    "GEM_HOME",
+    "BUNDLE_GEMFILE",
+    "CLASSPATH",
+    "MAKEFLAGS",
+    "KUBECONFIG",
+    "TMPDIR",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+    "NODE_EXTRA_CA_CERTS",
+    "CURL_HOME",
     "*_PROXY",
 ];
 
@@ -80,6 +98,11 @@ mod tests {
             "NODE_ENV",
             "JAVA_HOME",
             "EDITOR_TOKEN",
+            "GEM_TOKEN",
+            "PIPELINE_ID",
+            "CARGO",
+            "CARGO_REGISTRY_TOKEN",
+            "PIP_INDEX_URL",
         ] {
             assert!(is_exportable(name), "{name}");
         }
@@ -122,6 +145,17 @@ mod tests {
             "_JAVA_OPTIONS",
             "DOTNET_STARTUP_HOOKS",
             "RUSTC_WRAPPER",
+            "RUSTFLAGS",
+            "CARGO_HOME",
+            "cargo_build_rustc_wrapper",
+            "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER",
+            "GOFLAGS",
+            "PIP_CONFIG_FILE",
+            "GEM_PATH",
+            "GEM_HOME",
+            "BUNDLE_GEMFILE",
+            "CLASSPATH",
+            "MAKEFLAGS",
             "GIT_SSH_COMMAND",
         ] {
             assert!(!is_exportable(name), "{name}");
@@ -142,6 +176,12 @@ mod tests {
             "https_proxy",
             "ALL_PROXY",
             "NO_PROXY",
+            "KUBECONFIG",
+            "TMPDIR",
+            "SSL_CERT_FILE",
+            "SSL_CERT_DIR",
+            "NODE_EXTRA_CA_CERTS",
+            "CURL_HOME",
         ] {
             assert!(!is_exportable(name), "{name}");
         }

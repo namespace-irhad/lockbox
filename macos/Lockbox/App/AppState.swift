@@ -50,6 +50,10 @@ final class AppState: ObservableObject {
                 withIntermediateDirectories: true,
                 attributes: [.posixPermissions: 0o700]
             )
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o700],
+                ofItemAtPath: AppPaths.supportDirectory.path
+            )
             try session.open(path: vaultPath)
             try security.refreshStage()
         } catch {

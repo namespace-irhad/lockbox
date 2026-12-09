@@ -148,6 +148,7 @@ struct SecuritySettingsView: View {
                     Text("15 minutes").tag(900)
                     Text("1 hour").tag(3600)
                 }
+                .disabled(security.stage != .unlocked)
                 Picker("Clear clipboard after", selection: $clipboardClearSeconds) {
                     Text("10 seconds").tag(10)
                     Text("30 seconds").tag(30)

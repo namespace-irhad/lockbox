@@ -256,6 +256,62 @@
         }
       }
     },
+    "This file maps %lld variables." : {
+      "localizations" : {
+        "bs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ovaj fajl mapira %lld varijablu."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ovaj fajl mapira %lld varijable."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ovaj fajl mapira %lld varijabli."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This file maps %lld variable."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This file maps %lld variables."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "The secrets come from the “%@” environment." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tajne dolaze iz okruženja „%@“."
+          }
+        }
+      }
+    },
     "A command run in %@ asks for the secrets below. Allow it only if you trust this project. Allowing lasts until Lockbox locks or the file changes." : {
       "extractionState" : "manual",
       "localizations" : {

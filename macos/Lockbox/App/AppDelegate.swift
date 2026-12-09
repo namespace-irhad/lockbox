@@ -19,7 +19,7 @@ enum LockboxMain {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let appState = AppState()
     private let mainMenu = MainMenu()
-    private var windowController: MainWindowController?
+    private lazy var windowController = MainWindowController(appState: appState)
     private var statusItemController: StatusItemController?
     private var globalAccessController: GlobalAccessController?
     private var cliServer: CLIServer?
@@ -27,20 +27,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         AppearanceMode.saved.apply()
         DockVisibility.apply()
-        NSApp.mainMenu = mainMenu.make()
+        NSApp.mainMenu = mainMenu.make(appWideTarget: windowController)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let controller = MainWindowController(appState: appState)
-        windowController = controller
-        controller.start(showWindow: !LoginLaunch.wasLaunchedAtLogin)
+        windowController.start(showWindow: !LoginLaunch.wasLaunchedAtLogin)
         let globalAccess = GlobalAccessController(appState: appState) { [weak self] in
-            self?.windowController?.bringToFront()
+            self?.windowController.bringToFront()
         }
         globalAccessController = globalAccess
         statusItemController = StatusItemController(
             appState: appState,
-            openWindow: { [weak self] in self?.windowController?.bringToFront() },
+            openWindow: { [weak self] in self?.windowController.bringToFront() },
+            openSettings: { [weak self] in self?.windowController.openSettings(nil) },
             presentUnlock: { globalAccess.presentUnlock() }
         )
         cliServer = CLIServer(
@@ -53,7 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        windowController?.bringToFront()
+        windowController.bringToFront()
         return true
     }
 
@@ -95,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func dockNewSecret() {
-        windowController?.bringToFront()
+        windowController.bringToFront()
         appState.newSecret()
     }
 

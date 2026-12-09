@@ -96,6 +96,10 @@ final class MainWindowController: NSWindowController {
         guard let window else { return }
         quickOpenPanel.dismiss()
         dismissSheet()
+        if stage != .unlocked {
+            window.sheets.forEach(window.endSheet)
+            window.childWindows?.forEach { $0.close() }
+        }
         let target: NSViewController = stage == .unlocked ? workspaceController : authController
         if window.contentViewController !== target {
             let frame = window.frame
@@ -169,11 +173,13 @@ final class MainWindowController: NSWindowController {
     }
 
     @objc func newSecret(_ sender: Any?) {
+        bringToFront()
         appState.newSecret()
     }
 
     @objc func newFromTemplate(_ sender: NSMenuItem) {
         guard SecretType.allCases.indices.contains(sender.tag) else { return }
+        bringToFront()
         appState.newSecret(type: SecretType.allCases[sender.tag])
     }
 
@@ -246,6 +252,7 @@ final class MainWindowController: NSWindowController {
 
     @objc func quickOpen(_ sender: Any?) {
         guard appState.security.stage == .unlocked, sheetController == nil else { return }
+        bringToFront()
         quickOpenPanel.present()
     }
 
@@ -299,7 +306,7 @@ extension MainWindowController: NSMenuItemValidation {
             menuItem.title = selected?.isTrashed == true
                 ? String(localized: "Delete Forever…")
                 : String(localized: "Move to Trash")
-            return unlocked && hasSelection
+            return unlocked && hasSelection && !(NSApp.keyWindow?.firstResponder is NSTextView)
         case #selector(duplicateSecret(_:)):
             return unlocked && hasSelection
         case #selector(showHistory(_:)):

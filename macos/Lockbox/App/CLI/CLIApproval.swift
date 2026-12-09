@@ -26,7 +26,11 @@ final class CLIApproval {
     func requireProject(_ project: CLIProject) throws {
         if approvedProjects.contains(project.approvalKey) { return }
         try ask(deniedAs: .projectDenied) {
-            MacAlerts.confirmProjectFile(directory: project.directory, lines: project.lines)
+            MacAlerts.confirmProjectFile(
+                directory: project.directory,
+                lines: project.lines,
+                environment: project.environment
+            )
         }
         approvedProjects.insert(project.approvalKey)
     }

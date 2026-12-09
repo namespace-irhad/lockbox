@@ -1,20 +1,32 @@
+use std::fmt::Display;
+use std::io::Write;
+
+pub fn note(message: impl Display) {
+    let _ = writeln!(std::io::stderr(), "{message}");
+}
+
 pub fn printable(text: &str) -> String {
     let mut safe = String::with_capacity(text.len());
     for character in text.chars() {
-        if character.is_control() || reorders_text(character) {
-            safe.extend(character.escape_default());
-        } else {
+        if is_plain(character) {
             safe.push(character);
+        } else {
+            safe.extend(character.escape_default());
         }
     }
     safe
 }
 
-fn reorders_text(character: char) -> bool {
-    matches!(
-        character,
-        '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
-    )
+pub fn is_plain(character: char) -> bool {
+    !character.is_control()
+        && !matches!(
+            character,
+            '\u{61c}'
+                | '\u{200e}'
+                | '\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2066}'..='\u{2069}'
+        )
 }
 
 #[cfg(test)]
@@ -48,5 +60,9 @@ mod tests {
     #[test]
     fn text_direction_overrides_are_shown() {
         assert_eq!(printable("a\u{202e}b\u{2066}c"), "a\\u{202e}b\\u{2066}c");
+        assert_eq!(
+            printable("a\u{2028}b\u{2029}c\u{61c}"),
+            "a\\u{2028}b\\u{2029}c\\u{61c}"
+        );
     }
 }

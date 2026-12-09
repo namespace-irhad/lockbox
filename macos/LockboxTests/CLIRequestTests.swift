@@ -226,7 +226,7 @@ import Testing
         let approved = try #require(request.project)
         #expect(approved.directory == "/Users/me/app")
         #expect(approved.lines == ["B = Postgres/url", "A = Team / API/key"])
-        #expect(approved.approvalKey == "/Users/me/app/.lockbox\nA = Team / API/key\nB = Postgres/url")
+        #expect(approved.approvalKey == "/Users/me/app/.lockbox\n\nA = Team / API/key\nB = Postgres/url")
 
         let reordered = try CLIProject(file: "/Users/me/app/.lockbox", references: Array(lines.reversed()))
         #expect(reordered.approvalKey == approved.approvalKey)
@@ -234,6 +234,17 @@ import Testing
         #expect(changed.approvalKey != approved.approvalKey)
         let elsewhere = try CLIProject(file: "/tmp/.lockbox", references: lines)
         #expect(elsewhere.approvalKey != approved.approvalKey)
+    }
+
+    @Test func approvingAProjectFileForOneEnvironmentDoesNotApproveAnother() throws {
+        let lines = [["name": "A", "title": "Stripe", "field": "key"]]
+        let keys = try [nil, "dev", "prod"].map { environment in
+            try #require(CLIRequest(JSONSerialization.data(
+                withJSONObject: project(lines, environment: environment)
+            )).project).approvalKey
+        }
+        #expect(Set(keys).count == 3)
+        #expect(failure(project(lines, environment: "prod\nAllow")) == "bad-request")
     }
 
     @Test func aProjectFileNeedsAnAbsolutePathAndPlainSingleLineNames() {

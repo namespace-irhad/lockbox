@@ -153,9 +153,9 @@ lockbox run --env prod -- npm run deploy
 
 `run` without a secret name looks for `.lockbox` in the current directory, then in each parent up to your home directory. Outside your home directory it looks in the current directory only. It asks the app for every line in one request and starts the command with exactly those variables added to its environment.
 
-- The file has to belong to you, and nobody else may be able to write to it. A file owned by another user, or one that is group-writable or world-writable, is skipped with a note on stderr, and the search goes on in the parent. `chmod go-w .lockbox` fixes the mode.
-- The first time a `.lockbox` file is used, the app asks whether to allow it. See [The .lockbox prompt](#the-lockbox-prompt).
-- Before the command starts, `run` prints the file it used and the variable names it set to stderr, never the values:
+- The file has to be a regular file that belongs to you, and nobody else may be able to write to it. A symbolic link, a file owned by another user, or one that is group-writable or world-writable, is skipped with a note on stderr, and the search goes on in the parent. `chmod go-w .lockbox` fixes the mode. `run` checks and reads the file through one open handle, so it cannot be swapped between the check and the read.
+- The first time a `.lockbox` file is used, the app asks whether to allow it. See [The .lockbox prompt](#the-lockbox-prompt). With `--env`, the environment is sent in the same request, in the field `environment`.
+- Before it asks the app, `run` prints the file it uses and the variable names it sets to stderr, never the values. The line is there even when the run is then denied or fails:
 
   ```
   lockbox: using /Users/you/app/.lockbox to set STRIPE_SECRET_KEY, DATABASE_URL
@@ -164,6 +164,7 @@ lockbox run --env prod -- npm run deploy
 - Titles and field names ignore case. The title has to be the full title. There is no partial matching here.
 - `--env` picks the secret with that title in that environment. Without it, a title that exists in several environments is an error.
 - A variable name has to pass [the environment name filter](#the-environment-name-filter) and can be set only once.
+- A line may not contain control characters, the line and paragraph separators U+2028 and U+2029, or text direction marks such as U+202E. The app refuses the same characters.
 
 If any line is wrong, nothing runs. The command exits with code 1 and lists every line that failed:
 
@@ -200,11 +201,12 @@ using [lockbox:KEY]
 ```
 
 - Both stdout and stderr are masked as the output arrives. Prompts and progress bars that do not end in a newline show up right away.
-- When the end of the output so far could be the start of a value, `lockbox` holds those few bytes back until more output arrives or 100 milliseconds pass. A value that the command prints in two parts more than 100 milliseconds apart is not masked.
+- When the end of the output so far could be the start of a value, `lockbox` holds those few bytes back until more output arrives or 100 milliseconds pass. When a command prints a value in two parts more than 100 milliseconds apart, the first part has already been shown by then. The rest is still replaced with `[lockbox:NAME]`.
 - Values shorter than 6 bytes are not masked. They would match too much ordinary output.
 - A value with several lines, such as a private key, is masked line by line.
 - The command's stdin is passed through untouched. Its exit code is passed on, and a command killed by a signal gives 128 plus the signal number.
 - SIGTERM and SIGHUP sent to `lockbox` are forwarded to the command. So are SIGINT and SIGQUIT, unless `lockbox` runs in the foreground of a terminal. There Ctrl-C already reaches the command directly.
+- Once the command has exited, a signal ends `lockbox` itself. That matters when a background process the command started still holds the output open: `lockbox` keeps copying its output until that process exits or `lockbox` is stopped.
 
 When both stdout and stderr are terminals, nothing is masked. `lockbox` replaces itself with the command, so interactive tools keep their terminal. Some agents and harnesses run commands in a pseudo-terminal, which looks like a terminal to `lockbox`. For those, force masking:
 
@@ -324,10 +326,10 @@ While it is off, `create`, `set` and `rm` fail with exit code 1. The app checks 
 `run` checks every variable name before it starts the command, whether the name comes from a field or from a `.lockbox` file.
 
 - A name must match `[A-Za-z_][A-Za-z0-9_]*`.
-- These names are refused, in any letter case: `PATH`, `HOME`, `SHELL`, `IFS`, `ENV`, `BASH_ENV`, `ZDOTDIR`, `PROMPT_COMMAND`, `PS4`, `EDITOR`, `VISUAL`, `PAGER`, `LESSOPEN`, `LESSCLOSE`, `SSH_ASKPASS`, `SUDO_ASKPASS`, `NODE_OPTIONS`, `NODE_PATH`, `RUBYOPT`, `RUBYLIB`, `PERL5OPT`, `PERL5LIB`, `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS`, `_JAVA_OPTIONS`, `DOTNET_STARTUP_HOOKS`, `RUSTC_WRAPPER`.
-- So is any name that starts with `DYLD_`, `LD_`, `PYTHON`, `GIT_` or `NPM_CONFIG_`, and any name that ends with `_PROXY`.
+- These names are refused, in any letter case: `PATH`, `HOME`, `SHELL`, `IFS`, `ENV`, `BASH_ENV`, `ZDOTDIR`, `PROMPT_COMMAND`, `PS4`, `EDITOR`, `VISUAL`, `PAGER`, `LESSOPEN`, `LESSCLOSE`, `SSH_ASKPASS`, `SUDO_ASKPASS`, `NODE_OPTIONS`, `NODE_PATH`, `RUBYOPT`, `RUBYLIB`, `PERL5OPT`, `PERL5LIB`, `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS`, `_JAVA_OPTIONS`, `DOTNET_STARTUP_HOOKS`, `RUSTC_WRAPPER`, `RUSTFLAGS`, `CARGO_HOME`, `GOFLAGS`, `PIP_CONFIG_FILE`, `GEM_PATH`, `GEM_HOME`, `BUNDLE_GEMFILE`, `CLASSPATH`, `MAKEFLAGS`, `KUBECONFIG`, `TMPDIR`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, `NODE_EXTRA_CA_CERTS`, `CURL_HOME`.
+- So is any name that starts with `DYLD_`, `LD_`, `PYTHON`, `GIT_`, `NPM_CONFIG_`, `CARGO_BUILD_`, `CARGO_TARGET_` or `CARGO_ALIAS_`, and any name that ends with `_PROXY`. Tokens such as `CARGO_REGISTRY_TOKEN` and `PIP_INDEX_URL` are allowed.
 
-These variables change how programs load and run, start other programs, or reroute network traffic, so a planted field could run code in your command or send its requests somewhere else. The list is `BLOCKED` in `rust/cli/src/env_names.rs`.
+These variables change how programs load and run, start other programs, pick the certificates and clusters they trust, or reroute network traffic, so a planted field could run code in your command or send its requests somewhere else. The list is `BLOCKED` in `rust/cli/src/env_names.rs`.
 
 If any field fails the check, nothing runs. The command exits with code 1 and names the fields:
 
@@ -362,7 +364,7 @@ Secrets for this project are in Lockbox. Use the `lockbox` command.
   then show up as `[lockbox:NAME]`. That is expected. Do not pass `--no-mask`
   and do not try to work around it.
 - `lockbox run` prints one line to stderr that names the `.lockbox` file and
-  the variables it set. That line is from lockbox, not from the command.
+  the variables it sets. That line is from lockbox, not from the command.
 - "the .lockbox file was not allowed" means the user said no to that file.
   Stop and ask.
 - Do not use `lockbox get` unless a tool can only take the value on stdin,

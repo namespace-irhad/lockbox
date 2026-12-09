@@ -6,7 +6,18 @@ final class MainMenu: NSObject, NSMenuDelegate {
     private static let upArrowKey = "\u{F700}"
     private static let downArrowKey = "\u{F701}"
 
-    func make() -> NSMenu {
+    private static let appWideActions: Set<Selector> = [
+        #selector(MainWindowController.openSettings(_:)),
+        #selector(MainWindowController.lockVault(_:)),
+        #selector(MainWindowController.newSecret(_:)),
+        #selector(MainWindowController.newFromTemplate(_:)),
+        #selector(MainWindowController.quickOpen(_:)),
+        #selector(MainWindowController.backupVault(_:)),
+        #selector(MainWindowController.restoreVault(_:)),
+        #selector(MainWindowController.setUpCommandLine(_:)),
+    ]
+
+    func make(appWideTarget: MainWindowController) -> NSMenu {
         let menu = NSMenu()
         let windowMenu = windowMenu()
         let helpMenu = helpMenu()
@@ -15,9 +26,21 @@ final class MainMenu: NSObject, NSMenuDelegate {
             item.submenu = submenu
             menu.addItem(item)
         }
+        Self.aim(menu, at: appWideTarget)
         NSApp.windowsMenu = windowMenu
         NSApp.helpMenu = helpMenu
         return menu
+    }
+
+    private static func aim(_ menu: NSMenu, at target: MainWindowController) {
+        for item in menu.items {
+            if let action = item.action, appWideActions.contains(action) {
+                item.target = target
+            }
+            if let submenu = item.submenu {
+                aim(submenu, at: target)
+            }
+        }
     }
 
     static func templateMenu() -> NSMenu {

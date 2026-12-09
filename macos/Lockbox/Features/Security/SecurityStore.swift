@@ -102,6 +102,8 @@ final class SecurityStore: ObservableObject {
         } onSuccess: { [weak self] snapshot in
             self?.finishUnlock(with: snapshot, promptRecovery: true)
         } onFailure: { [weak self] error in
+            let wasCancelled = self?.biometricPrompt !== prompt
+            let error = wasCancelled ? LAError(.appCancel) : error
             self?.handleBiometricUnlockFailure(error)
             onFailure(error)
         }

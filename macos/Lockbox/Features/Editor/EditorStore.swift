@@ -7,6 +7,7 @@ final class EditorStore: ObservableObject {
     @Published var showingPaste = false
     @Published private(set) var titleFocusRequests = 0
     @Published private(set) var untouchedNewDraft: Draft?
+    @Published private(set) var resetCount = 0
     private var loadedSecretId: String?
     private var focusedFieldId: UUID?
 
@@ -38,6 +39,10 @@ final class EditorStore: ObservableObject {
 
     var canEditFields: Bool {
         canEdit && !draft.secretType.usesTextEditor
+    }
+
+    var isEditingFieldValue: Bool {
+        focusedFieldId != nil
     }
 
     private var canEdit: Bool {
@@ -98,6 +103,8 @@ final class EditorStore: ObservableObject {
         untouchedNewDraft = nil
         focusedFieldId = nil
         showingPaste = false
+        showingHistory = false
+        resetCount += 1
         draft = Draft()
     }
 }

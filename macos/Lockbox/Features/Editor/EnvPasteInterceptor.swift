@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import SwiftUI
 
 private struct EnvPasteInterceptor: ViewModifier {
@@ -31,8 +32,10 @@ private struct EnvPasteInterceptor: ViewModifier {
     }
 
     private func isPasteIntoEditorField(_ event: NSEvent) -> Bool {
-        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        guard modifiers == .command, event.charactersIgnoringModifiers == "v",
+        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
+        let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
+        let isLatinKey = key.unicodeScalars.allSatisfy(\.isASCII)
+        guard modifiers == .command, isLatinKey ? key == "v" : event.keyCode == kVK_ANSI_V,
               let window = event.window, window === windowAnchor.window,
               let fieldEditor = window.firstResponder as? NSTextView, fieldEditor.isFieldEditor
         else { return false }

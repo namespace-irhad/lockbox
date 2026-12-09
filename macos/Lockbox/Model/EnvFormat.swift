@@ -12,7 +12,7 @@ enum EnvFormat {
         }
         return rows
             .filter { !$0.trimmedName.isEmpty }
-            .map { "\(sanitizeKey($0.trimmedName))=\(escapeValue($0.value))" }
+            .map { "\($0.exportedName)=\(escapeValue($0.value))" }
             .joined(separator: "\n")
     }
 
@@ -43,13 +43,15 @@ enum EnvFormat {
                 switch char {
                 case "\\": escaped += "\\\\"
                 case "\"": escaped += "\\\""
+                case "\r": escaped += "\\r"
                 case _ where char.isNewline: escaped += "\\n"
                 default: escaped.append(char)
                 }
             }
             return "\"\(escaped)\""
         }
-        if value.contains(" ") || value.contains("#") {
+        let hasOuterWhitespace = value != value.trimmingCharacters(in: .whitespaces)
+        if value.contains(" ") || value.contains("#") || value.hasPrefix("=") || hasOuterWhitespace {
             return "\"\(value)\""
         }
         return value
@@ -111,6 +113,7 @@ enum EnvFormat {
             }
             switch next {
             case "n": output.append("\n")
+            case "r": output.append("\r")
             case "\\": output.append("\\")
             case "\"": output.append("\"")
             default:
