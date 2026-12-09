@@ -32,14 +32,21 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSMenuItemValidation
 
     private let appState: AppState
     private let openWindow: () -> Void
+    private let openSettings: () -> Void
     private let presentUnlock: () -> Void
     private var statusItem: NSStatusItem?
     private var stageObserver: AnyCancellable?
     private var defaultsObserver: DefaultsChangeObserver?
 
-    init(appState: AppState, openWindow: @escaping () -> Void, presentUnlock: @escaping () -> Void) {
+    init(
+        appState: AppState,
+        openWindow: @escaping () -> Void,
+        openSettings: @escaping () -> Void,
+        presentUnlock: @escaping () -> Void
+    ) {
         self.appState = appState
         self.openWindow = openWindow
+        self.openSettings = openSettings
         self.presentUnlock = presentUnlock
         super.init()
         applyPreference()
@@ -113,7 +120,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSMenuItemValidation
         menu.addItem(makeItem(
             String(localized: "Settings…"),
             symbol: "gearshape",
-            action: #selector(openSettings)
+            action: #selector(showSettings)
         ))
     }
 
@@ -279,12 +286,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSMenuItemValidation
         openWindow()
     }
 
-    @objc private func openSettings() {
-        openApp()
-        NSApp.sendAction(
-            #selector(MainWindowController.openSettings(_:)),
-            to: nil,
-            from: nil
-        )
+    @objc private func showSettings() {
+        openSettings()
     }
 }

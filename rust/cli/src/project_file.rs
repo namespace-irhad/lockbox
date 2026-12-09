@@ -1,6 +1,8 @@
 use crate::env_names;
-use crate::terminal::printable;
-use std::os::unix::fs::MetadataExt;
+use crate::terminal::{is_plain, printable};
+use std::fs::{File, OpenOptions};
+use std::io::ErrorKind;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 pub const FILE_NAME: &str = ".lockbox";
@@ -15,10 +17,16 @@ pub struct Reference {
     pub field: String,
 }
 
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, Default)]
 pub struct Search {
-    pub file: Option<PathBuf>,
+    pub file: Option<(PathBuf, File)>,
     pub untrusted: Vec<PathBuf>,
+}
+
+enum Candidate {
+    Missing,
+    Trusted(File),
+    Untrusted,
 }
 
 pub fn find(start: &Path, home: &Path) -> Search {
@@ -31,20 +39,38 @@ pub fn find(start: &Path, home: &Path) -> Search {
     let mut search = Search::default();
     for directory in start.ancestors().take(depth) {
         let candidate = directory.join(FILE_NAME);
-        match std::fs::metadata(&candidate) {
-            Ok(file) if !file.is_file() => {}
-            Ok(file) if is_trusted(file.uid(), file.mode(), user) => {
-                search.file = Some(candidate);
+        match open(&candidate, user) {
+            Candidate::Missing => {}
+            Candidate::Trusted(file) => {
+                search.file = Some((candidate, file));
                 break;
             }
-            Ok(_) => search.untrusted.push(candidate),
-            Err(_) => {}
+            Candidate::Untrusted => search.untrusted.push(candidate),
         }
         if directory == home {
             break;
         }
     }
     search
+}
+
+fn open(candidate: &Path, user: u32) -> Candidate {
+    let opened = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(candidate);
+    let file = match opened {
+        Ok(file) => file,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Candidate::Missing,
+        Err(_) => return Candidate::Untrusted,
+    };
+    match file.metadata() {
+        Ok(metadata) if !metadata.is_file() => Candidate::Missing,
+        Ok(metadata) if is_trusted(metadata.uid(), metadata.mode(), user) => {
+            Candidate::Trusted(file)
+        }
+        _ => Candidate::Untrusted,
+    }
 }
 
 fn is_trusted(owner: u32, mode: u32, user: u32) -> bool {
@@ -83,8 +109,8 @@ pub fn parse(text: &str) -> Result<Vec<Reference>, Vec<String>> {
 }
 
 fn parse_line(line: &str) -> Result<Reference, String> {
-    if line.chars().any(char::is_control) {
-        return Err("control characters are not allowed".into());
+    if !line.chars().all(is_plain) {
+        return Err("control and text direction characters are not allowed".into());
     }
     let (variable, target) = line.split_once('=').ok_or(EXPECTED_SHAPE)?;
     let (title, field) = target.rsplit_once('/').ok_or(EXPECTED_SHAPE)?;
@@ -156,6 +182,10 @@ PATH = Shell/path
 my-var = Stripe/key
 GOOD = Other/key
 ESC = Stri\u{1b}[2Jpe/key
+RLO = Stripe/\u{202e}key
+ISOLATE = Stri\u{2066}pe/key
+LINE = Stripe\u{2028}/key
+PARAGRAPH = Stripe/key\u{2029}x
 ";
         assert_eq!(
             parse(text).unwrap_err(),
@@ -167,7 +197,11 @@ ESC = Stri\u{1b}[2Jpe/key
                 "line 6: PATH cannot be used as an environment variable name",
                 "line 7: my-var cannot be used as an environment variable name",
                 "line 8: GOOD is set twice",
-                "line 9: control characters are not allowed",
+                "line 9: control and text direction characters are not allowed",
+                "line 10: control and text direction characters are not allowed",
+                "line 11: control and text direction characters are not allowed",
+                "line 12: control and text direction characters are not allowed",
+                "line 13: control and text direction characters are not allowed",
             ]
         );
     }
@@ -177,11 +211,15 @@ ESC = Stri\u{1b}[2Jpe/key
         fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
     }
 
-    fn found(path: PathBuf) -> Search {
-        Search {
-            file: Some(path),
-            untrusted: vec![],
-        }
+    type Paths = (Option<PathBuf>, Vec<PathBuf>);
+
+    fn search(start: &Path, home: &Path) -> Paths {
+        let Search { file, untrusted } = find(start, home);
+        (file.map(|(path, _)| path), untrusted)
+    }
+
+    fn found(path: PathBuf) -> Paths {
+        (Some(path), vec![])
     }
 
     #[test]
@@ -192,17 +230,17 @@ ESC = Stri\u{1b}[2Jpe/key
         let nested = project.join("src/deep");
         fs::create_dir_all(&nested).unwrap();
 
-        assert_eq!(find(&nested, &home), Search::default());
+        assert_eq!(search(&nested, &home), Paths::default());
 
         write(&root.path().join(FILE_NAME), 0o644);
-        assert_eq!(find(&nested, &home), Search::default());
+        assert_eq!(search(&nested, &home), Paths::default());
 
         write(&home.join(FILE_NAME), 0o644);
-        assert_eq!(find(&nested, &home), found(home.join(FILE_NAME)));
+        assert_eq!(search(&nested, &home), found(home.join(FILE_NAME)));
 
         write(&project.join(FILE_NAME), 0o600);
-        assert_eq!(find(&nested, &home), found(project.join(FILE_NAME)));
-        assert_eq!(find(&project, &home), found(project.join(FILE_NAME)));
+        assert_eq!(search(&nested, &home), found(project.join(FILE_NAME)));
+        assert_eq!(search(&project, &home), found(project.join(FILE_NAME)));
     }
 
     #[test]
@@ -212,10 +250,10 @@ ESC = Stri\u{1b}[2Jpe/key
         let project = root.path().join("srv/app");
         fs::create_dir_all(&project).unwrap();
         write(&root.path().join("srv").join(FILE_NAME), 0o644);
-        assert_eq!(find(&project, &home), Search::default());
+        assert_eq!(search(&project, &home), Paths::default());
 
         write(&project.join(FILE_NAME), 0o644);
-        assert_eq!(find(&project, &home), found(project.join(FILE_NAME)));
+        assert_eq!(search(&project, &home), found(project.join(FILE_NAME)));
     }
 
     #[test]
@@ -228,21 +266,45 @@ ESC = Stri\u{1b}[2Jpe/key
         for mode in [0o664, 0o646, 0o666] {
             write(&project.join(FILE_NAME), mode);
             assert_eq!(
-                find(&project, home.path()),
-                Search {
-                    file: Some(home.path().join(FILE_NAME)),
-                    untrusted: vec![project.join(FILE_NAME)],
-                },
+                search(&project, home.path()),
+                (
+                    Some(home.path().join(FILE_NAME)),
+                    vec![project.join(FILE_NAME)]
+                ),
                 "{mode:o}"
             );
         }
     }
 
     #[test]
+    fn a_symbolic_link_is_skipped_and_reported() {
+        let home = tempfile::tempdir().unwrap();
+        let target = home.path().join("elsewhere");
+        let link = home.path().join(FILE_NAME);
+        write(&target, 0o644);
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        assert_eq!(search(home.path(), home.path()), (None, vec![link]));
+    }
+
+    #[test]
+    fn the_file_is_read_through_the_handle_that_was_checked() {
+        let home = tempfile::tempdir().unwrap();
+        let path = home.path().join(FILE_NAME);
+        fs::write(&path, "A = Stripe/key\n").unwrap();
+        let (_, checked) = find(home.path(), home.path()).file.unwrap();
+        fs::remove_file(&path).unwrap();
+        fs::write(&path, "B = Other/key\n").unwrap();
+        assert_eq!(
+            std::io::read_to_string(checked).unwrap(),
+            "A = Stripe/key\n"
+        );
+    }
+
+    #[test]
     fn a_directory_named_like_the_file_is_ignored() {
         let home = tempfile::tempdir().unwrap();
         fs::create_dir(home.path().join(FILE_NAME)).unwrap();
-        assert_eq!(find(home.path(), home.path()), Search::default());
+        assert_eq!(search(home.path(), home.path()), Paths::default());
     }
 
     #[test]

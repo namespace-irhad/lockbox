@@ -12,7 +12,7 @@ A macOS vault for developer secrets, with a `lockbox` command that hands them to
 
 Everything stays on your Mac. There is no account and no sync, and the app does not use the network.
 
-This is version 0.1.0 and nobody outside the project has reviewed the code. Read the [security model](#security-model) before you put anything important in it.
+Version 0.1. There is no signed download yet, so you build it from source. The [security model](#security-model) lists what it protects against and what it does not.
 
 ## Why
 
@@ -22,14 +22,17 @@ Lockbox keeps those secrets in one encrypted file. When a command needs them, `l
 
 ## Quick start
 
-You need Xcode 26 and Rust 1.91. There is no signed download yet, so you build it:
+You need Xcode 26 and Rust 1.91, or newer:
 
 ```sh
 git clone https://github.com/namespace-irhad/lockbox
 cd lockbox
 ./scripts/release.sh
-open dist/build/Lockbox.app
+cp -R dist/build/Lockbox.app /Applications/
+open /Applications/Lockbox.app
 ```
+
+Copy the app to `/Applications` before you open it. `release.sh` deletes `dist` on every run, and the `lockbox` command is a link into the app, so a rebuild breaks the link of an app left in `dist`.
 
 In the app:
 
@@ -43,6 +46,8 @@ In your project, create a `.lockbox` file. Each line maps an environment variabl
 STRIPE_SECRET_KEY = Stripe/secret_key
 DATABASE_URL = Postgres/url
 ```
+
+The name on the left is yours to choose.
 
 Then start your command through `lockbox run`:
 
@@ -66,7 +71,7 @@ lockbox: using /Users/you/shop/.lockbox to set STRIPE_SECRET_KEY, DATABASE_URL
 key: [lockbox:STRIPE_SECRET_KEY]
 ```
 
-`lockbox list` and `lockbox fields` print titles and field names, never values. `lockbox run` replaces every exported value in the command's output with `[lockbox:NAME]`, so a key that a script prints by accident does not reach the model.
+`lockbox list` and `lockbox fields` print titles and field names, never values. When its output is piped, or with `--mask`, `lockbox run` replaces every exported value in the command's output with `[lockbox:NAME]`, so a key that a script prints by accident does not reach the model.
 
 The first call after each unlock makes the app ask whether to allow the `lockbox` binary. It shows the binary's path, Deny is the default button, and Allow lasts until the vault locks.
 
@@ -76,13 +81,13 @@ A second prompt covers the `.lockbox` file. The app shows the folder and every l
 
 If the vault is locked when a call arrives, the app asks for Touch ID or your master password and the command waits up to 60 seconds. The CLI cannot unlock the vault itself.
 
-Know the limits before you rely on this:
+Limits:
 
-- Access is not scoped. Once you click Allow, anything running as you can read any secret that is not archived or trashed, until the vault locks or you pick "Revoke Access" in the menu bar.
-- Masking is on when the output is piped. Many agents run commands in a pseudo-terminal, so pass `--mask` or set `LOCKBOX_MASK=always` in the agent's environment.
-- Masking catches a value that is printed as it is. A command that encodes or splits the value gets past it, so treat masking as a guard against accidents.
+- Access is not scoped. After you click Allow, any program running as you can read every secret that is not archived or trashed, until the vault locks or you pick "Revoke Access" in the menu bar. Keep credentials an agent must never see in a different vault, and give agents scoped keys that you can revoke.
+- Many agents run commands in a pseudo-terminal, where output is not masked by default. Pass `--mask`, or set `LOCKBOX_MASK=always` in the agent's environment.
+- Masking catches a value that is printed as it is, which covers accidents. A command that encodes or splits the value gets past it.
 
-[docs/CLI.md](docs/CLI.md#tips-for-agents) has a block you can paste into your agent's instructions, and the full reference.
+[docs/CLI.md](docs/CLI.md#tips-for-agents) has the full reference and a block to paste into your agent's instructions.
 
 ## Features
 
@@ -124,7 +129,6 @@ pbpaste | lockbox set stripe secret_key   # values come in on stdin, never as ar
 - Touch ID unlock, and a recovery key in case you forget the master password
 - Locks when the screen locks, when the Mac sleeps, and after an idle timeout (5 minutes by default)
 - Clears the clipboard after a copy (30 seconds by default)
-- Command-line access is off by default and needs your approval after every unlock
 - `lockbox run` refuses variable names that change how programs load or run, such as `PATH`, `NODE_OPTIONS` and `DYLD_*`
 - The menu bar icon lists the last 10 things the command line did, and has "Revoke Access"
 
@@ -139,12 +143,14 @@ pbpaste | lockbox set stripe secret_key   # values come in on stdin, never as ar
 | Team sharing | No | Yes | By sending the file | Yes, with access control |
 | Made for dev secrets | Yes: secret types, dev/staging/prod, `.env` paste and copy | A general password manager with developer tools (SSH agent, API credential items, Environments) | Yes, it is the format every tool reads | Yes: projects, environments, integrations |
 | CLI for scripts and agents | `lockbox run` | `op run` | Not needed. Any process can read the file, agents included | `doppler run`, `infisical run` |
-| Masks secrets in command output | Yes when piped, or with `--mask` | Yes, on by default | No | Not that their docs mention |
-| Outside review | None. Version 0.1, no signed build | Independent audits | Does not apply | SOC 2 reports |
+| Masks secrets in command output | Yes when piped, or with `--mask` | Yes, on by default | No | No |
+| Independent audit | None | Yes | Does not apply | SOC 2 reports |
 | Price and license | Free, MIT | Subscription, closed source | Free | Free tiers and paid plans. Infisical's core is MIT, Doppler is closed source |
 | Platform | macOS 14 or newer | macOS, Windows, Linux, iOS, Android, browsers | Anywhere | CLI on macOS, Linux and Windows, with a web dashboard |
 
-When not to use Lockbox: if you need your secrets on a second machine, shared with a team, or in CI, pick one of the others.
+### When not to use Lockbox
+
+If you need your secrets on a second machine, shared with a team, or in CI, use one of the others.
 
 ## Security model
 
@@ -162,22 +168,22 @@ What Lockbox protects against:
 
 What it does not protect against:
 
-- Malware, or anything else, running as your macOS user while the vault is unlocked. The decrypted secrets are in the app's memory, and once you allow the CLI any of your programs can call it until the vault locks.
+- Code running as your macOS user while the vault is unlocked. The decrypted secrets are in the app's memory, and the CLI answers any of your programs once you have allowed it.
 - A weak master password. Argon2id slows offline guessing down but does not stop it.
 - Losing both the master password and the recovery key. There is no reset.
-- A tool you hand a secret to. Lockbox cannot stop a child process or an agent from printing or uploading an environment variable.
+- A program you hand a secret to. A process started by `lockbox run` can print or upload its environment variables.
 
 The app is ad hoc signed, not notarized and not sandboxed. [SECURITY.md](SECURITY.md) lists every known open issue and says how to report a vulnerability.
 
 ## Install
 
-There is no signed download yet. You need:
+Requirements:
 
 - macOS 14 or newer to run the app (built and tested on Apple Silicon)
 - Xcode 26 or newer to build it
 - Rust 1.91 or newer
 
-`./scripts/release.sh` builds `dist/build/Lockbox.app` with the `lockbox` command inside. This is the build the quick start uses. Without a signing identity the app is ad hoc signed, which is fine on the Mac that built it.
+`./scripts/release.sh` builds `dist/build/Lockbox.app` with the `lockbox` command inside. This is the build the quick start uses. Without a signing identity the app is ad hoc signed, which works on the Mac that built it.
 
 `./scripts/run_macos.sh` makes a debug build and opens it. The app lands in `macos/build/Build/Products/Debug/Lockbox.app` and has no `lockbox` command inside.
 
@@ -211,19 +217,11 @@ No. The vault is one file on one Mac. The app can make an encrypted backup and r
 
 ### What if I forget the master password?
 
-The recovery key opens the vault, and so does Touch ID if you turned it on. If you lose the master password and the recovery key, nobody can open the vault. There is no reset.
-
-### Can an agent read everything?
-
-Once you allow the `lockbox` command, yes: every secret that is not archived or trashed, until the vault locks or you revoke access. `lockbox run` and masking keep values out of the agent's context when it behaves, but nothing enforces that. Keep credentials an agent must never see out of this vault, and give agents scoped keys that you can revoke.
+The recovery key opens the vault, and so does Touch ID if you turned it on. Without the master password and the recovery key, nobody can open it.
 
 ### Why not just use 1Password?
 
-If you already pay for 1Password and `op run` works for you, keep it. It syncs and it has been audited. Lockbox is for people who want their dev secrets in a local file with no account, in an app laid out around environments and `.env` files.
-
-### Where is the data?
-
-In `~/Library/Application Support/Lockbox/vault.db`. Backups go wherever you save them. The app makes no network connections.
+If you already pay for 1Password and `op run` works for you, keep it. It syncs and it has been audited. Lockbox is for developers who want their secrets in a local file with no account, in an app laid out around environments and `.env` files.
 
 ## Development
 
@@ -234,6 +232,8 @@ cargo test --workspace --locked
 ./scripts/build-core.sh
 xcodebuild -project macos/Lockbox.xcodeproj -scheme Lockbox test CODE_SIGNING_ALLOWED=NO
 ```
+
+The app tests use Swift Testing, which prints "Test run with N tests". XCTest's "Executed 0 tests" line is expected.
 
 Run `./scripts/build-core.sh` before opening `macos/Lockbox.xcodeproj` in Xcode, and again after any change under `rust/`. It builds the core library and regenerates the Swift bindings, which are not checked in.
 

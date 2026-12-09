@@ -46,7 +46,7 @@ struct FieldsSection: View {
             .buttonStyle(.borderless)
         }
         .interceptingEnvPaste { text in
-            editor.canEditFields && editor.draft.mergePastedEnvLines(text)
+            editor.canEditFields && editor.isEditingFieldValue && editor.draft.mergePastedEnvLines(text)
         }
         .onChange(of: updatedAt) { _, _ in
             reveal.hide()

@@ -1,5 +1,3 @@
-#![allow(clippy::print_stdout, clippy::print_stderr)]
-
 mod client;
 mod env_names;
 mod flags;
@@ -16,7 +14,7 @@ use serde_json::{json, Value};
 use std::fmt::Display;
 use std::io::{ErrorKind, IsTerminal, Read, Write};
 use std::process::ExitCode;
-use terminal::printable;
+use terminal::{note, printable};
 
 const USAGE: &str = "\
 Usage:
@@ -46,7 +44,7 @@ A .lockbox file maps env var names to secrets, one per line. It holds names only
   DATABASE_URL = Postgres/url
 run without a name looks for it in the current directory and its parents, up to your
 home directory. The app asks you to allow each .lockbox file the first time it is used,
-and run prints the file and the variable names it exports to stderr.
+and run prints the file and the variable names it sets to stderr before it asks the app.
 
 When stdout or stderr is not a terminal, run replaces exported values in the
 command's output with [lockbox:NAME]. --mask does that on a terminal too, and so
@@ -155,10 +153,10 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     };
     match &error {
-        CliError::Usage => eprintln!("{USAGE}"),
+        CliError::Usage => note(USAGE),
         CliError::Arguments(message)
         | CliError::Unavailable(message)
-        | CliError::Message(message) => eprintln!("lockbox: {message}"),
+        | CliError::Message(message) => note(format!("lockbox: {message}")),
     }
     ExitCode::from(error.exit_code())
 }
@@ -250,7 +248,7 @@ fn create(args: &[String]) -> Result<(), CliError> {
     if !std::io::stdin().is_terminal() {
         payload["content"] = json!(piped_value(std::io::stdin(), CREATE_GOT_NOTHING)?);
     }
-    eprintln!("created {}", changed_title(&request(&payload)?));
+    note(format!("created {}", changed_title(&request(&payload)?)));
     Ok(())
 }
 
@@ -264,13 +262,13 @@ fn set(args: &[String]) -> Result<(), CliError> {
         return Err(SET_NEEDS_A_VALUE.into());
     }
     payload["value"] = json!(piped_value(std::io::stdin(), SET_NEEDS_A_VALUE)?);
-    eprintln!("updated {}", changed_title(&request(&payload)?));
+    note(format!("updated {}", changed_title(&request(&payload)?)));
     Ok(())
 }
 
 fn remove(args: &[String]) -> Result<(), CliError> {
     let response = request(&named(command::TRASH, args)?)?;
-    eprintln!("moved {} to the trash", changed_title(&response));
+    note(format!("moved {} to the trash", changed_title(&response)));
     Ok(())
 }
 

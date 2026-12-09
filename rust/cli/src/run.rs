@@ -1,8 +1,9 @@
 use crate::client::{self, command, request, MALFORMED};
 use crate::flags::{self, Spec};
 use crate::masking::{self, Masks};
-use crate::terminal::printable;
-use crate::{env_names, project_file, CliError};
+use crate::project_file::{self, Reference};
+use crate::terminal::{note, printable};
+use crate::{env_names, CliError};
 use serde_json::{json, Value};
 use std::io::IsTerminal;
 use std::os::unix::process::CommandExt;
@@ -36,7 +37,7 @@ struct RunArgs<'a> {
 
 struct Project {
     file: PathBuf,
-    references: Value,
+    references: Vec<Reference>,
 }
 
 pub fn run(args: &[String]) -> Result<(), CliError> {
@@ -46,24 +47,18 @@ pub fn run(args: &[String]) -> Result<(), CliError> {
     if let Some(environment) = run.environment {
         payload["environment"] = json!(environment);
     }
-    let project = match run.name {
-        Some(name) => {
-            payload["query"] = json!(name);
-            None
-        }
+    match run.name {
+        Some(name) => payload["query"] = json!(name),
         None => {
             let directory = std::env::current_dir().map_err(|error| error.to_string())?;
             let project = project_references(&directory, &client::home_dir()?)?;
             payload["project"] = json!(project.file.to_string_lossy());
-            payload["references"] = project.references.clone();
-            Some(project)
+            payload["references"] = wire(&project.references);
+            note(project_notice(&project));
         }
-    };
+    }
     let response = request(&payload)?;
     let variables = exportable_variables(&response)?;
-    if let Some(project) = project {
-        eprintln!("{}", project_notice(&project.file, &variables));
-    }
 
     let mut child = Command::new(run.program);
     child.args(run.arguments).envs(variables.iter().copied());
@@ -122,15 +117,16 @@ fn parse_run(args: &[String], forced: bool) -> Result<RunArgs<'_>, CliError> {
 fn project_references(directory: &Path, home: &Path) -> Result<Project, String> {
     let search = project_file::find(directory, home);
     for skipped in &search.untrusted {
-        eprintln!(
-            "lockbox: skipping {}: it belongs to another user or others can write to it",
+        note(format!(
+            "lockbox: skipping {}: it is a symbolic link, cannot be read, \
+             belongs to another user, or others can write to it",
             shown(skipped)
-        );
+        ));
     }
-    let file = search.file.ok_or(
+    let (file, contents) = search.file.ok_or(
         "run needs a secret name, or a .lockbox file in this directory or one of its parents",
     )?;
-    let text = std::fs::read_to_string(&file)
+    let text = std::io::read_to_string(contents)
         .map_err(|error| format!("cannot read {}: {error}", shown(&file)))?;
     let references = project_file::parse(&text).map_err(|problems| {
         format!(
@@ -142,7 +138,11 @@ fn project_references(directory: &Path, home: &Path) -> Result<Project, String> 
     if references.is_empty() {
         return Err(format!("{} does not name any secrets", shown(&file)));
     }
-    let references = references
+    Ok(Project { file, references })
+}
+
+fn wire(references: &[Reference]) -> Value {
+    references
         .iter()
         .map(|reference| {
             json!({
@@ -151,20 +151,23 @@ fn project_references(directory: &Path, home: &Path) -> Result<Project, String> 
                 "field": reference.field,
             })
         })
-        .collect();
-    Ok(Project { file, references })
+        .collect()
 }
 
 fn shown(path: &Path) -> String {
     printable(&path.display().to_string())
 }
 
-fn project_notice(file: &Path, variables: &[(&str, &str)]) -> String {
-    let names: Vec<&str> = variables.iter().map(|(name, _)| *name).collect();
+fn project_notice(project: &Project) -> String {
+    let names: Vec<&str> = project
+        .references
+        .iter()
+        .map(|reference| reference.variable.as_str())
+        .collect();
     format!(
         "lockbox: using {} to set {}",
-        shown(file),
-        printable(&names.join(", "))
+        shown(&project.file),
+        names.join(", ")
     )
 }
 
@@ -197,9 +200,10 @@ fn exportable_variables(response: &Value) -> Result<Vec<(&str, &str)>, String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        exportable_variables, parse_run, project_notice, project_references, Masking, RunArgs,
+        exportable_variables, parse_run, project_notice, project_references, wire, Masking,
+        Project, RunArgs,
     };
-    use crate::project_file::FILE_NAME;
+    use crate::project_file::{self, FILE_NAME};
     use crate::test_support::words;
     use crate::CliError;
     use serde_json::json;
@@ -318,7 +322,14 @@ mod tests {
         let found = project_references(&project.join("src"), home.path()).unwrap();
         assert_eq!(found.file, project.join(FILE_NAME));
         assert_eq!(
-            found.references,
+            project_notice(&found),
+            format!(
+                "lockbox: using {} to set STRIPE_SECRET_KEY, DATABASE_URL",
+                found.file.display()
+            )
+        );
+        assert_eq!(
+            wire(&found.references),
             json!([
                 {"name": "STRIPE_SECRET_KEY", "title": "Stripe", "field": "secret_key"},
                 {"name": "DATABASE_URL", "title": "Postgres", "field": "url"},
@@ -364,14 +375,22 @@ mod tests {
     }
 
     #[test]
-    fn the_notice_names_the_file_and_the_variables_but_never_a_value() {
-        let variables = [("API_KEY", "sk_live_123"), ("DB_URL", "postgres://db")];
+    fn a_project_file_behind_a_symbolic_link_is_not_used() {
+        let home = tempfile::tempdir().unwrap();
+        write_project_file(&home.path().join("elsewhere"), "A = Stripe/key\n");
+        std::os::unix::fs::symlink(home.path().join("elsewhere"), home.path().join(FILE_NAME))
+            .unwrap();
+        assert!(project_references(home.path(), home.path()).is_err());
+    }
+
+    #[test]
+    fn the_notice_shows_escape_sequences_in_the_path_instead_of_sending_them() {
+        let project = Project {
+            file: "/tmp/\u{1b}[2J/.lockbox".into(),
+            references: project_file::parse("API_KEY = Stripe/key").unwrap(),
+        };
         assert_eq!(
-            project_notice(Path::new("/Users/me/app/.lockbox"), &variables),
-            "lockbox: using /Users/me/app/.lockbox to set API_KEY, DB_URL"
-        );
-        assert_eq!(
-            project_notice(Path::new("/tmp/\u{1b}[2J/.lockbox"), &variables[..1]),
+            project_notice(&project),
             "lockbox: using /tmp/\\u{1b}[2J/.lockbox to set API_KEY"
         );
     }

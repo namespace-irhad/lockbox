@@ -311,4 +311,45 @@ import Testing
         #expect(primary.value == "PRIVATE")
         #expect(primary.fieldId == nil)
     }
+
+    private func pastingBackUnedited(_ fields: [EditorField]) -> [EditorField] {
+        var draft = Draft(fields: fields)
+        draft.applyPastedText(EnvFormat.encode(fields))
+        return draft.fields
+    }
+
+    @Test(arguments: ["=abc", "\tpadded", "padded\t", "\u{A0}padded\u{A0}", "a\rb", " "])
+    func pastingTheSheetTextBackKeepsAwkwardValues(value: String) {
+        let fields = [
+            EditorField(name: "token", value: value, hidden: true),
+            EditorField(name: "region", value: "eu", hidden: false),
+        ]
+        #expect(pastingBackUnedited(fields) == fields)
+    }
+
+    @Test func pastingTheSheetTextBackKeepsFieldsWhoseNamesExportAlike() {
+        let fields = [
+            EditorField(name: "api key", value: "first", hidden: true),
+            EditorField(name: "API_KEY", value: "second", hidden: true),
+        ]
+        #expect(pastingBackUnedited(fields) == fields)
+    }
+
+    @Test func aPastedNameGoesToTheFieldWithExactlyThatName() {
+        let spaced = EditorField(name: "Api_Key", value: "old", hidden: true)
+        var draft = Draft(fields: [spaced, EditorField(name: "region", value: "eu", hidden: false)])
+
+        draft.applyPastedText("API_KEY=upper\nApi_Key=exact")
+
+        #expect(draft.fields.map(\.name) == ["API_KEY", "Api_Key"])
+        #expect(draft.fields.map(\.value) == ["upper", "exact"])
+        #expect(draft.fields[1].id == spaced.id)
+    }
+
+    @Test func pastingTheSheetTextBackKeepsOneFieldWhoseValueLooksLikeEnvLines() {
+        let fields = [EditorField(name: "config", value: "A=1\nB=2", hidden: true)]
+        #expect(pastingBackUnedited(fields) == fields)
+        let withEmptyRow = fields + [EditorField(name: "", value: "", hidden: true)]
+        #expect(pastingBackUnedited(withEmptyRow) == withEmptyRow)
+    }
 }

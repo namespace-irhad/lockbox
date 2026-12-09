@@ -4,6 +4,7 @@ struct QuickUnlockView: View {
     @ObservedObject var appState: AppState
     @ObservedObject var security: SecurityStore
     let requester: String?
+    let onPasswordChange: (String) -> Void
     let onDismiss: () -> Void
     @State private var password = ""
     @State private var shakes = 0
@@ -42,6 +43,9 @@ struct QuickUnlockView: View {
         .paletteChrome()
         .onExitCommand(perform: onDismiss)
         .onAppear { focused = true }
+        .onChange(of: password) { _, password in
+            onPasswordChange(password)
+        }
         .onChange(of: appState.isBusy) { _, busy in
             guard !busy else { return }
             password = ""

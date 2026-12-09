@@ -31,9 +31,12 @@ extension EditorField {
         trimmedName.isEmpty ? String(localized: "Value") : trimmedName
     }
 
+    var exportedName: String {
+        EnvFormat.sanitizeKey(trimmedName)
+    }
+
     var exportedNameIfDifferent: String? {
-        let exported = EnvFormat.sanitizeKey(trimmedName)
-        return trimmedName.isEmpty || exported == trimmedName.uppercased() ? nil : exported
+        trimmedName.isEmpty || exportedName == trimmedName.uppercased() ? nil : exportedName
     }
 
     var totpConfig: TOTPConfig? {

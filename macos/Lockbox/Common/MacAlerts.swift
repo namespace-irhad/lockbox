@@ -165,10 +165,15 @@ enum MacAlerts {
         )
     }
 
-    static func confirmProjectFile(directory: String, lines: [String]) -> AccessChoice {
-        askToAllow(
+    static func confirmProjectFile(directory: String, lines: [String], environment: String?) -> AccessChoice {
+        let request = String(localized: "A command run in \(directory) asks for the secrets below. Allow it only if you trust this project. Allowing lasts until Lockbox locks or the file changes.")
+        let scope = [
+            String(localized: "This file maps \(lines.count) variables."),
+            environment.map { String(localized: "The secrets come from the “\($0)” environment.") },
+        ]
+        return askToAllow(
             title: String(localized: "Use the .lockbox file in this folder?"),
-            message: String(localized: "A command run in \(directory) asks for the secrets below. Allow it only if you trust this project. Allowing lasts until Lockbox locks or the file changes."),
+            message: "\(request)\n\n\(scope.compactMap { $0 }.joined(separator: " "))",
             listing: lines
         )
     }

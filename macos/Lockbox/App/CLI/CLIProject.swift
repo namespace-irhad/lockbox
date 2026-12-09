@@ -13,21 +13,24 @@ struct CLIProject {
 
     let file: String
     let references: [Reference]
+    let environment: String?
 
-    init(file: Any?, references: Any?) throws {
+    init(file: Any?, references: Any?, environment: String? = nil) throws {
         guard let file = file as? String, file.hasPrefix("/"),
               let entries = references as? [[String: String]], !entries.isEmpty
         else {
             throw CLIFailure.badRequest
         }
         self.file = file
+        self.environment = environment
         self.references = try entries.map { entry in
             guard let name = entry["name"], let title = entry["title"], let field = entry["field"] else {
                 throw CLIFailure.badRequest
             }
             return Reference(name: name, title: title, field: field)
         }
-        let shown = [file] + self.references.flatMap { [$0.name, $0.title, $0.field] }
+        let shown = [file] + [environment].compactMap { $0 }
+            + self.references.flatMap { [$0.name, $0.title, $0.field] }
         guard shown.allSatisfy(Self.isPlainText) else { throw CLIFailure.badRequest }
     }
 
@@ -40,7 +43,7 @@ struct CLIProject {
     }
 
     var approvalKey: String {
-        ([file] + lines.sorted()).joined(separator: "\n")
+        ([file, environment ?? ""] + lines.sorted()).joined(separator: "\n")
     }
 
     private static let lineBreakingCategories: Set<Unicode.GeneralCategory> = [

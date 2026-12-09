@@ -52,6 +52,7 @@ impl Masks {
 struct Masker<'a> {
     masks: &'a Masks,
     held: Vec<u8>,
+    shown: usize,
 }
 
 impl<'a> Masker<'a> {
@@ -59,38 +60,44 @@ impl<'a> Masker<'a> {
         Self {
             masks,
             held: Vec::new(),
+            shown: 0,
         }
+    }
+
+    fn holds_back_output(&self) -> bool {
+        self.held.len() > self.shown
     }
 
     fn feed(&mut self, output: &[u8]) -> Vec<u8> {
         self.held.extend_from_slice(output);
-        self.release(false)
+        let (masked, kept) = self.masked(false);
+        self.shown = self.shown.saturating_sub(self.held.len() - kept);
+        self.held.drain(..self.held.len() - kept);
+        masked
     }
 
     fn flush(&mut self) -> Vec<u8> {
-        self.release(true)
+        let (masked, _) = self.masked(true);
+        self.shown = self.held.len();
+        masked
     }
 
-    fn release(&mut self, everything: bool) -> Vec<u8> {
+    fn masked(&self, everything: bool) -> (Vec<u8>, usize) {
         let mut masked = Vec::with_capacity(self.held.len());
         let mut rest = self.held.as_slice();
-        while let Some(&byte) = rest.first() {
-            if !everything && self.masks.may_match_with_more(rest) {
-                break;
+        let mut shown = self.shown;
+        while !rest.is_empty() && (everything || !self.masks.may_match_with_more(rest)) {
+            let (output, length) = match self.masks.matching(rest) {
+                Some(mask) => (mask.label.as_slice(), mask.secret.len()),
+                None => (&rest[..1], 1),
+            };
+            if length > shown {
+                masked.extend_from_slice(output);
             }
-            match self.masks.matching(rest) {
-                Some(mask) => {
-                    masked.extend_from_slice(&mask.label);
-                    rest = &rest[mask.secret.len()..];
-                }
-                None => {
-                    masked.push(byte);
-                    rest = &rest[1..];
-                }
-            }
+            shown = shown.saturating_sub(length);
+            rest = &rest[length..];
         }
-        self.held = rest.to_vec();
-        masked
+        (masked, rest.len())
     }
 }
 
@@ -110,11 +117,13 @@ fn spawn_piped(mut command: Command) -> io::Result<Child> {
 fn stream(mut child: Child, masks: &Masks) -> io::Result<i32> {
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
-    thread::scope(|scope| {
+    let status = thread::scope(|scope| {
         scope.spawn(|| stdout.map(|pipe| copy_masked(pipe, io::stdout(), masks)));
         scope.spawn(|| stderr.map(|pipe| copy_masked(pipe, io::stderr(), masks)));
-    });
-    let status = child.wait()?;
+        let status = child.wait();
+        handle_signals(libc::SIG_DFL, libc::SIG_DFL);
+        status
+    })?;
     Ok(status
         .code()
         .or_else(|| status.signal().map(|signal| SIGNAL_EXIT_BASE + signal))
@@ -129,7 +138,7 @@ fn copy_masked(
     let mut masker = Masker::new(masks);
     let mut chunk = vec![0; READ_SIZE];
     loop {
-        let masked = if !masker.held.is_empty() && is_idle(&reader) {
+        let masked = if masker.holds_back_output() && is_idle(&reader) {
             masker.flush()
         } else {
             match reader.read(&mut chunk) {
@@ -163,11 +172,15 @@ fn hand_signals_to(child: u32) {
     } else {
         forward
     };
+    handle_signals(from_keyboard, forward);
+}
+
+fn handle_signals(from_keyboard: libc::sighandler_t, from_elsewhere: libc::sighandler_t) {
     unsafe {
         libc::signal(libc::SIGINT, from_keyboard);
         libc::signal(libc::SIGQUIT, from_keyboard);
-        libc::signal(libc::SIGTERM, forward);
-        libc::signal(libc::SIGHUP, forward);
+        libc::signal(libc::SIGTERM, from_elsewhere);
+        libc::signal(libc::SIGHUP, from_elsewhere);
     }
 }
 
@@ -185,14 +198,17 @@ extern "C" fn forward_to_child(signal: libc::c_int) {
 #[cfg(test)]
 mod tests {
     use super::{
-        copy_masked, forward_to_child, spawn_piped, stream, Masker, Masks, CHILD, READ_SIZE,
+        copy_masked, forward_to_child, run, spawn_piped, stream, Masker, Masks, CHILD, READ_SIZE,
     };
     use std::io::{self, Read, Write};
-    use std::process::Command;
+    use std::os::unix::process::ExitStatusExt;
+    use std::process::{Command, Stdio};
     use std::sync::atomic::Ordering;
     use std::thread;
+    use std::time::{Duration, Instant};
 
     const API_KEY: [(&str, &str); 1] = [("API_KEY", "sk_live_123")];
+    const RUNS_THE_COMMAND: &str = "LOCKBOX_TEST_RUNS_THE_COMMAND";
 
     fn exit_code(script: &str) -> io::Result<i32> {
         let mut command = Command::new("sh");
@@ -304,8 +320,37 @@ mod tests {
         assert_eq!(masker.feed(b"50%\r"), b"50%\r");
         assert_eq!(masker.feed(b"token sk_li"), b"token ");
         assert_eq!(masker.held, b"sk_li");
+        assert!(masker.holds_back_output());
         assert_eq!(masker.flush(), b"sk_li");
+        assert!(!masker.holds_back_output());
+        assert_eq!(masker.flush(), b"");
+    }
+
+    #[test]
+    fn the_rest_of_a_value_is_masked_after_its_start_was_shown() {
+        let masks = Masks::new(&API_KEY);
+        let mut masker = Masker::new(&masks);
+        assert_eq!(masker.feed(b"key=sk_live"), b"key=");
+        assert_eq!(masker.flush(), b"sk_live");
+        assert_eq!(masker.feed(b"_1"), b"");
+        assert_eq!(masker.flush(), b"_1");
+        assert_eq!(masker.feed(b"23 done"), b"[lockbox:API_KEY] done");
         assert!(masker.held.is_empty());
+    }
+
+    #[test]
+    fn output_shown_early_is_not_written_twice() {
+        let variables = [("SHORT", "secret"), ("LONG", "secret-and-more")];
+        let masks = Masks::new(&variables);
+        let mut masker = Masker::new(&masks);
+        assert_eq!(masker.feed(b"secret"), b"");
+        assert_eq!(masker.flush(), b"[lockbox:SHORT]");
+        assert_eq!(masker.feed(b"-an"), b"");
+        assert_eq!(masker.flush(), b"-an");
+        assert_eq!(masker.feed(b"d-less sk"), b"d-less sk");
+        assert_eq!(masker.feed(b"secret-and"), b"");
+        assert_eq!(masker.flush(), b"[lockbox:SHORT]-and");
+        assert_eq!(masker.feed(b"-more\n"), b"[lockbox:LONG]\n");
     }
 
     #[test]
@@ -343,6 +388,14 @@ mod tests {
             let count = shown.read(&mut seen).unwrap();
             assert_eq!(&seen[..count], b"[lockbox:API_KEY]\n");
 
+            command_output.write_all(b"sk_live").unwrap();
+            let count = shown.read(&mut seen).unwrap();
+            assert_eq!(&seen[..count], b"sk_live");
+
+            command_output.write_all(b"_123\n").unwrap();
+            let count = shown.read(&mut seen).unwrap();
+            assert_eq!(&seen[..count], b"[lockbox:API_KEY]\n");
+
             drop(command_output);
         });
     }
@@ -365,5 +418,39 @@ mod tests {
             stream(child, &Masks::new(&[])).unwrap(),
             128 + libc::SIGTERM
         );
+    }
+
+    #[test]
+    fn sigterm_ends_a_run_whose_output_is_held_open_by_a_background_process() {
+        if std::env::var_os(RUNS_THE_COMMAND).is_some() {
+            let mut command = Command::new("sh");
+            command.args(["-c", "sleep 8 & exit 0"]);
+            std::process::exit(run(command, &Masks::new(&[])).unwrap());
+        }
+        let mut lockbox = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "masking::tests::sigterm_ends_a_run_whose_output_is_held_open_by_a_background_process",
+                "--nocapture",
+            ])
+            .env(RUNS_THE_COMMAND, "1")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        thread::sleep(Duration::from_secs(1));
+        assert_eq!(lockbox.try_wait().unwrap(), None);
+        unsafe {
+            libc::kill(lockbox.id().cast_signed(), libc::SIGTERM);
+        }
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let status = loop {
+            if let Some(status) = lockbox.try_wait().unwrap() {
+                break status;
+            }
+            assert!(Instant::now() < deadline, "lockbox outlived SIGTERM");
+            thread::sleep(Duration::from_millis(50));
+        };
+        assert_eq!(status.signal(), Some(libc::SIGTERM));
     }
 }

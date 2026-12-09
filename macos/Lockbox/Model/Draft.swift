@@ -127,8 +127,12 @@ struct Draft: Equatable {
     }
 
     mutating func applyPastedText(_ text: String) {
+        let filled = fields.filter { !$0.trimmedName.isEmpty || !$0.value.isEmpty }
+        let isOnlyValueUnchanged = filled.count == 1 && filled[0].value == text
         if secretType.usesTextEditor {
             body = text
+        } else if isOnlyValueUnchanged {
+            return
         } else if let pasted = EnvFormat.parseStrict(text) {
             fields = Self.merging(pasted, into: fields, keepingUnmatched: false)
         } else if fields.count == 1 {
@@ -154,11 +158,20 @@ struct Draft: Equatable {
         keepingUnmatched: Bool
     ) -> [EditorField] {
         var unmatched = existing.filter { !$0.trimmedName.isEmpty }
-        let merged = pasted.map { row -> EditorField in
-            let match = unmatched.firstIndex { $0.trimmedName == row.name }
-                ?? unmatched.firstIndex { EnvFormat.sanitizeKey($0.name) == row.name }
-            guard let match else { return row }
-            var field = unmatched.remove(at: match)
+        var matched = [EditorField?](repeating: nil, count: pasted.count)
+        if unmatched.map(\.exportedName) == pasted.map(\.name) {
+            matched = unmatched
+            unmatched = []
+        }
+        for name in [\EditorField.trimmedName, \EditorField.exportedName] {
+            for (index, row) in pasted.enumerated() where matched[index] == nil {
+                if let found = unmatched.firstIndex(where: { $0[keyPath: name] == row.name }) {
+                    matched[index] = unmatched.remove(at: found)
+                }
+            }
+        }
+        let merged = zip(pasted, matched).map { row, match -> EditorField in
+            guard var field = match else { return row }
             field.value = row.value
             return field
         }

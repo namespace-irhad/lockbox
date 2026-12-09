@@ -20,6 +20,11 @@ import Testing
         #expect(EnvFormat.escapeValue("a b") == "\"a b\"")
         #expect(EnvFormat.escapeValue("a#b") == "\"a#b\"")
         #expect(EnvFormat.escapeValue("a\nb") == "\"a\\nb\"")
+        #expect(EnvFormat.escapeValue("=abc") == "\"=abc\"")
+        #expect(EnvFormat.escapeValue("abc\t") == "\"abc\t\"")
+        #expect(EnvFormat.escapeValue("\u{A0}abc") == "\"\u{A0}abc\"")
+        #expect(EnvFormat.escapeValue("a\rb") == "\"a\\rb\"")
+        #expect(EnvFormat.escapeValue("a\r\nb") == "\"a\\nb\"")
     }
 
     @Test func parseHandlesExportPrefixAndQuoting() throws {

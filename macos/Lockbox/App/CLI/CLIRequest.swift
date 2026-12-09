@@ -19,7 +19,11 @@ struct CLIRequest {
         self.command = command
         self.body = body
         if command == .run, let references = body["references"] {
-            project = try CLIProject(file: body["project"], references: references)
+            project = try CLIProject(
+                file: body["project"],
+                references: references,
+                environment: body["environment"] as? String
+            )
         } else {
             project = nil
         }
