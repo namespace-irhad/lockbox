@@ -12,7 +12,7 @@ A macOS vault for developer secrets, with a `lockbox` command that hands them to
 
 Everything stays on your Mac. There is no account and no sync, and the app does not use the network.
 
-Version 0.1. There is no signed download yet, so you build it from source. The [security model](#security-model) lists what it protects against and what it does not.
+Version 0.1, signed and notarized by Apple. The [security model](#security-model) lists what it protects against and what it does not.
 
 ## Why
 
@@ -22,17 +22,7 @@ Lockbox keeps those secrets in one encrypted file. When a command needs them, `l
 
 ## Quick start
 
-You need Xcode 26 and Rust 1.91, or newer:
-
-```sh
-git clone https://github.com/namespace-irhad/lockbox
-cd lockbox
-./scripts/release.sh
-cp -R dist/build/Lockbox.app /Applications/
-open /Applications/Lockbox.app
-```
-
-Copy the app to `/Applications` before you open it. `release.sh` deletes `dist` on every run, and the `lockbox` command is a link into the app, so a rebuild breaks the link of an app left in `dist`.
+[Download Lockbox.zip](https://github.com/namespace-irhad/lockbox/releases/latest/download/Lockbox.zip), unzip it and move Lockbox to your Applications folder. It runs on macOS 14 or newer, on Apple Silicon and Intel. To build it yourself, see [Build from source](#build-from-source).
 
 In the app:
 
@@ -173,17 +163,25 @@ What it does not protect against:
 - Losing both the master password and the recovery key. There is no reset.
 - A program you hand a secret to. A process started by `lockbox run` can print or upload its environment variables.
 
-The app is ad hoc signed, not notarized and not sandboxed. [SECURITY.md](SECURITY.md) lists every known open issue and says how to report a vulnerability.
+The release build is signed with a Developer ID and notarized by Apple. It is not sandboxed. [SECURITY.md](SECURITY.md) lists every known open issue and says how to report a vulnerability.
 
 ## Install
 
-Requirements:
+Download `Lockbox.zip` from the [latest release](https://github.com/namespace-irhad/lockbox/releases/latest), unzip it and move Lockbox to Applications. The app needs macOS 14 or newer and runs on Apple Silicon and Intel. Move it before you click Install in Settings, because the `lockbox` command is a link into the app.
 
-- macOS 14 or newer to run the app (built and tested on Apple Silicon)
-- Xcode 26 or newer to build it
-- Rust 1.91 or newer
+### Build from source
 
-`./scripts/release.sh` builds `dist/build/Lockbox.app` with the `lockbox` command inside. This is the build the quick start uses. Without a signing identity the app is ad hoc signed, which works on the Mac that built it.
+You need Xcode 26 and Rust 1.91, or newer:
+
+```sh
+git clone https://github.com/namespace-irhad/lockbox
+cd lockbox
+./scripts/release.sh
+cp -R dist/build/Lockbox.app /Applications/
+open /Applications/Lockbox.app
+```
+
+`release.sh` builds a universal `dist/build/Lockbox.app` with the `lockbox` command inside. Without a signing identity the app is ad hoc signed, which works on the Mac that built it. Copy it to `/Applications` before you open it. `release.sh` deletes `dist` on every run, so a rebuild breaks the command link of an app left there.
 
 `./scripts/run_macos.sh` makes a debug build and opens it. The app lands in `macos/build/Build/Products/Debug/Lockbox.app` and has no `lockbox` command inside.
 

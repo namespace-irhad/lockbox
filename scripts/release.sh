@@ -28,16 +28,22 @@ mkdir -p "$dist"
 
 echo "==> Rust core and CLI"
 ./scripts/build-core.sh
-cargo build --release -p lockbox_cli
+for target in aarch64-apple-darwin x86_64-apple-darwin; do
+  cargo build --release --locked -p lockbox_ffi -p lockbox_cli --target "$target"
+done
+lib=macos/Lockbox/Support/liblockbox_ffi.dylib
+lipo -create -output "$lib" target/{aarch64,x86_64}-apple-darwin/release/liblockbox_ffi.dylib
+install_name_tool -id "@rpath/liblockbox_ffi.dylib" "$lib"
 
 echo "==> App"
 xcodebuild -project macos/Lockbox.xcodeproj -scheme Lockbox \
-  -configuration Release -quiet ONLY_ACTIVE_ARCH=YES \
+  -configuration Release -quiet -destination "generic/platform=macOS" \
+  ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" \
   CONFIGURATION_BUILD_DIR="$dist/build" build
 
 echo "==> Embedding the CLI and signing"
 mkdir -p "$app/Contents/Helpers"
-cp target/release/lockbox "$app/Contents/Helpers/lockbox"
+lipo -create -output "$app/Contents/Helpers/lockbox" target/{aarch64,x86_64}-apple-darwin/release/lockbox
 
 sign "$app"/Contents/Frameworks/*.dylib "$app/Contents/Helpers/lockbox"
 sign --entitlements macos/Lockbox/Lockbox.entitlements "$app"
