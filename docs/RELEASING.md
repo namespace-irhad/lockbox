@@ -1,43 +1,38 @@
 # Releasing Lockbox
 
-Notes for moving from the current ad hoc build to a signed and notarized app, and later to the App Store. The code is ready for the first step. What is missing is an Apple Developer Program membership.
+Releases are signed with a Developer ID, notarized by Apple and attached to a GitHub release as `Lockbox.zip`.
 
-## Current state
+## One-time setup
 
-- Ad hoc signing (`CODE_SIGN_IDENTITY = "-"`), with the hardened runtime on.
-- `macos/Lockbox/Lockbox.entitlements` exists with the sandbox explicitly off.
-- All filesystem paths come from `macos/Lockbox/Common/AppPaths.swift` (vault, CLI socket, biometric blob). The Rust CLI repeats the socket path in `socket_path_in` in `rust/cli/src/client.rs`.
-- `scripts/release.sh` builds the core, the CLI and a Release app into `dist/`, puts the CLI at `Lockbox.app/Contents/Helpers/lockbox`, and signs everything. It signs ad hoc unless `SIGNING_IDENTITY` is set, and notarizes when `NOTARY_PROFILE` is also set.
+1. Install the "Developer ID Application" certificate in the login keychain, together with its private key. Only the team's Account Holder can create it, from a certificate signing request.
+2. Store notarization credentials. With an App Store Connect API key:
+   `xcrun notarytool store-credentials lockbox-notary --key AuthKey_KEYID.p8 --key-id KEYID --issuer ISSUER_ID`
+   An individual API key needs no `--issuer`.
 
-## What ad hoc signing costs right now
+`security find-identity -v -p codesigning` shows the identity name to use below.
 
-- Gatekeeper blocks the app on any other Mac, so there is no download to offer. Users build from source.
-- The CLI approval is keyed to the path of the calling executable, not to a code signature. An ad hoc build has no stable identity to pin. With a Developer ID the app can check the caller's signature (`SecCodeCopyGuestWithAttributes` with the audit token, plus a designated requirement). See the known limitations in [SECURITY.md](../SECURITY.md).
-- The app's identity changes on every rebuild. Touch ID enrollment is a Secure Enclave key stored in `biometric.blob`, not a keychain item. Whether an enrollment survives the move to a Developer ID signature has not been tested.
+## Release
 
-## The switch, once the account exists
-
-1. Join the Apple Developer Program and create a "Developer ID Application" certificate in Xcode (Settings, Accounts, Manage Certificates).
-2. In `project.pbxproj`, set `DEVELOPMENT_TEAM` to the team id and change `CODE_SIGN_IDENTITY` from `"-"` to `"Developer ID Application"`.
-3. Set up notarytool once:
-   `xcrun notarytool store-credentials lockbox-notary --apple-id you@example.com --team-id TEAMID --password app-specific-password`
-4. Release:
+1. Bump `MARKETING_VERSION` in `project.pbxproj` and `version` in the workspace `Cargo.toml`.
+2. Build, sign and notarize:
    `SIGNING_IDENTITY="Developer ID Application: Name (TEAMID)" NOTARY_PROFILE=lockbox-notary ./scripts/release.sh`
-   The result is `dist/Lockbox.zip`.
-5. If Touch ID stops unlocking after the first signed build, turn it off and on again in Settings.
-6. Update the install instructions in the README and [CLI.md](CLI.md) so they point at the signed app and the Install button in Settings > Security. The button links `/usr/local/bin/lockbox` to `/Applications/Lockbox.app/Contents/Helpers/lockbox`.
+   The result is a universal (Apple Silicon and Intel) app, stapled, in `dist/Lockbox.zip`.
+3. Check it: `spctl -a -vvv dist/build/Lockbox.app` should say `source=Notarized Developer ID`.
+4. Tag and publish:
+   `gh release create vX.Y.Z dist/Lockbox.zip --title "Lockbox X.Y.Z" --notes "..."`
+   The README links to `releases/latest/download/Lockbox.zip`, so keep the file name.
 
-The Developer ID and notarization branches of `release.sh` have not been run yet. Only the ad hoc path has.
+Without `SIGNING_IDENTITY` the script makes an ad hoc signed build that only runs on the Mac that built it.
 
 ## Signing-sensitive spots in the code
 
-- `BiometricUnlock`: a Secure Enclave key whose blob is stored in a file in the support folder. It does not use the keychain today.
-- `scripts/build-core.sh` produces `liblockbox_ffi.dylib`. The hardened runtime enforces library validation, so the dylib must be signed with the same identity as the app. `release.sh` signs the dylibs in Frameworks and the CLI first, then the app.
+- `BiometricUnlock`: a Secure Enclave key whose blob is stored in a file in the support folder. It does not use the keychain. If Touch ID stops unlocking after a change of signing identity, turn it off and on again in Settings.
+- The hardened runtime enforces library validation, so `liblockbox_ffi.dylib` must be signed with the same identity as the app. `release.sh` signs the dylibs in Frameworks and the CLI first, then the app.
 - The `lockbox` CLI in `Contents/Helpers` needs its own hardened runtime signature. `release.sh` gives it one.
 - `CLIPeer` and `CLIApproval`: where a signature check on the connecting process would go.
 - `GlobalAccessController` (Carbon hotkey) and the CLI socket need no entitlements outside the sandbox.
 
-## App Store phase (optional, later)
+## App Store (optional, later)
 
 This needs the sandbox:
 
@@ -48,5 +43,5 @@ This needs the sandbox:
 
 ## Can wait
 
-- Sparkle for auto-updates (Developer ID path only).
+- Sparkle for auto-updates.
 - A DMG with a drag-to-Applications layout in place of the zip.

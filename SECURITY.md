@@ -36,7 +36,7 @@ These are open and I know about them. A report is still useful if you found a wa
 
 Command-line access:
 
-- Approval is keyed to the path of the calling executable, taken from the connection's audit token. There is no code-signature check, because the builds are ad hoc signed and have no stable identity to pin. A Developer ID would fix that.
+- Approval is keyed to the path of the calling executable, taken from the connection's audit token. There is no code-signature check on the caller.
 - The caller the app sees is the `lockbox` binary, not the script or agent that started it. After you click Allow, every program running as you can use that binary until the vault locks.
 - If the binary at an approved path is replaced, the replacement keeps the approval until the vault locks.
 - macOS records the caller when the app accepts a connection, not when the caller connects. A process that connects and then execs another binary in the moment before the accept is seen as that other binary.
@@ -60,5 +60,5 @@ The vault and the app:
 - Restoring a backup leaves the previous vault next to the new one as `vault.db.pre-restore-<timestamp>`. It still opens with its old password. Delete it by hand when you no longer need it.
 - App windows are not excluded from screen sharing and recordings.
 - The master password is not Unicode-normalized. A password with accented characters can produce different bytes on a different keyboard layout.
-- The app is ad hoc signed, not notarized and not sandboxed.
+- The app is not sandboxed. The release build is signed with a Developer ID and notarized. A build from source is ad hoc signed.
 - Nobody outside the project has reviewed the code.
