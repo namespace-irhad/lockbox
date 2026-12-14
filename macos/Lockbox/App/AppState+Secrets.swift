@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 extension AppState {
     var isEditing: Bool {
@@ -149,7 +149,9 @@ extension AppState {
 
     private func saveAndSelect(_ draft: SecretDraft) throws {
         let saved = try session.require().saveSecret(draft: draft)
-        library.select(saved)
+        withTransaction(\.disablesAnimations, editor.isNew) {
+            library.select(saved)
+        }
         try library.reload()
         if draft.id == nil {
             library.clearFilterIfHidden(saved.id)

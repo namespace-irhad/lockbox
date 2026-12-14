@@ -12,7 +12,6 @@ struct CountdownRing: View {
                 .trim(from: 0, to: fraction)
                 .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .animation(.linear(duration: 1), value: fraction)
         }
         .frame(width: 16, height: 16)
     }
@@ -51,7 +50,6 @@ struct MoreMenu<Content: View>: View {
         } label: {
             Image(systemName: systemName)
                 .font(.system(size: iconSize, weight: .medium))
-                .foregroundStyle(Color.secondary)
                 .frame(width: side, height: side)
                 .contentShape(Rectangle())
         }
@@ -59,6 +57,7 @@ struct MoreMenu<Content: View>: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
+        .iconHover()
         .help(help)
         .accessibilityLabel(Text(help))
     }
@@ -86,24 +85,30 @@ struct CopyIconButton: View {
     let action: () -> Void
 
     var body: some View {
-        if showsClearCountdown, let countdown = clipboard.countdown(for: mark) {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                let remaining = max(countdown.clearsAt.timeIntervalSince(context.date), 0)
+        let countdown = showsClearCountdown ? clipboard.countdown(for: mark) : nil
+        ZStack {
+            if let countdown {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let remaining = max(countdown.clearsAt.timeIntervalSince(context.date), 0)
+                    FieldIconButton(
+                        systemName: "checkmark",
+                        help: help,
+                        ring: remaining / countdown.total,
+                        action: action
+                    )
+                    .accessibilityValue(Text("Clears in \(Int(remaining.rounded(.up)))s"))
+                }
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
+            } else {
                 FieldIconButton(
-                    systemName: "checkmark",
+                    systemName: clipboard.justCopied(mark) ? "checkmark" : "square.on.square",
                     help: help,
-                    ring: remaining / countdown.total,
                     action: action
                 )
-                .accessibilityValue(Text("Clears in \(Int(remaining.rounded(.up)))s"))
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
-        } else {
-            FieldIconButton(
-                systemName: clipboard.justCopied(mark) ? "checkmark" : "square.on.square",
-                help: help,
-                action: action
-            )
         }
+        .animation(Motion.pop, value: countdown != nil)
     }
 }
 
@@ -112,7 +117,6 @@ struct FieldIconButton: View {
     let help: LocalizedStringKey
     var ring: Double?
     let action: () -> Void
-    @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
@@ -123,16 +127,46 @@ struct FieldIconButton: View {
                 Image(systemName: systemName)
                     .font(ring == nil ? .system(size: 12, weight: .medium) : .system(size: 7, weight: .bold))
                     .symbolRenderingMode(.monochrome)
-                    .foregroundStyle(hovering ? Color.primary : Color.secondary)
+                    .contentTransition(.symbolEffect(.replace))
+                    .animation(Motion.fade, value: systemName)
             }
             .frame(width: 22, height: 22)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IconButtonStyle())
         .help(help)
         .accessibilityLabel(Text(help))
-        .onHover { hovering = $0 }
         .keepsArrowCursorOverTextEditors()
+    }
+}
+
+private struct IconButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.iconHover(pressed: configuration.isPressed)
+    }
+}
+
+private struct IconHover: ViewModifier {
+    let pressed: Bool
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(hovering || pressed ? Color.primary : Color.secondary)
+            .background(
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(Color.primary.opacity(pressed ? 0.14 : hovering ? 0.08 : 0))
+            )
+            .scaleEffect(pressed ? 0.9 : 1)
+            .animation(Motion.fade, value: hovering)
+            .animation(Motion.fade, value: pressed)
+            .onHover { hovering = $0 }
+    }
+}
+
+extension View {
+    func iconHover(pressed: Bool = false) -> some View {
+        modifier(IconHover(pressed: pressed))
     }
 }
 

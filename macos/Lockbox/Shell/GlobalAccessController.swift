@@ -184,7 +184,7 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
         panel.delegate = self
         panel.onCancel = { [weak self] in self?.close() }
         centerOnScreenUnderMouse(panel)
-        panel.makeKeyAndOrderFront(nil)
+        panel.present()
         self.panel = panel
     }
 
@@ -200,8 +200,11 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
     }
 
     private func close() {
-        panel?.orderOut(nil)
-        panel?.contentViewController = nil
+        if let panel {
+            panel.dismiss(animated: appState.security.stage == .unlocked) {
+                panel.contentViewController = nil
+            }
+        }
         panel = nil
         unlockPasswordIsBeingTyped = false
         let dismissed = unlockDismissed

@@ -56,18 +56,23 @@ struct BodyEditorSection: View {
 
             EditorDetailRows(editor: editor)
 
-            if let envVariables, !showingRaw, !focused {
-                EnvVariableRows(
-                    variables: envVariables,
-                    hidden: editor.draft.bodyHidden,
-                    holdReveal: optionHeld,
-                    clipboard: clipboard
-                ) { variable in
-                    appState.copyText(variable.value, label: variable.name, mark: .variable(variable.name))
+            ZStack(alignment: .topLeading) {
+                if let envVariables, !showingRaw, !focused {
+                    EnvVariableRows(
+                        variables: envVariables,
+                        hidden: editor.draft.bodyHidden,
+                        holdReveal: optionHeld,
+                        clipboard: clipboard
+                    ) { variable in
+                        appState.copyText(variable.value, label: variable.name, mark: .variable(variable.name))
+                    }
+                    .transition(.opacity)
+                } else {
+                    rawBody
+                        .transition(.opacity)
                 }
-            } else {
-                rawBody
             }
+            .animation(Motion.fade, value: showingRaw)
 
             if let publicKey {
                 publicKeyRow(publicKey)
@@ -98,7 +103,7 @@ struct BodyEditorSection: View {
                 .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.15), value: masked)
+        .animation(Motion.fade, value: masked)
         .overlay(alignment: .topTrailing) {
             controls.padding(6)
         }
@@ -135,7 +140,7 @@ struct BodyEditorSection: View {
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
                     .fill(copied ? Color(nsColor: .selectedTextBackgroundColor) : .clear)
             )
-            .animation(.easeOut(duration: 0.2), value: copied)
+            .animation(Motion.fade, value: copied)
             .padding(.horizontal, 9)
             .padding(.vertical, 13)
             .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)

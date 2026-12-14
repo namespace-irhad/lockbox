@@ -13,7 +13,9 @@ struct SecretTypeTile: View {
                 Image(systemName: type.symbol)
                     .font(.system(size: side * 0.42, weight: .semibold))
                     .foregroundStyle(foreground)
+                    .contentTransition(.symbolEffect(.replace))
             )
+            .animation(Motion.fade, value: type)
     }
 
     private var fill: AnyShapeStyle {

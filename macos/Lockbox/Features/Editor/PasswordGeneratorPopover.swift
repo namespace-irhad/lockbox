@@ -37,7 +37,7 @@ struct PasswordGeneratorPopover: View {
                     .lineLimit(3)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentTransition(.opacity)
-                    .animation(.spring(duration: 0.35, bounce: 0.15), value: password)
+                    .animation(Motion.pop, value: password)
                     .contentShape(Rectangle())
                     .onTapGesture(count: 2) { onCopy(password) }
                     .help("Double-click to copy")
@@ -62,7 +62,7 @@ struct PasswordGeneratorPopover: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText())
-                    .animation(.snappy, value: entropyBits)
+                    .animation(Motion.snap, value: entropyBits)
             }
 
             HStack(spacing: 8) {

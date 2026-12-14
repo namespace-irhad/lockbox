@@ -18,7 +18,12 @@ extension View {
                         : Color(nsColor: .separatorColor).opacity(0.65),
                     lineWidth: focused ? 1.5 : 1
                 )
+                .animation(Motion.fade, value: focused)
         )
+    }
+
+    func prominentButtonStyle() -> some View {
+        modifier(ProminentWhenEnabled())
     }
 
     @ViewBuilder
@@ -28,6 +33,44 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+extension View {
+    func rowHover(selected: Bool) -> some View {
+        modifier(RowHover(selected: selected))
+    }
+}
+
+private struct RowHover: ViewModifier {
+    let selected: Bool
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color.primary.opacity(hovering && !selected ? 0.06 : 0))
+                    .padding(.horizontal, -5)
+                    .padding(.vertical, -2)
+            )
+            .animation(Motion.fade, value: hovering)
+            .onHover { hovering = $0 }
+    }
+}
+
+private struct ProminentWhenEnabled: ViewModifier {
+    @SwiftUI.Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        ZStack {
+            if isEnabled {
+                content.buttonStyle(.borderedProminent)
+            } else {
+                content.buttonStyle(.bordered)
+            }
+        }
+        .animation(Motion.fade, value: isEnabled)
     }
 }
 
@@ -89,9 +132,12 @@ struct CopyTextButton: View {
     let action: () -> Void
 
     var body: some View {
+        let copied = clipboard.justCopied(mark)
         Button(action: action) {
-            Text(clipboard.justCopied(mark) ? String(localized: "Copied") : title)
+            Text(copied ? String(localized: "Copied") : title)
                 .frame(minWidth: minWidth)
+                .contentTransition(.opacity)
+                .animation(Motion.fade, value: copied)
         }
     }
 }
@@ -111,7 +157,7 @@ struct PlaceholderTextEditor: View {
                     .font(font)
                     .foregroundStyle(.tertiary)
                     .padding(.horizontal, inset + 5)
-                    .padding(.vertical, inset + 8)
+                    .padding(.vertical, inset)
                     .allowsHitTesting(false)
             }
         }

@@ -64,6 +64,7 @@ struct HistorySheet: View {
                             row(version, changes: changes(at: index))
                             if expanded.contains(version.version) {
                                 details(version)
+                                    .transition(.rise)
                             }
                             if version.version != versions.last?.version {
                                 Divider()
@@ -143,7 +144,7 @@ struct HistorySheet: View {
         let isExpanded = expanded.contains(version.version)
         return HStack(spacing: 12) {
             Button {
-                withAnimation(.snappy) {
+                withAnimation(Motion.snap) {
                     if !expanded.insert(version.version).inserted {
                         expanded.remove(version.version)
                     }
@@ -211,18 +212,23 @@ struct HistorySheet: View {
                 .foregroundStyle(.secondary)
                 .frame(width: Self.detailLabelWidth, alignment: .leading)
                 .lineLimit(1)
-            if shown {
-                Text(SecretGlyphs.attributed(field.value))
-                    .font(.system(.callout, design: .monospaced))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            } else {
-                Text(SecretMask.line(field.value))
-                    .font(.system(.callout, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .accessibilityLabel(Text("\(field.displayName), hidden"))
+            ZStack(alignment: .leading) {
+                if shown {
+                    Text(SecretGlyphs.attributed(field.value))
+                        .font(.system(.callout, design: .monospaced))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .transition(.opacity)
+                } else {
+                    Text(SecretMask.line(field.value))
+                        .font(.system(.callout, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .accessibilityLabel(Text("\(field.displayName), hidden"))
+                        .transition(.opacity)
+                }
             }
+            .animation(Motion.fade, value: shown)
             Spacer(minLength: 4)
             if field.hidden {
                 RevealToggleButton(name: field.displayName, revealed: shown) {

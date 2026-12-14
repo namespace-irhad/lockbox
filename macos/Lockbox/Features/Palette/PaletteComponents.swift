@@ -40,6 +40,7 @@ struct PaletteResults: View {
     let matches: [SecretSummary]
     let highlighted: Int
     let onPick: (SecretSummary) -> Void
+    @Namespace private var highlight
 
     var body: some View {
         VStack(spacing: 2) {
@@ -47,7 +48,7 @@ struct PaletteResults: View {
                 Button {
                     onPick(secret)
                 } label: {
-                    PaletteRow(secret: secret, isHighlighted: index == highlighted)
+                    PaletteRow(secret: secret, isHighlighted: index == highlighted, highlight: highlight)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(index == highlighted ? .isSelected : [])
@@ -98,6 +99,7 @@ struct PaletteKeyHints: View {
 private struct PaletteRow: View {
     let secret: SecretSummary
     let isHighlighted: Bool
+    let highlight: Namespace.ID
 
     var body: some View {
         HStack(spacing: 8) {
@@ -115,10 +117,14 @@ private struct PaletteRow: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
         .foregroundStyle(isHighlighted ? Color.white : Color.primary)
-        .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(isHighlighted ? Color(nsColor: .selectedContentBackgroundColor) : Color.clear)
-        )
+        .background {
+            if isHighlighted {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color(nsColor: .selectedContentBackgroundColor))
+                    .matchedGeometryEffect(id: "highlight", in: highlight)
+            }
+        }
+        .animation(Motion.reduced ? nil : .snappy(duration: Motion.fadeDuration), value: isHighlighted)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: "\(secret.title), \(secret.secretType.singular), \(secret.environment.label), \(secret.folder)"))

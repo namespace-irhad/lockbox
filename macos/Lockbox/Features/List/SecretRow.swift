@@ -31,6 +31,7 @@ struct SecretRow: View {
                         emphasized: Color.white.opacity(0.9)
                     ))
                     .accessibilityLabel("Favorite")
+                    .transition(.scale.combined(with: .opacity))
             }
         }
         .padding(.vertical, 3)

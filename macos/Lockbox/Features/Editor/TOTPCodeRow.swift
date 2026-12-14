@@ -22,7 +22,7 @@ struct TOTPCodeRow: View {
                 Text(formatted(code))
                     .font(.system(.title3, design: .monospaced).weight(.medium))
                     .contentTransition(.numericText())
-                    .animation(.spring(duration: 0.35, bounce: 0.15), value: code)
+                    .animation(Motion.pop, value: code)
                     .contentShape(Rectangle())
                     .onTapGesture(count: 2) { copy(at: context.date) }
                     .help("Double-click to copy")
@@ -31,8 +31,6 @@ struct TOTPCodeRow: View {
                 Text(verbatim: "\(remaining)s")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(remaining <= Self.warningSeconds ? urgency : .secondary)
-                    .contentTransition(.numericText(countsDown: true))
-                    .animation(.snappy, value: remaining)
                 CopyIconButton(clipboard: clipboard, mark: copyMark, help: "Copy Code", showsClearCountdown: false) {
                     copy(at: context.date)
                 }

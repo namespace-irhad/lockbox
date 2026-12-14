@@ -14,8 +14,9 @@ struct SubmitButton: View {
                 }
                 Text(title)
             }
+            .animation(Motion.snap, value: isBusy)
         }
-        .buttonStyle(.borderedProminent)
+        .prominentButtonStyle()
         .keyboardShortcut(.defaultAction)
     }
 }

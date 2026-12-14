@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 enum SidebarFilter: Hashable {
     case all
@@ -83,12 +83,16 @@ final class SecretLibraryStore: ObservableObject {
 
     func addFolder(_ name: String) {
         guard let folder = Self.folderName(name), !folders.contains(folder) else { return }
-        pendingFolders.append(folder)
+        withAnimation(Motion.snap) {
+            pendingFolders.append(folder)
+        }
     }
 
     func removeEmptyFolder(_ name: String) {
         guard count(for: .folder(name)) == 0 else { return }
-        pendingFolders.removeAll { $0 == name }
+        withAnimation(Motion.snap) {
+            pendingFolders.removeAll { $0 == name }
+        }
         if case .folder(name) = filter {
             filter = .all
         }
@@ -141,8 +145,10 @@ final class SecretLibraryStore: ObservableObject {
     }
 
     func toggleFavorite(_ id: String) {
-        if !favoriteIds.insert(id).inserted {
-            favoriteIds.remove(id)
+        withAnimation(Motion.snap) {
+            if !favoriteIds.insert(id).inserted {
+                favoriteIds.remove(id)
+            }
         }
     }
 
@@ -159,9 +165,12 @@ final class SecretLibraryStore: ObservableObject {
     }
 
     func apply(_ snapshot: LibrarySnapshot) {
-        secrets = snapshot.secrets
-        archived = snapshot.archived
-        trashed = snapshot.trashed
+        let isFirstLoad = secrets.isEmpty && archived.isEmpty && trashed.isEmpty
+        withAnimation(isFirstLoad ? nil : Motion.snap) {
+            secrets = snapshot.secrets
+            archived = snapshot.archived
+            trashed = snapshot.trashed
+        }
         lastSearch = nil
     }
 

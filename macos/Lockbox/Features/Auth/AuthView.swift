@@ -61,7 +61,7 @@ struct AuthView: View {
                     PasswordMismatchText()
                         .frame(width: fieldWidth, alignment: .leading)
                         .opacity(newPassword.isMismatched ? 1 : 0)
-                        .animation(.easeInOut(duration: 0.15), value: newPassword.isMismatched)
+                        .animation(Motion.fade, value: newPassword.isMismatched)
                     createButton
                 }
 
@@ -69,8 +69,10 @@ struct AuthView: View {
                     ErrorText(message: errorMessage)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: fieldWidth + 40)
+                        .transition(.opacity)
                 }
             }
+            .animation(Motion.snap, value: appState.errorMessage)
 
             Spacer()
 

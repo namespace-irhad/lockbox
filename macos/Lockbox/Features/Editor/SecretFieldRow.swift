@@ -22,6 +22,8 @@ struct SecretFieldRow: View {
     let actions: Actions
     @State private var hovering = false
     @State private var showingGenerator = false
+    @State private var strengthVisible = false
+    @State private var reveals = 0
     @FocusState private var valueFocused: Bool
     @FocusState private var moreFocused: Bool
     @SwiftUI.Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
@@ -40,6 +42,10 @@ struct SecretFieldRow: View {
 
     private var showsColoredValue: Bool {
         field.hidden && !valueFocused && !field.value.isEmpty
+    }
+
+    private var showsStrength: Bool {
+        field.hidden && valueFocused && !field.value.isEmpty
     }
 
     private var showsMoreMenu: Bool {
@@ -70,14 +76,15 @@ struct SecretFieldRow: View {
                 AdornedField {
                     valueView
                         .font(.system(.body, design: .monospaced))
-                        .animation(.easeInOut(duration: 0.12), value: masked)
+                        .revealWipe(trigger: reveals)
                 } trailing: {
                     trailingControls
                 }
                 .frame(maxWidth: .infinity)
 
-                if field.hidden, valueFocused, !field.value.isEmpty {
+                if strengthVisible {
                     strengthBar
+                        .transition(.opacity)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -86,6 +93,11 @@ struct SecretFieldRow: View {
         .onHover { hovering = $0 }
         .onChange(of: valueFocused) { _, focused in
             actions.focusChanged(focused)
+        }
+        .onChange(of: showsStrength) { _, shows in
+            withAnimation(Motion.snap) {
+                strengthVisible = shows
+            }
         }
     }
 
@@ -146,7 +158,7 @@ struct SecretFieldRow: View {
                     RoundedRectangle(cornerRadius: 3, style: .continuous)
                         .fill(copied ? Color(nsColor: .selectedTextBackgroundColor) : .clear)
                 )
-                .animation(.easeOut(duration: 0.2), value: copied)
+                .animation(Motion.fade, value: copied)
                 .padding(.horizontal, -3)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -175,10 +187,17 @@ struct SecretFieldRow: View {
         }
     }
 
+    private func toggleReveal() {
+        if masked, !Motion.reduced {
+            reveals += 1
+        }
+        actions.toggleReveal()
+    }
+
     private var trailingControls: some View {
         HStack(spacing: 0) {
             if field.hidden {
-                RevealToggleButton(name: field.displayName, revealed: revealed, action: actions.toggleReveal)
+                RevealToggleButton(name: field.displayName, revealed: revealed, action: toggleReveal)
             }
             CopyIconButton(
                 clipboard: clipboard,
@@ -203,7 +222,7 @@ struct SecretFieldRow: View {
             .opacity(showsMoreMenu ? 1 : 0)
             .allowsHitTesting(showsMoreMenu)
         }
-        .animation(.easeOut(duration: 0.13), value: showsMoreMenu)
+        .animation(Motion.fade, value: showsMoreMenu)
     }
 
     private var strengthBar: some View {
@@ -213,7 +232,9 @@ struct SecretFieldRow: View {
             Text(strength.label)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+                .contentTransition(.opacity)
         }
+        .animation(Motion.fade, value: strength)
         .padding(.leading, 2)
     }
 }

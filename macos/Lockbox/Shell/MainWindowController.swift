@@ -107,7 +107,7 @@ final class MainWindowController: NSWindowController {
             window.setFrame(frame, display: true)
             target.view.alphaValue = 0
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.22
+                context.duration = Motion.fadeDuration
                 context.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 target.view.animator().alphaValue = 1
             }

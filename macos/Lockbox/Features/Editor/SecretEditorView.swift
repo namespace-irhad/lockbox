@@ -97,6 +97,7 @@ struct SecretEditorView: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let errorMessage = appState.errorMessage {
                     ErrorText(message: errorMessage)
+                        .transition(.opacity)
                 }
                 EditorHeader(
                     appState: appState,
@@ -110,48 +111,56 @@ struct SecretEditorView: View {
                     .padding(.leading, 50)
                     .disabled(isTrashed)
             }
+            .animation(Motion.snap, value: appState.errorMessage)
             .padding(.horizontal, 24)
             .padding(.top, 20)
             .padding(.bottom, 14)
-            .background(DitheredGradient(tint: editor.draft.secretType.tint))
+            .background(
+                DitheredGradient(tint: editor.draft.secretType.tint)
+                    .animation(Motion.fade, value: editor.draft.secretType)
+            )
 
             Divider()
 
-            Group {
-                if editor.draft.secretType.usesTextEditor {
-                    VStack(alignment: .leading, spacing: 16) {
-                        BodyEditorSection(
-                            appState: appState,
-                            editor: editor,
-                            clipboard: clipboard,
-                            optionHeld: optionHeld,
-                            updatedAt: library.selected?.updatedAt
-                        )
-                        .id(sectionIdentity)
-                        notesAndTimestamps
-                    }
-                    .padding(24)
-                    .frame(maxHeight: .infinity, alignment: .top)
-                } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 20) {
-                            FieldsSection(
-                                appState: appState,
-                                editor: editor,
-                                clipboard: clipboard,
-                                optionHeld: optionHeld,
-                                updatedAt: library.selected?.updatedAt,
-                                firstValueFocus: $firstValueFocused
-                            )
-                            .id(sectionIdentity)
-                            notesAndTimestamps
-                        }
-                        .padding(24)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
+            lowerPane
+                .id(sectionIdentity)
+                .transaction(value: sectionIdentity) { $0.animation = nil }
+                .disabled(isTrashed)
+        }
+        .animation(Motion.snap, value: [isTrashed, isArchived, library.selectedChangedExternally])
+    }
+
+    @ViewBuilder
+    private var lowerPane: some View {
+        if editor.draft.secretType.usesTextEditor {
+            VStack(alignment: .leading, spacing: 16) {
+                BodyEditorSection(
+                    appState: appState,
+                    editor: editor,
+                    clipboard: clipboard,
+                    optionHeld: optionHeld,
+                    updatedAt: library.selected?.updatedAt
+                )
+                notesAndTimestamps
             }
-            .disabled(isTrashed)
+            .padding(24)
+            .frame(maxHeight: .infinity, alignment: .top)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    FieldsSection(
+                        appState: appState,
+                        editor: editor,
+                        clipboard: clipboard,
+                        optionHeld: optionHeld,
+                        updatedAt: library.selected?.updatedAt,
+                        firstValueFocus: $firstValueFocused
+                    )
+                    notesAndTimestamps
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 
@@ -199,6 +208,7 @@ struct SecretEditorView: View {
         .padding(.horizontal, 24)
         .padding(.vertical, 10)
         .background(Color(nsColor: .quaternarySystemFill))
+        .transition(.rise)
     }
 
     @ViewBuilder
