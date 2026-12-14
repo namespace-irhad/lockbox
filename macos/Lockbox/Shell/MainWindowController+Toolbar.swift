@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 private extension NSToolbarItem.Identifier {
     static let newSecret = NSToolbarItem.Identifier("newSecret")
@@ -88,7 +89,9 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation {
     }
 
     @objc private func searchChanged(_ sender: NSSearchField) {
-        appState.library.searchQuery = sender.stringValue
+        withTransaction(\.disablesAnimations, true) {
+            appState.library.searchQuery = sender.stringValue
+        }
     }
 }
 

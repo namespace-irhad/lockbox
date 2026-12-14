@@ -36,8 +36,10 @@ struct QuickUnlockView: View {
             if let errorMessage = appState.errorMessage {
                 ErrorText(message: errorMessage)
                     .multilineTextAlignment(.center)
+                    .transition(.opacity)
             }
         }
+        .animation(Motion.snap, value: appState.errorMessage)
         .padding(20)
         .frame(width: 360)
         .paletteChrome()

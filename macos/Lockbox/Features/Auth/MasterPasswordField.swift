@@ -19,11 +19,29 @@ struct MasterPasswordField: View {
                 .disabled(isBusy)
                 .padding(.leading, 12)
 
-            if isBusy {
-                ProgressView()
-                    .controlSize(.small)
-                    .padding(.trailing, 10)
-            } else {
+            trailingControls
+                .animation(Motion.fade, value: isBusy)
+        }
+        .frame(height: 38)
+        .bezel(focused: focused.wrappedValue)
+        .modifier(ShakeEffect(animatableData: CGFloat(shakes)))
+    }
+
+    private var trailingControls: some View {
+        ZStack(alignment: .trailing) {
+            trailingContent
+        }
+    }
+
+    @ViewBuilder
+    private var trailingContent: some View {
+        if isBusy {
+            ProgressView()
+                .controlSize(.small)
+                .padding(.trailing, 10)
+                .transition(.opacity)
+        } else {
+            HStack(spacing: 2) {
                 if let onTouchID {
                     Button(action: onTouchID) {
                         Image(systemName: "touchid")
@@ -41,6 +59,7 @@ struct MasterPasswordField: View {
                         Image(systemName: "arrow.right.circle.fill")
                             .font(.system(size: 21))
                             .foregroundStyle(canSubmit ? Color.accentColor : Color(nsColor: .tertiaryLabelColor))
+                            .animation(Motion.fade, value: canSubmit)
                             .frame(width: 28, height: 28)
                             .contentShape(Rectangle())
                     }
@@ -50,29 +69,26 @@ struct MasterPasswordField: View {
                     .padding(.trailing, 4)
                 }
             }
+            .transition(.opacity)
         }
-        .frame(height: 38)
-        .bezel(focused: focused.wrappedValue)
-        .modifier(ShakeEffect(animatableData: CGFloat(shakes)))
     }
 
     static func shake(_ shakes: Binding<Int>) {
-        withAnimation(.linear(duration: 0.4)) {
+        withAnimation(Motion.reduced ? nil : .linear(duration: 0.35)) {
             shakes.wrappedValue += 1
         }
     }
 }
 
 private struct ShakeEffect: GeometryEffect {
-    private static let amount: CGFloat = 8
-    private static let shakesPerUnit: CGFloat = 3
+    private static let amount: CGFloat = 5
+    private static let shakes: CGFloat = 2
 
     var animatableData: CGFloat
 
     func effectValue(size: CGSize) -> ProjectionTransform {
-        ProjectionTransform(CGAffineTransform(
-            translationX: Self.amount * sin(animatableData * .pi * Self.shakesPerUnit * 2),
-            y: 0
-        ))
+        let progress = animatableData - animatableData.rounded(.down)
+        let offset = Self.amount * (1 - progress) * sin(progress * .pi * 2 * Self.shakes)
+        return ProjectionTransform(CGAffineTransform(translationX: offset, y: 0))
     }
 }

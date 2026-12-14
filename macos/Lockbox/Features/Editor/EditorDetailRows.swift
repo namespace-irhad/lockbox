@@ -18,14 +18,18 @@ struct EditorDetailRows: View {
         HStack(spacing: 12) {
             if addingURL || !editor.draft.url.isEmpty {
                 urlRow
+                    .transition(.opacity)
             } else {
                 Button {
-                    addingURL = true
+                    withAnimation(Motion.fade) {
+                        addingURL = true
+                    }
                 } label: {
                     Label("Add URL", systemImage: "link")
                 }
                 .buttonStyle(.borderless)
                 .padding(.leading, 8)
+                .transition(.opacity)
                 Spacer()
             }
             HStack(spacing: 8) {
@@ -51,8 +55,10 @@ struct EditorDetailRows: View {
                     FieldIconButton(systemName: "arrow.up.right.square", help: "Open URL") {
                         NSWorkspace.shared.open(target)
                     }
+                    .transition(.scale.combined(with: .opacity))
                 }
             }
+            .animation(Motion.pop, value: openableURL != nil)
             .frame(maxWidth: .infinity)
         }
     }

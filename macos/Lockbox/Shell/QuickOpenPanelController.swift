@@ -47,14 +47,14 @@ final class QuickOpenPanelController: NSObject, NSWindowDelegate {
         panel.delegate = self
         panel.onCancel = { [weak self] in self?.dismiss() }
         position(panel)
-        panel.makeKeyAndOrderFront(nil)
+        panel.present()
         self.panel = panel
     }
 
     func dismiss() {
         guard let panel else { return }
         self.panel = nil
-        panel.orderOut(nil)
+        panel.dismiss(animated: appState.security.stage == .unlocked)
         parentWindow?.makeKeyAndOrderFront(nil)
     }
 

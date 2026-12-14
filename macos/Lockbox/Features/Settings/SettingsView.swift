@@ -199,7 +199,10 @@ private struct CLIAccessSettings: View {
     @ObservedObject var access: CLIAccess
 
     var body: some View {
-        Toggle(isOn: Binding(get: { access.isEnabled }, set: { access.setEnabled($0) })) {
+        Toggle(isOn: Binding(
+            get: { access.isEnabled },
+            set: { enabled in withAnimation(Motion.snap) { access.setEnabled(enabled) } }
+        )) {
             SettingLabel(
                 title: "Enable command-line access",
                 caption: "When the vault is locked, a call from the lockbox tool asks you to unlock it."

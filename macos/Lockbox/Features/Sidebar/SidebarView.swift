@@ -10,10 +10,10 @@ struct SidebarView: View {
             Section("Library") {
                 Label("All Secrets", systemImage: "tray.full")
                     .badge(library.count(for: .all))
-                    .tag(SidebarFilter.all)
+                    .sidebarRow(.all, current: library.filter)
                 Label("Favorites", systemImage: "star")
                     .badge(library.count(for: .favorites))
-                    .tag(SidebarFilter.favorites)
+                    .sidebarRow(.favorites, current: library.filter)
                 if library.count(for: .expiring) > 0 {
                     Label {
                         Text("Expiring Soon")
@@ -22,7 +22,7 @@ struct SidebarView: View {
                             .foregroundStyle(Theme.staging)
                     }
                     .badge(library.count(for: .expiring))
-                    .tag(SidebarFilter.expiring)
+                    .sidebarRow(.expiring, current: library.filter)
                 }
             }
             Section("Types") {
@@ -35,7 +35,7 @@ struct SidebarView: View {
                                 .foregroundStyle(type.tint)
                         }
                         .badge(library.count(for: .type(type)))
-                        .tag(SidebarFilter.type(type))
+                        .sidebarRow(.type(type), current: library.filter)
                     }
                 }
             }
@@ -53,11 +53,11 @@ struct SidebarView: View {
                 if library.count(for: .archive) > 0 {
                     Label("Archive", systemImage: "archivebox")
                         .badge(library.count(for: .archive))
-                        .tag(SidebarFilter.archive)
+                        .sidebarRow(.archive, current: library.filter)
                 }
                 Label("Trash", systemImage: "trash")
                     .badge(library.count(for: .trash))
-                    .tag(SidebarFilter.trash)
+                    .sidebarRow(.trash, current: library.filter)
                     .contextMenu {
                         Button("Empty Trash…", role: .destructive) {
                             appState.emptyTrash()
@@ -76,8 +76,10 @@ struct SidebarView: View {
 
     private func folderRow(_ folder: String) -> some View {
         Label(folder, systemImage: dropTarget == folder ? "folder.fill" : "folder")
+            .contentTransition(.symbolEffect(.replace))
+            .animation(Motion.fade, value: dropTarget == folder)
             .badge(library.count(for: .folder(folder)))
-            .tag(SidebarFilter.folder(folder))
+            .sidebarRow(.folder(folder), current: library.filter)
             .folderDropTarget(folder, library: library, highlighted: $dropTarget)
             .contextMenu {
                 Button("Rename…") {
@@ -102,5 +104,11 @@ struct SidebarView: View {
             library.addFolder(name)
             library.filter = .folder(name)
         }
+    }
+}
+
+private extension View {
+    func sidebarRow(_ filter: SidebarFilter, current: SidebarFilter) -> some View {
+        rowHover(selected: filter == current).tag(filter)
     }
 }

@@ -64,7 +64,7 @@ private struct RecoveryKeySheet: View {
                 Button("Done") {
                     security.activeSheet = nil
                 }
-                .buttonStyle(.borderedProminent)
+                .prominentButtonStyle()
                 .disabled(!stored)
             }
         }
@@ -112,6 +112,7 @@ private struct RecoveryUnlockSheet: View {
 
             if let errorMessage = appState.errorMessage {
                 ErrorText(message: errorMessage)
+                    .transition(.opacity)
             }
 
             HStack {
@@ -124,6 +125,7 @@ private struct RecoveryUnlockSheet: View {
                     .disabled(!canSubmit)
             }
         }
+        .animation(Motion.snap, value: appState.errorMessage)
         .padding(24)
         .frame(width: 480)
     }
@@ -185,14 +187,16 @@ private struct PasswordSheet: View {
                 SecureField("Confirm new password", text: $confirm)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(submit)
-                if entry.isMismatched {
-                    PasswordMismatchText()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                PasswordMismatchText()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .opacity(entry.isMismatched ? 1 : 0)
+                    .animation(Motion.fade, value: entry.isMismatched)
+                    .accessibilityHidden(!entry.isMismatched)
             }
 
             if let errorMessage = appState.errorMessage {
                 ErrorText(message: errorMessage)
+                    .transition(.opacity)
             }
 
             HStack {
@@ -211,6 +215,7 @@ private struct PasswordSheet: View {
                 .disabled(!canSubmit)
             }
         }
+        .animation(Motion.snap, value: appState.errorMessage)
         .padding(24)
         .frame(width: 480)
     }

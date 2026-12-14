@@ -32,42 +32,56 @@ struct SecretListView: View {
 
     var body: some View {
         let visible = library.visibleSecrets
-        if visible.isEmpty {
-            emptyState
-                .contentShape(Rectangle())
-                .contextMenu { NewSecretMenuItems(appState: appState) }
-        } else {
-            rowsList(visible)
-                .contextMenu {
-                    if allowsNewFromContextMenu {
-                        NewSecretMenuItems(appState: appState)
+        ZStack {
+            if visible.isEmpty {
+                emptyState
+                    .contentShape(Rectangle())
+                    .contextMenu { NewSecretMenuItems(appState: appState) }
+                    .transition(.opacity)
+            } else {
+                rowsList(visible)
+                    .contextMenu {
+                        if allowsNewFromContextMenu {
+                            NewSecretMenuItems(appState: appState)
+                        }
                     }
-                }
+                    .transition(.opacity)
+            }
         }
+        .animation(Motion.fade, value: visible.isEmpty)
     }
 
     private func rowsList(_ visible: [SecretSummary]) -> some View {
-        List(selection: selection) {
-            if groupsByFolder {
-                ForEach(Array(folderGroups(of: visible).enumerated()), id: \.element.name) { index, group in
-                    folderHeader(name: group.name, count: group.secrets.count)
-                        .padding(.top, index == 0 ? 0 : 2)
-                    if !collapsedFolders.contains(group.name) {
-                        ForEach(group.secrets, id: \.id, content: row)
+        ScrollViewReader { proxy in
+            List(selection: selection) {
+                if groupsByFolder {
+                    ForEach(Array(folderGroups(of: visible).enumerated()), id: \.element.name) { index, group in
+                        folderHeader(name: group.name, count: group.secrets.count)
+                            .padding(.top, index == 0 ? 0 : 2)
+                        if !collapsedFolders.contains(group.name) {
+                            ForEach(group.secrets, id: \.id, content: row)
+                        }
                     }
+                } else {
+                    ForEach(visible, id: \.id, content: row)
                 }
-            } else {
-                ForEach(visible, id: \.id, content: row)
             }
-        }
-        .listStyle(.inset)
-        .onDeleteCommand {
-            appState.deleteSelected()
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if library.filter == .trash {
-                emptyTrashBar
+            .listStyle(.inset)
+            .animation(Motion.snap, value: visible.map(\.id))
+            .onDeleteCommand {
+                appState.deleteSelected()
             }
+            .onChange(of: library.selectedId) { _, id in
+                guard let id else { return }
+                proxy.scrollTo(id)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if library.filter == .trash {
+                    emptyTrashBar
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(Motion.snap, value: library.filter == .trash)
         }
     }
 
@@ -95,7 +109,7 @@ struct SecretListView: View {
     private func folderHeader(name: String, count: Int) -> some View {
         let collapsed = collapsedFolders.contains(name)
         return Button {
-            withAnimation(.snappy) {
+            withAnimation(Motion.snap) {
                 if collapsed {
                     collapsedFolders.remove(name)
                 } else {
@@ -126,6 +140,7 @@ struct SecretListView: View {
             .background(
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
                     .fill(dropTargetFolder == name ? Color.accentColor.opacity(0.18) : .clear)
+                    .animation(Motion.fade, value: dropTargetFolder == name)
             )
             .padding(.horizontal, -4)
             .contentShape(Rectangle())
@@ -174,7 +189,7 @@ struct SecretListView: View {
             subtitle: subtitle(secret)
         )
             .draggable(secret.id)
-            .secretListRow(id: secret.id)
+            .secretListRow(id: secret.id, selected: library.selectedId == secret.id)
             .contextMenu {
                 Button(library.favoriteActionTitle(secret.id)) {
                     library.toggleFavorite(secret.id)
@@ -220,7 +235,7 @@ struct SecretListView: View {
     private func trashRow(_ secret: SecretSummary) -> some View {
         let daysLeft = Expiry.daysUntilPurge(deletedAt: secret.deletedAt ?? "")
         return SecretRow(secret: secret, subtitle: (String(localized: "\(daysLeft) days left"), nil))
-            .secretListRow(id: secret.id)
+            .secretListRow(id: secret.id, selected: library.selectedId == secret.id)
             .contextMenu {
                 Button("Restore") {
                     appState.restoreFromTrash(id: secret.id)
@@ -234,7 +249,7 @@ struct SecretListView: View {
 
     private func archiveRow(_ secret: SecretSummary) -> some View {
         SecretRow(secret: secret, subtitle: subtitle(secret))
-            .secretListRow(id: secret.id)
+            .secretListRow(id: secret.id, selected: library.selectedId == secret.id)
             .contextMenu {
                 Button("Unarchive") {
                     appState.unarchiveSecret(id: secret.id)
@@ -309,7 +324,7 @@ struct SecretListView: View {
 }
 
 private extension View {
-    func secretListRow(id: String) -> some View {
-        tag(id).listRowSeparator(.hidden)
+    func secretListRow(id: String, selected: Bool) -> some View {
+        rowHover(selected: selected).tag(id).id(id).listRowSeparator(.hidden)
     }
 }

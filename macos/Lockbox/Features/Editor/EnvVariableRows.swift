@@ -48,6 +48,8 @@ struct EnvVariableRows: View {
                 Text(shownValue)
                     .font(.system(.body, design: .monospaced))
                     .foregroundStyle(masked ? Color.secondary : Color.primary)
+                    .contentTransition(.opacity)
+                    .animation(Motion.fade, value: masked)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)

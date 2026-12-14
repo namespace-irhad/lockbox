@@ -40,7 +40,7 @@ struct PasteSheet: View {
                 Button(applyTitle) {
                     onApply(text)
                 }
-                .buttonStyle(.borderedProminent)
+                .prominentButtonStyle()
                 .keyboardShortcut(.defaultAction)
                 .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }

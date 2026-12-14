@@ -1,5 +1,17 @@
 import SwiftUI
 
+private enum ActionRoom: Equatable {
+    case full, withoutDiscard, compact
+
+    init(headerWidth: CGFloat) {
+        switch headerWidth {
+        case 620...: self = .full
+        case 540...: self = .withoutDiscard
+        default: self = .compact
+        }
+    }
+}
+
 struct EditorHeader: View {
     private static let minimumTitleWidth: CGFloat = 220
 
@@ -9,6 +21,7 @@ struct EditorHeader: View {
     let clipboard: ClipboardService
     let titleFocus: FocusState<Bool>.Binding
     let firstValueFocus: FocusState<Bool>.Binding
+    @State private var room = ActionRoom.full
 
     private var isTrashed: Bool {
         library.selected?.isTrashed == true
@@ -39,13 +52,10 @@ struct EditorHeader: View {
                 }
                 .frame(minWidth: Self.minimumTitleWidth)
 
-            ViewThatFits(in: .horizontal) {
-                actions(showsCopyAll: true, showsDiscard: true)
-                actions(showsCopyAll: true, showsDiscard: false)
-                actions(showsCopyAll: false, showsDiscard: false)
-            }
-            .layoutPriority(1)
+            actions(showsCopyAll: room != .compact, showsDiscard: room == .full)
+                .layoutPriority(1)
         }
+        .onGeometryChange(for: ActionRoom.self) { ActionRoom(headerWidth: $0.size.width) } action: { room = $0 }
     }
 
     private func actions(showsCopyAll: Bool, showsDiscard: Bool) -> some View {
@@ -70,6 +80,7 @@ struct EditorHeader: View {
                 Button("Discard", action: appState.confirmDiscardChanges)
                     .buttonStyle(.bordered)
                     .disabled(!canDiscard)
+                    .animation(Motion.fade, value: canDiscard)
             }
             saveButton
             if library.selected != nil || !showsDiscard {
@@ -116,22 +127,21 @@ struct EditorHeader: View {
             Image(systemName: isFavorite ? "star.fill" : "star")
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(isFavorite ? Color(nsColor: .systemYellow) : Color.secondary)
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce, value: isFavorite)
                 .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(title)
         .accessibilityLabel(Text(title))
+        .id(id)
     }
 
-    @ViewBuilder
     private var saveButton: some View {
-        let button = Button("Save") { appState.saveCurrentDraft() }.disabled(!editor.canSave)
-        if editor.canSave {
-            button.buttonStyle(.borderedProminent)
-        } else {
-            button.buttonStyle(.bordered)
-        }
+        Button("Save") { appState.saveCurrentDraft() }
+            .prominentButtonStyle()
+            .disabled(!editor.canSave)
     }
 
     @ViewBuilder

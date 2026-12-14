@@ -24,4 +24,37 @@ final class KeyablePanel: NSPanel {
     override func cancelOperation(_ sender: Any?) {
         onCancel?()
     }
+
+    func present() {
+        let rest = frame
+        alphaValue = 0
+        if !Motion.reduced {
+            setFrameOrigin(NSPoint(x: rest.minX, y: rest.minY - 6))
+        }
+        makeKeyAndOrderFront(nil)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Motion.fadeDuration
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            animator().alphaValue = 1
+            animator().setFrame(rest, display: true)
+        }
+    }
+
+    func dismiss(animated: Bool, then finish: @escaping () -> Void = {}) {
+        delegate = nil
+        onCancel = nil
+        guard animated else {
+            orderOut(nil)
+            finish()
+            return
+        }
+        ignoresMouseEvents = true
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = Motion.exitDuration
+            animator().alphaValue = 0
+        }, completionHandler: {
+            self.orderOut(nil)
+            finish()
+        })
+    }
 }

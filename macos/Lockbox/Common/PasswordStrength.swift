@@ -62,6 +62,7 @@ struct StrengthSegments: View {
                     .frame(width: segmentWidth, height: height)
             }
         }
+        .animation(Motion.fade, value: strength)
     }
 
     private func fill(for level: PasswordStrength) -> Color {
@@ -77,15 +78,16 @@ struct PasswordStrengthMeter: View {
 
     var body: some View {
         let strength = PasswordStrength.assess(password)
+        let label = password.count < VaultLimits.minMasterPasswordLength
+            ? VaultLimits.minMasterPasswordMessage
+            : strength.label
         VStack(alignment: .leading, spacing: 6) {
             StrengthSegments(strength: password.isEmpty ? nil : strength)
-            Text(
-                password.count < VaultLimits.minMasterPasswordLength
-                    ? VaultLimits.minMasterPasswordMessage
-                    : strength.label
-            )
+            Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .contentTransition(.opacity)
+                .animation(Motion.fade, value: label)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

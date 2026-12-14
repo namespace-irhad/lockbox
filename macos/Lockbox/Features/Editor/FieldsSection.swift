@@ -22,18 +22,25 @@ struct FieldsSection: View {
 
             VStack(spacing: 8) {
                 EditorDetailRows(editor: editor)
-                ForEach($editor.draft.fields) { $field in
+                ForEach(editor.draft.fields) { field in
+                    let config = field.totpConfig
                     VStack(spacing: 4) {
-                        fieldRow($field)
-                        if let config = field.totpConfig {
+                        fieldRow(liveFieldBinding(field))
+                        if let config {
                             oneTimeCodeRow(config, fieldId: field.id)
+                                .transition(.opacity)
                         }
                     }
+                    .animation(Motion.snap, value: config != nil)
+                    .transition(.rise)
                 }
             }
+            .animation(Motion.snap, value: editor.draft.fields.map(\.id))
 
             HStack(spacing: 16) {
-                Button(action: editor.addField) {
+                Button {
+                    withAnimation(Motion.snap) { editor.addField() }
+                } label: {
                     Label("Add Field", systemImage: "plus")
                 }
                 Button {
@@ -60,7 +67,8 @@ struct FieldsSection: View {
             get: { expandedFieldId != nil },
             set: { if !$0 { expandedFieldId = nil } }
         )) {
-            if let id = expandedFieldId, let binding = liveFieldBinding(id) {
+            if let field = editor.draft.fields.first(where: { $0.id == expandedFieldId }) {
+                let binding = liveFieldBinding(field)
                 FieldExpandSheet(field: binding, clipboard: clipboard) {
                     appState.copyField(binding.wrappedValue)
                 }
@@ -96,8 +104,8 @@ struct FieldsSection: View {
                 copy: { appState.copyField(current) },
                 expand: { expandedFieldId = id },
                 showLargeType: { largeTypeField = current },
-                move: { editor.draft.moveField(id: id, by: $0) },
-                remove: { editor.draft.fields.removeAll { $0.id == id } },
+                move: { offset in withAnimation(Motion.snap) { editor.draft.moveField(id: id, by: offset) } },
+                remove: { withAnimation(Motion.snap) { editor.draft.fields.removeAll { $0.id == id } } },
                 copyGenerated: {
                     appState.copyText($0, label: String(localized: "Password"), mark: .generatedPassword)
                 },
@@ -116,8 +124,8 @@ struct FieldsSection: View {
         }
     }
 
-    private func liveFieldBinding(_ id: UUID) -> Binding<EditorField>? {
-        guard let initial = editor.draft.fields.first(where: { $0.id == id }) else { return nil }
+    private func liveFieldBinding(_ initial: EditorField) -> Binding<EditorField> {
+        let id = initial.id
         return Binding(
             get: { editor.draft.fields.first { $0.id == id } ?? initial },
             set: { newValue in

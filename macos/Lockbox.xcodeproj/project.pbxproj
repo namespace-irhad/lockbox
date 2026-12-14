@@ -64,6 +64,8 @@
 		A100000000000000000000C7 /* Environment+Presentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000020 /* Environment+Presentation.swift */; };
 		A10000000000000000000037 /* SharedUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000030 /* SharedUI.swift */; };
 		A10000000000000000000045 /* Dissolve.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000045 /* Dissolve.swift */; };
+		A70000000000000000000001 /* Motion.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70000000000000000000001 /* Motion.swift */; };
+		A70000000000000000000002 /* Motion.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70000000000000000000001 /* Motion.swift */; };
 		A10000000000000000000046 /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000046 /* Shaders.metal */; };
 		A10000000000000000000047 /* SealMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000047 /* SealMark.swift */; };
 		A10000000000000000000048 /* DitheredGradient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000048 /* DitheredGradient.swift */; };
@@ -212,6 +214,7 @@
 		B1000000000000000000002F /* LockboxTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LockboxTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000030 /* SharedUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedUI.swift; sourceTree = "<group>"; };
 		B10000000000000000000045 /* Dissolve.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dissolve.swift; sourceTree = "<group>"; };
+		B70000000000000000000001 /* Motion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Motion.swift; sourceTree = "<group>"; };
 		B10000000000000000000046 /* Shaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Shaders.metal; sourceTree = "<group>"; };
 		B10000000000000000000047 /* SealMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SealMark.swift; sourceTree = "<group>"; };
 		B10000000000000000000048 /* DitheredGradient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DitheredGradient.swift; sourceTree = "<group>"; };
@@ -533,6 +536,7 @@
 				B10000000000000000000020 /* Environment+Presentation.swift */,
 				B20000000000000000000008 /* Expiry.swift */,
 				B10000000000000000000011 /* MacAlerts.swift */,
+				B70000000000000000000001 /* Motion.swift */,
 				B20000000000000000000009 /* NewPassword.swift */,
 				B2000000000000000000000A /* NSImage+Symbol.swift */,
 				B10000000000000000000012 /* PasswordStrength.swift */,
@@ -671,6 +675,7 @@
 				A10000000000000000000018 /* SecuritySheets.swift in Sources */,
 				A10000000000000000000037 /* SharedUI.swift in Sources */,
 				A10000000000000000000045 /* Dissolve.swift in Sources */,
+				A70000000000000000000001 /* Motion.swift in Sources */,
 				A10000000000000000000046 /* Shaders.metal in Sources */,
 				A10000000000000000000047 /* SealMark.swift in Sources */,
 				A10000000000000000000048 /* DitheredGradient.swift in Sources */,
@@ -765,6 +770,7 @@
 				A1000000000000000000002B /* Draft.swift in Sources */,
 				A1000000000000000000002C /* TOTP.swift in Sources */,
 				A1000000000000000000002D /* PasswordStrength.swift in Sources */,
+				A70000000000000000000002 /* Motion.swift in Sources */,
 				A1000000000000000000002E /* DisplayDate.swift in Sources */,
 				A1000000000000000000002F /* LockboxFFI.swift in Sources */,
 				A10000000000000000000050 /* SecretType+Presentation.swift in Sources */,
