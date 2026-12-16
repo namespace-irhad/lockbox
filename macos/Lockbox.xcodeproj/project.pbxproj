@@ -7,11 +7,13 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1000000000000000000E001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000E003 /* Sparkle */; };
 		A10000000000000000000001 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* AppDelegate.swift */; };
 		A10000000000000000000002 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* AppState.swift */; };
 		A10000000000000000000004 /* WorkspaceSplitController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* WorkspaceSplitController.swift */; };
 		A10000000000000000000005 /* AuthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* AuthView.swift */; };
 		A10000000000000000000006 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000006 /* SidebarView.swift */; };
+		A1000000000000000000E004 /* SpacePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000E004 /* SpacePicker.swift */; };
 		A10000000000000000000007 /* SecretListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000007 /* SecretListView.swift */; };
 		A10000000000000000000008 /* SecretEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* SecretEditorView.swift */; };
 		A10000000000000000000009 /* LockboxFFI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000009 /* LockboxFFI.swift */; };
@@ -47,6 +49,14 @@
 		A10000000000000000000026 /* SecurityStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000026 /* SecurityStore.swift */; };
 		A10000000000000000000027 /* MainWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000027 /* MainWindowController.swift */; };
 		A10000000000000000000029 /* EnvFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001A /* EnvFormat.swift */; };
+		AE0000000000000000000001 /* LibraryNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE0000000000000000000001 /* LibraryNames.swift */; };
+		AE0000000000000000000002 /* LibraryNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE0000000000000000000001 /* LibraryNames.swift */; };
+		AE0000000000000000000003 /* LibraryNamesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE0000000000000000000002 /* LibraryNamesTests.swift */; };
+		AF0000000000000000000001 /* OnboardingFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF0000000000000000000001 /* OnboardingFlow.swift */; };
+		AF0000000000000000000002 /* OnboardingFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF0000000000000000000001 /* OnboardingFlow.swift */; };
+		AF0000000000000000000003 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF0000000000000000000002 /* OnboardingView.swift */; };
+		AF0000000000000000000004 /* OnboardingSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF0000000000000000000003 /* OnboardingSteps.swift */; };
+		AF0000000000000000000005 /* OnboardingFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF0000000000000000000004 /* OnboardingFlowTests.swift */; };
 		A1000000000000000000002A /* EditorField.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000019 /* EditorField.swift */; };
 		A1000000000000000000002B /* Draft.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000023 /* Draft.swift */; };
 		A1000000000000000000002C /* TOTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* TOTP.swift */; };
@@ -99,6 +109,9 @@
 		AD0000000000000000000003 /* MasterPasswordField.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000000000000000000003 /* MasterPasswordField.swift */; };
 		AD0000000000000000000011 /* CLIProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000000000000000000001 /* CLIProtocol.swift */; };
 		AD0000000000000000000012 /* CLIProject.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000000000000000000002 /* CLIProject.swift */; };
+		AD0000000000000000000004 /* CLIRequestSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000000000000000000004 /* CLIRequestSummary.swift */; };
+		AD0000000000000000000014 /* CLIRequestSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000000000000000000004 /* CLIRequestSummary.swift */; };
+		AD0000000000000000000015 /* CLIRequestSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0000000000000000000005 /* CLIRequestSummaryTests.swift */; };
 		A10000000000000000000040 /* AppPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000039 /* AppPaths.swift */; };
 		A10000000000000000000041 /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000003A /* AppPreferences.swift */; };
 		A10000000000000000000042 /* HistorySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000003B /* HistorySheet.swift */; };
@@ -168,6 +181,7 @@
 		B10000000000000000000004 /* WorkspaceSplitController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceSplitController.swift; sourceTree = "<group>"; };
 		B10000000000000000000005 /* AuthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthView.swift; sourceTree = "<group>"; };
 		B10000000000000000000006 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
+		B1000000000000000000E004 /* SpacePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpacePicker.swift; sourceTree = "<group>"; };
 		B10000000000000000000007 /* SecretListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecretListView.swift; sourceTree = "<group>"; };
 		B10000000000000000000008 /* SecretEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecretEditorView.swift; sourceTree = "<group>"; };
 		B10000000000000000000009 /* LockboxFFI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockboxFFI.swift; sourceTree = "<group>"; };
@@ -187,6 +201,12 @@
 		B10000000000000000000018 /* SecuritySheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecuritySheets.swift; sourceTree = "<group>"; };
 		B10000000000000000000019 /* EditorField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorField.swift"; sourceTree = "<group>"; };
 		B1000000000000000000001A /* EnvFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EnvFormat.swift"; sourceTree = "<group>"; };
+		BE0000000000000000000001 /* LibraryNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryNames.swift"; sourceTree = "<group>"; };
+		BE0000000000000000000002 /* LibraryNamesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryNamesTests.swift"; sourceTree = "<group>"; };
+		BF0000000000000000000001 /* OnboardingFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingFlow.swift; sourceTree = "<group>"; };
+		BF0000000000000000000002 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		BF0000000000000000000003 /* OnboardingSteps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingSteps.swift; sourceTree = "<group>"; };
+		BF0000000000000000000004 /* OnboardingFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingFlowTests.swift; sourceTree = "<group>"; };
 		B1000000000000000000001B /* EditorSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EditorSheets.swift"; sourceTree = "<group>"; };
 		B1000000000000000000001D /* DisplayDate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DisplayDate.swift"; sourceTree = "<group>"; };
 		B1000000000000000000001E /* VaultError+UserMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VaultError+UserMessage.swift"; sourceTree = "<group>"; };
@@ -240,6 +260,8 @@
 		B100000000000000000000C4 /* CLIRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLIRequest.swift; sourceTree = "<group>"; };
 		BD0000000000000000000001 /* CLIProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLIProtocol.swift; sourceTree = "<group>"; };
 		BD0000000000000000000002 /* CLIProject.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLIProject.swift; sourceTree = "<group>"; };
+		BD0000000000000000000004 /* CLIRequestSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLIRequestSummary.swift; sourceTree = "<group>"; };
+		BD0000000000000000000005 /* CLIRequestSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLIRequestSummaryTests.swift; sourceTree = "<group>"; };
 		BD0000000000000000000003 /* MasterPasswordField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasterPasswordField.swift; sourceTree = "<group>"; };
 		B10000000000000000000039 /* AppPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPaths.swift; sourceTree = "<group>"; };
 		B1000000000000000000003A /* AppPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPreferences.swift; sourceTree = "<group>"; };
@@ -303,6 +325,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1000000000000000000000A /* liblockbox_ffi.dylib in Frameworks */,
+				A1000000000000000000E001 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -369,6 +392,7 @@
 				BD0000000000000000000002 /* CLIProject.swift */,
 				BD0000000000000000000001 /* CLIProtocol.swift */,
 				B100000000000000000000C4 /* CLIRequest.swift */,
+				BD0000000000000000000004 /* CLIRequestSummary.swift */,
 				B10000000000000000000038 /* CLIServer.swift */,
 				BC0000000000000000000002 /* CLIUnlockWait.swift */,
 				BC0000000000000000000003 /* CommandLineTool.swift */,
@@ -430,6 +454,8 @@
 			children = (
 				B10000000000000000000005 /* AuthView.swift */,
 				BD0000000000000000000003 /* MasterPasswordField.swift */,
+				BF0000000000000000000003 /* OnboardingSteps.swift */,
+				BF0000000000000000000002 /* OnboardingView.swift */,
 				BC0000000000000000000004 /* QuickUnlockView.swift */,
 			);
 			path = Auth;
@@ -439,6 +465,7 @@
 			isa = PBXGroup;
 			children = (
 				B10000000000000000000006 /* SidebarView.swift */,
+				B1000000000000000000E004 /* SpacePicker.swift */,
 			);
 			path = Sidebar;
 			sourceTree = "<group>";
@@ -486,6 +513,8 @@
 				B10000000000000000000023 /* Draft.swift */,
 				B10000000000000000000019 /* EditorField.swift */,
 				B1000000000000000000001A /* EnvFormat.swift */,
+				BE0000000000000000000001 /* LibraryNames.swift */,
+				BF0000000000000000000001 /* OnboardingFlow.swift */,
 				B20000000000000000000014 /* SecretMask.swift */,
 			);
 			path = Model;
@@ -564,13 +593,16 @@
 			children = (
 				BC0000000000000000000005 /* CLIAccessLogTests.swift */,
 				B100000000000000000000C5 /* CLIRequestTests.swift */,
+				BD0000000000000000000005 /* CLIRequestSummaryTests.swift */,
 				BC0000000000000000000006 /* CLIUnlockWaitTests.swift */,
 				BC0000000000000000000007 /* CommandLineToolTests.swift */,
 				B1000000000000000000002D /* DisplayDateTests.swift */,
 				B1000000000000000000002C /* DraftTests.swift */,
 				B10000000000000000000029 /* EnvFormatTests.swift */,
+				BE0000000000000000000002 /* LibraryNamesTests.swift */,
 				B20000000000000000000018 /* ExpiryTests.swift */,
 				B20000000000000000000019 /* NewPasswordTests.swift */,
+				BF0000000000000000000004 /* OnboardingFlowTests.swift */,
 				B1000000000000000000002B /* PasswordStrengthTests.swift */,
 				B2000000000000000000001A /* SecretMaskTests.swift */,
 				B1000000000000000000002A /* TOTPTests.swift */,
@@ -596,6 +628,9 @@
 			dependencies = (
 			);
 			name = Lockbox;
+			packageProductDependencies = (
+				A1000000000000000000E003 /* Sparkle */,
+			);
 			productName = Lockbox;
 			productReference = B10000000000000000000010 /* Lockbox.app */;
 			productType = "com.apple.product-type.application";
@@ -644,6 +679,9 @@
 				bs,
 			);
 			mainGroup = E10000000000000000000001;
+			packageReferences = (
+				A1000000000000000000E002 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			productRefGroup = E10000000000000000000009 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -696,6 +734,7 @@
 				A100000000000000000000C4 /* CLIRequest.swift in Sources */,
 				AD0000000000000000000001 /* CLIProtocol.swift in Sources */,
 				AD0000000000000000000002 /* CLIProject.swift in Sources */,
+				AD0000000000000000000004 /* CLIRequestSummary.swift in Sources */,
 				AD0000000000000000000003 /* MasterPasswordField.swift in Sources */,
 				A10000000000000000000040 /* AppPaths.swift in Sources */,
 				A10000000000000000000041 /* AppPreferences.swift in Sources */,
@@ -715,6 +754,10 @@
 				A10000000000000000000027 /* MainWindowController.swift in Sources */,
 				A10000000000000000000019 /* EditorField.swift in Sources */,
 				A1000000000000000000001A /* EnvFormat.swift in Sources */,
+				AE0000000000000000000001 /* LibraryNames.swift in Sources */,
+				AF0000000000000000000001 /* OnboardingFlow.swift in Sources */,
+				AF0000000000000000000003 /* OnboardingView.swift in Sources */,
+				AF0000000000000000000004 /* OnboardingSteps.swift in Sources */,
 				A1000000000000000000001B /* EditorSheets.swift in Sources */,
 				A1000000000000000000001D /* DisplayDate.swift in Sources */,
 				A1000000000000000000001E /* VaultError+UserMessage.swift in Sources */,
@@ -722,6 +765,7 @@
 				A10000000000000000000020 /* Environment+Presentation.swift in Sources */,
 				A10000000000000000000005 /* AuthView.swift in Sources */,
 				A10000000000000000000006 /* SidebarView.swift in Sources */,
+				A1000000000000000000E004 /* SpacePicker.swift in Sources */,
 				A10000000000000000000007 /* SecretListView.swift in Sources */,
 				A10000000000000000000008 /* SecretEditorView.swift in Sources */,
 				A10000000000000000000009 /* LockboxFFI.swift in Sources */,
@@ -766,6 +810,10 @@
 			files = (
 				A10000000000000000000052 /* VaultLimits.swift in Sources */,
 				A10000000000000000000029 /* EnvFormat.swift in Sources */,
+				AE0000000000000000000002 /* LibraryNames.swift in Sources */,
+				AE0000000000000000000003 /* LibraryNamesTests.swift in Sources */,
+				AF0000000000000000000002 /* OnboardingFlow.swift in Sources */,
+				AF0000000000000000000005 /* OnboardingFlowTests.swift in Sources */,
 				A1000000000000000000002A /* EditorField.swift in Sources */,
 				A1000000000000000000002B /* Draft.swift in Sources */,
 				A1000000000000000000002C /* TOTP.swift in Sources */,
@@ -790,6 +838,8 @@
 				A100000000000000000000C6 /* CLIRequest.swift in Sources */,
 				AD0000000000000000000011 /* CLIProtocol.swift in Sources */,
 				AD0000000000000000000012 /* CLIProject.swift in Sources */,
+				AD0000000000000000000014 /* CLIRequestSummary.swift in Sources */,
+				AD0000000000000000000015 /* CLIRequestSummaryTests.swift in Sources */,
 				A100000000000000000000C7 /* Environment+Presentation.swift in Sources */,
 				A30000000000000000000008 /* Expiry.swift in Sources */,
 				A30000000000000000000009 /* NewPassword.swift in Sources */,
@@ -983,6 +1033,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A1000000000000000000E002 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.11.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A1000000000000000000E003 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A1000000000000000000E002 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = F10000000000000000000000 /* Project object */;
 }

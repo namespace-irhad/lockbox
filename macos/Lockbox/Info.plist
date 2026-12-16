@@ -32,5 +32,13 @@
 	<string>Copyright © 2026 Irhad Fejzic</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>SUFeedURL</key>
+	<string>https://github.com/namespace-irhad/lockbox/releases/latest/download/appcast.xml</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SUPublicEDKey</key>
+	<string>HVMLqfMgMfxGcX0RLtbcfAQh8OjjA5QbboctpBoqx48=</string>
 </dict>
 </plist>
