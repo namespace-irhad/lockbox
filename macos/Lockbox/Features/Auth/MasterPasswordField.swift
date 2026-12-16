@@ -29,47 +29,41 @@ struct MasterPasswordField: View {
 
     private var trailingControls: some View {
         ZStack(alignment: .trailing) {
-            trailingContent
-        }
-    }
-
-    @ViewBuilder
-    private var trailingContent: some View {
-        if isBusy {
-            ProgressView()
-                .controlSize(.small)
-                .padding(.trailing, 10)
+            if isBusy {
+                ProgressView()
+                    .controlSize(.small)
+                    .padding(.trailing, 10)
+                    .transition(.opacity)
+            } else {
+                HStack(spacing: 2) {
+                    if let onTouchID {
+                        Button(action: onTouchID) {
+                            Image(systemName: "touchid")
+                                .font(.system(size: 16, weight: .medium))
+                                .frame(width: 28, height: 28)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(IconButtonStyle())
+                        .accessibilityLabel("Unlock with Touch ID")
+                        .help("Unlock with Touch ID")
+                    }
+                    if showsSubmit {
+                        Button(action: onSubmit) {
+                            Image(systemName: "arrow.right.circle.fill")
+                                .font(.system(size: 21))
+                                .foregroundStyle(canSubmit ? Color.accentColor : Color(nsColor: .tertiaryLabelColor))
+                                .animation(Motion.fade, value: canSubmit)
+                                .frame(width: 28, height: 28)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(IconButtonStyle())
+                        .accessibilityLabel("Unlock")
+                        .disabled(!canSubmit)
+                        .padding(.trailing, 4)
+                    }
+                }
                 .transition(.opacity)
-        } else {
-            HStack(spacing: 2) {
-                if let onTouchID {
-                    Button(action: onTouchID) {
-                        Image(systemName: "touchid")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 28, height: 28)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Unlock with Touch ID")
-                    .help("Unlock with Touch ID")
-                }
-                if showsSubmit {
-                    Button(action: onSubmit) {
-                        Image(systemName: "arrow.right.circle.fill")
-                            .font(.system(size: 21))
-                            .foregroundStyle(canSubmit ? Color.accentColor : Color(nsColor: .tertiaryLabelColor))
-                            .animation(Motion.fade, value: canSubmit)
-                            .frame(width: 28, height: 28)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Unlock")
-                    .disabled(!canSubmit)
-                    .padding(.trailing, 4)
-                }
             }
-            .transition(.opacity)
         }
     }
 

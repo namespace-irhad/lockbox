@@ -22,8 +22,8 @@ extension View {
         )
     }
 
-    func prominentButtonStyle() -> some View {
-        modifier(ProminentWhenEnabled())
+    func prominentButtonStyle(isDefault: Bool = false) -> some View {
+        modifier(ProminentWhenEnabled(isDefault: isDefault))
     }
 
     @ViewBuilder
@@ -60,12 +60,15 @@ private struct RowHover: ViewModifier {
 }
 
 private struct ProminentWhenEnabled: ViewModifier {
+    let isDefault: Bool
     @SwiftUI.Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
         ZStack {
             if isEnabled {
-                content.buttonStyle(.borderedProminent)
+                content
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(isDefault ? .defaultAction : nil)
             } else {
                 content.buttonStyle(.bordered)
             }

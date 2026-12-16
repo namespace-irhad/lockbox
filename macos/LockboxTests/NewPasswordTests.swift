@@ -22,6 +22,15 @@ import Testing
         #expect(entry.isMismatched)
     }
 
+    @Test func theSameLettersTypedAsDifferentBytesDoNotMatch() {
+        let composed = longEnough + "\u{E9}"
+        let decomposed = longEnough + "e\u{301}"
+        let entry = NewPassword(password: composed, confirmation: decomposed)
+        #expect(!entry.matches)
+        #expect(entry.isMismatched)
+        #expect(!entry.isValid)
+    }
+
     @Test func anEmptyConfirmationIsInvalidButNotYetShownAsAMismatch() {
         let entry = NewPassword(password: longEnough, confirmation: "")
         #expect(!entry.isValid)

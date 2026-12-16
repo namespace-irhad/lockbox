@@ -21,6 +21,7 @@ final class AutoLockController {
 
     private var timer: Timer?
     private var monitor: Any?
+    private var napGuard: NSObjectProtocol?
     private var lastActivity = Date()
     private var armed = false
 
@@ -40,11 +41,23 @@ final class AutoLockController {
             name: Self.screenLockedNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(lockIfIdle),
+            name: NSApplication.didBecomeActiveNotification,
+            object: nil
+        )
     }
 
     func arm() {
         armed = true
         lastActivity = Date()
+        if napGuard == nil {
+            napGuard = ProcessInfo.processInfo.beginActivity(
+                options: .userInitiatedAllowingIdleSystemSleep,
+                reason: "Auto-lock timer"
+            )
+        }
         if monitor == nil {
             monitor = NSEvent.addLocalMonitorForEvents(
                 matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
@@ -69,6 +82,10 @@ final class AutoLockController {
         armed = false
         timer?.invalidate()
         timer = nil
+        if let napGuard {
+            ProcessInfo.processInfo.endActivity(napGuard)
+            self.napGuard = nil
+        }
         if let monitor {
             NSEvent.removeMonitor(monitor)
             self.monitor = nil
@@ -76,11 +93,10 @@ final class AutoLockController {
     }
 
     @objc private func lockNow() {
-        guard armed else { return }
         onLockRequested?(.screenLock)
     }
 
-    private func lockIfIdle() {
+    @objc private func lockIfIdle() {
         let timeout = Self.timeoutSeconds
         guard armed, timeout > 0 else { return }
         if Date().timeIntervalSince(lastActivity) >= TimeInterval(timeout) {

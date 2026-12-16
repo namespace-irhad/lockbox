@@ -41,6 +41,28 @@ private struct RecoveryKeySheet: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
+            RecoveryKeyCard(code: code, appState: appState)
+
+            Toggle("I’ve stored this recovery key somewhere safe", isOn: $stored)
+
+            HStack {
+                Spacer()
+                Button("Done", action: security.confirmRecoveryKeyStored)
+                    .prominentButtonStyle()
+                    .disabled(!stored)
+            }
+        }
+        .padding(24)
+        .frame(width: 480)
+    }
+}
+
+struct RecoveryKeyCard: View {
+    let code: String
+    @ObservedObject var appState: AppState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
             Text(code)
                 .font(.system(.title3, design: .monospaced).weight(.medium))
                 .padding(14)
@@ -56,20 +78,7 @@ private struct RecoveryKeySheet: View {
                 }
                 Spacer()
             }
-
-            Toggle("I’ve stored this recovery key somewhere safe", isOn: $stored)
-
-            HStack {
-                Spacer()
-                Button("Done") {
-                    security.activeSheet = nil
-                }
-                .prominentButtonStyle()
-                .disabled(!stored)
-            }
         }
-        .padding(24)
-        .frame(width: 480)
     }
 }
 
@@ -187,11 +196,7 @@ private struct PasswordSheet: View {
                 SecureField("Confirm new password", text: $confirm)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(submit)
-                PasswordMismatchText()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .opacity(entry.isMismatched ? 1 : 0)
-                    .animation(Motion.fade, value: entry.isMismatched)
-                    .accessibilityHidden(!entry.isMismatched)
+                PasswordMatchStatus(entry: entry)
             }
 
             if let errorMessage = appState.errorMessage {
@@ -206,6 +211,7 @@ private struct PasswordSheet: View {
                         security.activeSheet = nil
                     }
                     .keyboardShortcut(.cancelAction)
+                    .disabled(appState.isBusy)
                 }
                 SubmitButton(
                     title: mode == .change ? String(localized: "Change Password") : String(localized: "Set Password"),
@@ -218,6 +224,7 @@ private struct PasswordSheet: View {
         .animation(Motion.snap, value: appState.errorMessage)
         .padding(24)
         .frame(width: 480)
+        .interactiveDismissDisabled(appState.isBusy)
     }
 
     private func submit() {
