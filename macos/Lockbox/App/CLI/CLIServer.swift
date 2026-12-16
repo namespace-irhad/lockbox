@@ -30,10 +30,17 @@ final class CLIServer {
                 }
             }
             .store(in: &observers)
+        appState.cliAccess.$allowsChanges
+            .removeDuplicates()
+            .dropFirst()
+            .sink { _ in
+                appState.cliApproval.reset()
+            }
+            .store(in: &observers)
         appState.security.stageChanged
             .sink { [unlockWait] stage in
                 if stage == .unlocked {
-                    unlockWait.unlocked()
+                    unlockWait.unlocked(approvingPromptCaller: appState.cliApproval.approveCaller)
                 } else {
                     appState.cliApproval.reset()
                     appState.cliAccessLog.clear()
@@ -145,9 +152,10 @@ final class CLIServer {
             try DispatchQueue.main.sync {
                 try requireAllowed(request.command)
             }
-            try waitForUnlock(requester: (peer as NSString).lastPathComponent)
+            let summary = request.summary(requester: (peer as NSString).lastPathComponent)
+            try waitForUnlock(for: summary, caller: peer)
             let vault = try DispatchQueue.main.sync {
-                try authorize(request, peer: peer)
+                try authorize(request, peer: peer, summary: summary)
             }
             let reply = try vaultWork.sync {
                 try request.run(on: vault)
@@ -155,7 +163,7 @@ final class CLIServer {
             let titles = reply.titles
             DispatchQueue.main.async { [appState] in
                 guard appState.security.stage == .unlocked else { return }
-                appState.cliAccessLog.record(request.command, titles: titles)
+                appState.cliAccessLog.record(request.command, titles: titles, reason: summary.reason)
                 if request.command.changesVault {
                     try? appState.library.reload()
                 }
@@ -165,6 +173,8 @@ final class CLIServer {
             return failure.response
         } catch VaultError.Locked {
             return CLIFailure.locked.response
+        } catch VaultError.Conflict {
+            return CLIFailure.changed.response
         } catch VaultError.InvalidInput(let reason), VaultError.InvalidState(let reason) {
             return CLIFailure.failed(reason: reason).response
         } catch {
@@ -185,12 +195,15 @@ final class CLIServer {
         }
     }
 
-    private func waitForUnlock(requester: String) throws {
+    private func waitForUnlock(for summary: CLIRequestSummary, caller: String) throws {
         let answered = DispatchSemaphore(value: 0)
         var outcome = CLIUnlockWait.Outcome.unlocked
         let isWaiting = DispatchQueue.main.sync {
             guard appState.security.stage == .locked else { return false }
-            unlockWait.wait(for: requester) {
+            var summary = summary
+            summary.grant = CLIRequestSummary.grantLine(path: caller, allowsChanges: appState.cliAccess.allowsChanges)
+            summary.caller = caller
+            unlockWait.wait(for: summary) {
                 outcome = $0
                 answered.signal()
             }
@@ -206,13 +219,17 @@ final class CLIServer {
     }
 
     @MainActor
-    private func authorize(_ request: CLIRequest, peer: String) throws -> Vault {
+    private func authorize(_ request: CLIRequest, peer: String, summary: CLIRequestSummary) throws -> Vault {
         try requireAllowed(request.command)
         try requireUnlocked()
-        try appState.cliApproval.requireCaller(peer, allowsChanges: appState.cliAccess.allowsChanges)
+        try appState.cliApproval.requireCaller(
+            peer,
+            allowsChanges: appState.cliAccess.allowsChanges,
+            summary: summary
+        )
         if let project = request.project {
             try requireUnlocked()
-            try appState.cliApproval.requireProject(project)
+            try appState.cliApproval.requireProject(project, summary: summary)
         }
         return try requireUnlocked()
     }

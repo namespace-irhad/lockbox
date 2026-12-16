@@ -66,7 +66,9 @@ fn open(candidate: &Path, user: u32) -> Candidate {
     };
     match file.metadata() {
         Ok(metadata) if !metadata.is_file() => Candidate::Missing,
-        Ok(metadata) if is_trusted(metadata.uid(), metadata.mode(), user) => {
+        Ok(metadata)
+            if is_trusted(metadata.uid(), metadata.mode(), user) && !has_acl_entries(&file) =>
+        {
             Candidate::Trusted(file)
         }
         _ => Candidate::Untrusted,
@@ -75,6 +77,35 @@ fn open(candidate: &Path, user: u32) -> Candidate {
 
 fn is_trusted(owner: u32, mode: u32, user: u32) -> bool {
     owner == user && mode & WRITABLE_BY_OTHERS == 0
+}
+
+#[cfg(target_os = "macos")]
+fn has_acl_entries(file: &File) -> bool {
+    use std::ffi::{c_int, c_void};
+    use std::os::fd::AsRawFd;
+
+    const ACL_TYPE_EXTENDED: c_int = 0x100;
+    const ACL_FIRST_ENTRY: c_int = 0;
+
+    extern "C" {
+        fn acl_get_fd_np(fd: c_int, kind: c_int) -> *mut c_void;
+        fn acl_get_entry(acl: *mut c_void, entry_id: c_int, entry: *mut *mut c_void) -> c_int;
+        fn acl_free(object: *mut c_void) -> c_int;
+    }
+
+    let acl = unsafe { acl_get_fd_np(file.as_raw_fd(), ACL_TYPE_EXTENDED) };
+    if acl.is_null() {
+        return std::io::Error::last_os_error().raw_os_error() != Some(libc::ENOENT);
+    }
+    let mut entry = std::ptr::null_mut();
+    let has_entry = unsafe { acl_get_entry(acl, ACL_FIRST_ENTRY, &mut entry) } == 0;
+    unsafe { acl_free(acl) };
+    has_entry
+}
+
+#[cfg(not(target_os = "macos"))]
+fn has_acl_entries(_file: &File) -> bool {
+    false
 }
 
 pub fn parse(text: &str) -> Result<Vec<Reference>, Vec<String>> {
@@ -274,6 +305,29 @@ PARAGRAPH = Stripe/key\u{2029}x
                 "{mode:o}"
             );
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_file_with_an_access_control_list_is_skipped_and_reported() {
+        let home = tempfile::tempdir().unwrap();
+        let file = home.path().join(FILE_NAME);
+        write(&file, 0o644);
+        let granted = std::process::Command::new("/bin/chmod")
+            .args(["+a", "everyone allow write"])
+            .arg(&file)
+            .status()
+            .unwrap();
+        assert!(granted.success());
+        assert_eq!(search(home.path(), home.path()), (None, vec![file.clone()]));
+
+        let removed = std::process::Command::new("/bin/chmod")
+            .arg("-N")
+            .arg(&file)
+            .status()
+            .unwrap();
+        assert!(removed.success());
+        assert_eq!(search(home.path(), home.path()), found(file));
     }
 
     #[test]

@@ -17,6 +17,7 @@ struct SecretFieldRow: View {
     let revealed: Bool
     let holdReveal: Bool
     let externalValueFocus: FocusState<Bool>.Binding?
+    let focusesNameOnAppear: Bool
     let canMoveUp: Bool
     let canMoveDown: Bool
     let actions: Actions
@@ -24,6 +25,7 @@ struct SecretFieldRow: View {
     @State private var showingGenerator = false
     @State private var strengthVisible = false
     @State private var reveals = 0
+    @FocusState private var nameFocused: Bool
     @FocusState private var valueFocused: Bool
     @FocusState private var moreFocused: Bool
     @SwiftUI.Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
@@ -57,6 +59,7 @@ struct SecretFieldRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 TextField("Name", text: $field.name)
                     .textFieldStyle(.plain)
+                    .focused($nameFocused)
                     .foregroundStyle(.secondary)
                     .padding(.top, 5)
                     .padding(.bottom, field.exportedNameIfDifferent == nil ? 5 : 1)
@@ -91,6 +94,10 @@ struct SecretFieldRow: View {
         }
         .frame(maxWidth: .infinity)
         .onHover { hovering = $0 }
+        .onAppear {
+            guard focusesNameOnAppear else { return }
+            DispatchQueue.main.async { nameFocused = true }
+        }
         .onChange(of: valueFocused) { _, focused in
             actions.focusChanged(focused)
         }
@@ -188,7 +195,7 @@ struct SecretFieldRow: View {
     }
 
     private func toggleReveal() {
-        if masked, !Motion.reduced {
+        if masked {
             reveals += 1
         }
         actions.toggleReveal()

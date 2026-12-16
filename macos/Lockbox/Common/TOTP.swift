@@ -19,6 +19,7 @@ enum TOTP {
 
     private static let uriPrefix = "otpauth://"
     private static let minimumSecretCharacters = 16
+    private static let copiesNextCodeBelowSeconds = 5
     private static let allowedDigits = 6...8
     private static let separators: Set<Character> = [" ", "-", "="]
 
@@ -55,6 +56,12 @@ enum TOTP {
             | UInt32(mac[offset + 3])
         let modulo = UInt32(pow(10, Double(config.digits)))
         return String(format: "%0\(config.digits)d", truncated % modulo)
+    }
+
+    static func codeToCopy(_ config: TOTPConfig, at date: Date = Date()) -> (code: String, isNext: Bool) {
+        let isNext = secondsRemaining(config, at: date) < copiesNextCodeBelowSeconds
+        let codeDate = isNext ? date.addingTimeInterval(Double(config.period)) : date
+        return (code(config, at: codeDate), isNext)
     }
 
     static func secondsRemaining(_ config: TOTPConfig, at date: Date = Date()) -> Int {

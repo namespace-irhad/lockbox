@@ -18,26 +18,38 @@ use terminal::{note, printable};
 
 const USAGE: &str = "\
 Usage:
-  lockbox list [--json]                 List secrets: title, type, folder, environment
-  lockbox fields <name> [--env <env>]   List a secret's field names and the env vars run sets
-  lockbox get <name> [--field <field>] [--env <env>] [--reveal]
+  lockbox list [--json]                 List secrets: title, type, folder, environment, space
+  lockbox fields <name> [--env <env>] [--space <space>]
+                                        List a secret's field names and the env vars run sets
+  lockbox get <name> [--field <field>] [--env <env>] [--space <space>] [--reveal]
                                         Print a secret value (pipe it, or pass --reveal)
-  lockbox totp <name> [--env <env>]     Print the current one-time code
-  lockbox run <name> [--env <env>] [--mask | --no-mask] -- <cmd> [args]
+  lockbox totp <name> [--env <env>] [--space <space>]
+                                        Print the current one-time code
+  lockbox run <name> [--env <env>] [--space <space>] [--mask | --no-mask] -- <cmd> [args]
                                         Run a command with the secret's fields as env vars
-  lockbox run [--env <env>] [--mask | --no-mask] -- <cmd> [args]
+  lockbox run [--env <env>] [--space <space>] [--mask | --no-mask] -- <cmd> [args]
                                         Run a command with the env vars from the .lockbox file
-  lockbox create <name> [--type <type>] [--folder <folder>] [--env <env>]
+  lockbox create <name> [--type <type>] [--space <space>] [--folder <folder>] [--env <env>]
                                         Create a secret; the value is read from stdin
-  lockbox set <name> <field> [--env <env>]
-                                        Set one field; the value is read from stdin
-  lockbox rm <name> [--env <env>]       Move a secret to the trash
+  lockbox set <name> <field> [--env <env>] [--space <space>]
+                                        Set one field; the value is read from stdin.
+                                        On an env-file, <field> is a KEY in its text,
+                                        matched exactly as written
+  lockbox rm <name> [--env <env>] [--space <space>]
+                                        Move a secret to the trash
   lockbox --help                        Print this text
   lockbox --version                     Print the version
 
-Types: api-key, token, ssh-key, env-file, secure-item. Environments: dev, staging, prod.
+Types: api-key, token, ssh-key, env-file, secure-item. Environments: none, dev, staging, prod.
+create makes a secret with no environment unless --env says otherwise.
 Secret values never pass through arguments, only stdin.
-When secrets in different environments share a name, --env picks one.
+When secrets in different environments or spaces share a name, --env or --space picks one.
+--env dev, staging or prod also finds secrets with no environment. An exact title beats a
+partial one, then that environment beats no environment. --env none looks only at
+secrets with no environment.
+
+Every command above also takes --reason <text>, up to 200 characters. When Lockbox asks
+you to unlock or to allow access, it shows the reason as given by the caller.
 
 A .lockbox file maps env var names to secrets, one per line. It holds names only:
   STRIPE_SECRET_KEY = Stripe/secret_key
@@ -72,27 +84,28 @@ const EXIT_USAGE: u8 = 2;
 const EXIT_UNAVAILABLE: u8 = 3;
 
 const LIST: Spec = Spec {
-    values: &[],
+    values: &["--reason"],
     switches: &["--json"],
     positionals: 0..=0,
 };
+const LIST_COLUMNS: &[&str] = &["title", "type", "folder", "environment", "space"];
 const NAMED: Spec = Spec {
-    values: &["--env"],
+    values: &["--env", "--space", "--reason"],
     switches: &[],
     positionals: 1..=1,
 };
 const GET: Spec = Spec {
-    values: &["--field", "--env"],
+    values: &["--field", "--env", "--space", "--reason"],
     switches: &["--reveal"],
     positionals: 1..=1,
 };
 const CREATE: Spec = Spec {
-    values: &["--type", "--folder", "--env"],
+    values: &["--type", "--space", "--folder", "--env", "--reason"],
     switches: &[],
     positionals: 1..=1,
 };
 const SET: Spec = Spec {
-    values: &["--env"],
+    values: &["--env", "--space", "--reason"],
     switches: &[],
     positionals: 2..=2,
 };
@@ -101,8 +114,13 @@ const PAYLOAD_KEYS: &[(&str, &str)] = &[
     ("--env", "environment"),
     ("--field", "field"),
     ("--type", "type"),
+    ("--space", "space"),
     ("--folder", "folder"),
+    ("--reason", "reason"),
 ];
+
+const REASON_LIMIT: usize = 200;
+const REASON_TOO_LONG: &str = "--reason is too long, the limit is 200 characters";
 
 #[derive(Debug)]
 enum CliError {
@@ -161,7 +179,7 @@ fn main() -> ExitCode {
     ExitCode::from(error.exit_code())
 }
 
-fn payload(command: &str, positionals: &[&str], parsed: &Parsed<'_>) -> Value {
+fn payload(command: &str, positionals: &[&str], parsed: &Parsed<'_>) -> Result<Value, CliError> {
     let mut payload = json!({"cmd": command});
     for (key, value) in positionals.iter().zip(&parsed.positionals) {
         payload[*key] = json!(value);
@@ -171,21 +189,32 @@ fn payload(command: &str, positionals: &[&str], parsed: &Parsed<'_>) -> Value {
             payload[*key] = json!(value);
         }
     }
-    payload
+    check_reason(parsed.value("--reason"))?;
+    Ok(payload)
+}
+
+fn check_reason(reason: Option<&str>) -> Result<(), CliError> {
+    match reason {
+        Some(reason) if reason.chars().count() > REASON_LIMIT => {
+            Err(CliError::Arguments(REASON_TOO_LONG.into()))
+        }
+        _ => Ok(()),
+    }
 }
 
 fn named(command: &str, args: &[String]) -> Result<Value, CliError> {
-    Ok(payload(command, &["query"], &flags::parse(args, &NAMED)?))
+    payload(command, &["query"], &flags::parse(args, &NAMED)?)
 }
 
 fn list(args: &[String]) -> Result<(), CliError> {
-    let as_json = flags::parse(args, &LIST)?.has("--json");
-    let response = request(&json!({"cmd": command::LIST}))?;
+    let parsed = flags::parse(args, &LIST)?;
+    let as_json = parsed.has("--json");
+    let response = request(&payload(command::LIST, &[], &parsed)?)?;
     let secrets = response["secrets"].as_array().ok_or(MALFORMED)?;
     if as_json {
         print_lines([format!("{:#}", response["secrets"])])
     } else {
-        print_rows(secrets, &["title", "type", "folder", "environment"])
+        print_rows(secrets, LIST_COLUMNS)
     }
 }
 
@@ -231,7 +260,7 @@ fn get(args: &[String]) -> Result<(), CliError> {
             "refusing to print a secret to the terminal. Pipe the output or pass --reveal".into(),
         );
     }
-    print_value(&payload(command::GET, &["query"], &parsed))
+    print_value(&payload(command::GET, &["query"], &parsed)?)
 }
 
 fn totp(args: &[String]) -> Result<(), CliError> {
@@ -244,11 +273,11 @@ fn print_value(payload: &Value) -> Result<(), CliError> {
 }
 
 fn create(args: &[String]) -> Result<(), CliError> {
-    let mut payload = payload(command::CREATE, &["title"], &flags::parse(args, &CREATE)?);
+    let mut payload = payload(command::CREATE, &["title"], &flags::parse(args, &CREATE)?)?;
     if !std::io::stdin().is_terminal() {
         payload["content"] = json!(piped_value(std::io::stdin(), CREATE_GOT_NOTHING)?);
     }
-    note(format!("created {}", changed_title(&request(&payload)?)));
+    note(format!("created {}", changed_title(&request(&payload)?)?));
     Ok(())
 }
 
@@ -257,23 +286,23 @@ fn set(args: &[String]) -> Result<(), CliError> {
         command::SET,
         &["query", "field"],
         &flags::parse(args, &SET)?,
-    );
+    )?;
     if std::io::stdin().is_terminal() {
         return Err(SET_NEEDS_A_VALUE.into());
     }
     payload["value"] = json!(piped_value(std::io::stdin(), SET_NEEDS_A_VALUE)?);
-    note(format!("updated {}", changed_title(&request(&payload)?)));
+    note(format!("updated {}", changed_title(&request(&payload)?)?));
     Ok(())
 }
 
 fn remove(args: &[String]) -> Result<(), CliError> {
     let response = request(&named(command::TRASH, args)?)?;
-    note(format!("moved {} to the trash", changed_title(&response)));
+    note(format!("moved {} to the trash", changed_title(&response)?));
     Ok(())
 }
 
-fn changed_title(response: &Value) -> String {
-    printable(response["value"].as_str().unwrap_or_default())
+fn changed_title(response: &Value) -> Result<String, CliError> {
+    Ok(printable(response["value"].as_str().ok_or(MALFORMED)?))
 }
 
 fn piped_value(mut source: impl Read, when_empty: &str) -> Result<String, CliError> {
@@ -281,7 +310,7 @@ fn piped_value(mut source: impl Read, when_empty: &str) -> Result<String, CliErr
     source
         .read_to_string(&mut input)
         .map_err(|error| error.to_string())?;
-    let value = input.trim_end_matches('\n');
+    let value = input.trim_end_matches(['\r', '\n']);
     if value.is_empty() {
         return Err(when_empty.into());
     }
@@ -291,9 +320,11 @@ fn piped_value(mut source: impl Read, when_empty: &str) -> Result<String, CliErr
 #[cfg(test)]
 mod tests {
     use super::{
-        flags, named, payload, piped_value, tab_separated, write_lines, CliError, CREATE, GET,
-        LIST, SET, SET_NEEDS_A_VALUE, USAGE,
+        changed_title, flags, named, payload, piped_value, tab_separated, write_lines, CliError,
+        CREATE, GET, LIST, LIST_COLUMNS, MALFORMED, NAMED, REASON_LIMIT, REASON_TOO_LONG, SET,
+        SET_NEEDS_A_VALUE, USAGE,
     };
+    use crate::flags::{EXTRA_ARGUMENT, UNKNOWN_OPTION};
     use crate::test_support::words;
     use serde_json::json;
     use std::io::{self, ErrorKind, Write};
@@ -316,7 +347,7 @@ mod tests {
 
     #[test]
     fn an_empty_value_on_stdin_is_refused() {
-        for input in ["", "\n", "\n\n"] {
+        for input in ["", "\n", "\n\n", "\r\n", "\r\n\r\n"] {
             assert!(matches!(
                 piped_value(input.as_bytes(), SET_NEEDS_A_VALUE),
                 Err(CliError::Message(message)) if message == SET_NEEDS_A_VALUE
@@ -326,6 +357,22 @@ mod tests {
             piped_value(" a\nb\n\n".as_bytes(), SET_NEEDS_A_VALUE).unwrap(),
             " a\nb"
         );
+        assert_eq!(
+            piped_value("sk_live_1\r\n".as_bytes(), SET_NEEDS_A_VALUE).unwrap(),
+            "sk_live_1"
+        );
+    }
+
+    #[test]
+    fn a_reply_without_a_title_is_malformed() {
+        assert_eq!(
+            changed_title(&json!({"value": "Stripe"})).unwrap(),
+            "Stripe"
+        );
+        assert!(matches!(
+            changed_title(&json!({})),
+            Err(CliError::Message(message)) if message == MALFORMED
+        ));
     }
 
     #[test]
@@ -357,24 +404,34 @@ mod tests {
 
     #[test]
     fn get_takes_a_name_and_optional_flags() {
-        let args = words("--reveal stripe --field key --env prod");
+        let args = words("--reveal stripe --field key --env prod --space Work");
         let parsed = flags::parse(&args, &GET).unwrap();
         assert_eq!(
-            payload("get", &["query"], &parsed),
-            json!({"cmd": "get", "query": "stripe", "field": "key", "environment": "prod"})
+            payload("get", &["query"], &parsed).unwrap(),
+            json!({
+                "cmd": "get",
+                "query": "stripe",
+                "field": "key",
+                "environment": "prod",
+                "space": "Work",
+            })
         );
         assert!(parsed.has("--reveal"));
     }
 
     #[test]
-    fn named_commands_take_a_name_and_an_environment() {
+    fn named_commands_take_a_name_an_environment_and_a_space() {
         assert_eq!(
             named("totp", &words("stripe")).unwrap(),
             json!({"cmd": "totp", "query": "stripe"})
         );
         assert_eq!(
-            named("trash", &words("--env prod stripe")).unwrap(),
-            json!({"cmd": "trash", "query": "stripe", "environment": "prod"})
+            named("trash", &words("--env prod stripe --space Personal")).unwrap(),
+            json!({"cmd": "trash", "query": "stripe", "environment": "prod", "space": "Personal"})
+        );
+        assert_eq!(
+            named("fields", &words("gmail --env none")).unwrap(),
+            json!({"cmd": "fields", "query": "gmail", "environment": "none"})
         );
     }
 
@@ -382,10 +439,11 @@ mod tests {
     fn named_commands_reject_missing_extra_and_unknown_arguments() {
         assert!(matches!(named("totp", &words("")), Err(CliError::Usage)));
         for (input, expected) in [
-            ("a b", "unexpected argument: b"),
+            ("a b", EXTRA_ARGUMENT),
             ("a --env", "--env needs a value"),
-            ("--help", "unknown option: --help"),
-            ("a --reveal", "unknown option: --reveal"),
+            ("a --space", "--space needs a value"),
+            ("--help", UNKNOWN_OPTION),
+            ("a --reveal", UNKNOWN_OPTION),
         ] {
             assert!(matches!(
                 named("totp", &words(input)),
@@ -396,14 +454,21 @@ mod tests {
 
     #[test]
     fn set_takes_a_name_and_a_field() {
-        let args = words("stripe key --env dev");
+        let args = words("stripe key --env dev --space Work");
         assert_eq!(
             payload(
                 "set",
                 &["query", "field"],
                 &flags::parse(&args, &SET).unwrap()
-            ),
-            json!({"cmd": "set", "query": "stripe", "field": "key", "environment": "dev"})
+            )
+            .unwrap(),
+            json!({
+                "cmd": "set",
+                "query": "stripe",
+                "field": "key",
+                "environment": "dev",
+                "space": "Work",
+            })
         );
         assert!(matches!(
             flags::parse(&words("a --env dev"), &SET),
@@ -415,17 +480,18 @@ mod tests {
     fn create_sends_only_the_flags_that_were_given() {
         let args = words("stripe");
         assert_eq!(
-            payload("create", &["title"], &flags::parse(&args, &CREATE).unwrap()),
+            payload("create", &["title"], &flags::parse(&args, &CREATE).unwrap()).unwrap(),
             json!({"cmd": "create", "title": "stripe"})
         );
-        let args = words("--type api-key stripe --folder Work --env prod");
+        let args = words("--type api-key stripe --space Work --folder Payments --env prod");
         assert_eq!(
-            payload("create", &["title"], &flags::parse(&args, &CREATE).unwrap()),
+            payload("create", &["title"], &flags::parse(&args, &CREATE).unwrap()).unwrap(),
             json!({
                 "cmd": "create",
                 "title": "stripe",
                 "type": "api-key",
-                "folder": "Work",
+                "space": "Work",
+                "folder": "Payments",
                 "environment": "prod",
             })
         );
@@ -436,23 +502,65 @@ mod tests {
     }
 
     #[test]
+    fn every_command_that_asks_the_app_can_give_a_reason() {
+        let reason = || vec!["--reason".to_string(), "deploy the API".to_string()];
+        for (command, spec, positionals) in [
+            ("list", &LIST, vec![]),
+            ("get", &GET, vec!["stripe"]),
+            ("fields", &NAMED, vec!["stripe"]),
+            ("create", &CREATE, vec!["stripe"]),
+            ("set", &SET, vec!["stripe", "key"]),
+        ] {
+            let mut args = reason();
+            args.extend(positionals.iter().map(|word| word.to_string()));
+            let parsed = flags::parse(&args, spec).unwrap();
+            let sent = payload(command, &["query", "field"], &parsed).unwrap();
+            assert_eq!(sent["reason"], "deploy the API", "{command}");
+        }
+    }
+
+    #[test]
+    fn a_reason_over_the_limit_is_refused_before_anything_is_sent() {
+        let within = "é".repeat(REASON_LIMIT);
+        let args = vec!["stripe".to_string(), "--reason".to_string(), within];
+        assert!(payload("get", &["query"], &flags::parse(&args, &GET).unwrap()).is_ok());
+        let over = "é".repeat(REASON_LIMIT + 1);
+        let args = vec!["stripe".to_string(), "--reason".to_string(), over];
+        assert!(matches!(
+            named("totp", &args),
+            Err(CliError::Arguments(message)) if message == REASON_TOO_LONG
+        ));
+        assert!(matches!(
+            named("totp", &words("stripe --reason")),
+            Err(CliError::Arguments(message)) if message == "--reason needs a value"
+        ));
+    }
+
+    #[test]
     fn list_takes_only_the_json_flag() {
         assert!(!flags::parse(&words(""), &LIST).unwrap().has("--json"));
         assert!(flags::parse(&words("--json"), &LIST).unwrap().has("--json"));
-        for (input, extra) in [("stripe", "stripe"), ("--json more", "more")] {
+        for input in ["stripe", "--json more"] {
             assert!(matches!(
                 flags::parse(&words(input), &LIST),
-                Err(CliError::Arguments(message)) if message == format!("unexpected argument: {extra}")
+                Err(CliError::Arguments(message)) if message == EXTRA_ARGUMENT
             ));
         }
     }
 
     #[test]
-    fn rows_are_tab_separated_and_never_carry_other_keys() {
-        let row = json!({"title": "Stripe", "type": "api-key", "folder": "Work", "value": "x"});
+    fn list_rows_keep_the_documented_column_order_and_never_carry_other_keys() {
+        let row = json!({
+            "title": "Stripe",
+            "type": "api-key",
+            "space": "Work",
+            "folder": "Payments",
+            "environment": "prod",
+            "value": "x",
+        });
         assert_eq!(
-            tab_separated(&row, &["title", "type", "folder", "environment"]),
-            "Stripe\tapi-key\tWork\t"
+            tab_separated(&row, LIST_COLUMNS),
+            "Stripe\tapi-key\tPayments\tprod\tWork"
         );
     }
 

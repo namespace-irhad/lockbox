@@ -6,25 +6,23 @@ final class WorkspaceSplitController: NSSplitViewController {
         super.init(nibName: nil, bundle: nil)
 
         let sidebar = NSSplitViewItem(
-            sidebarWithViewController: NSHostingController(
-                rootView: SidebarView(appState: appState, library: appState.library)
-            )
+            sidebarWithViewController: Self.hosting(SidebarView(appState: appState, library: appState.library))
         )
         sidebar.minimumThickness = 184
         sidebar.maximumThickness = 240
         sidebar.holdingPriority = .defaultHigh
 
         let list = NSSplitViewItem(
-            contentListWithViewController: NSHostingController(
-                rootView: SecretListView(appState: appState, library: appState.library)
+            contentListWithViewController: Self.hosting(
+                SecretListView(appState: appState, library: appState.library, editor: appState.editor)
             )
         )
         list.minimumThickness = 220
         list.maximumThickness = 360
 
         let editor = NSSplitViewItem(
-            viewController: NSHostingController(
-                rootView: SecretEditorView(
+            viewController: Self.hosting(
+                SecretEditorView(
                     appState: appState,
                     editor: appState.editor,
                     library: appState.library,
@@ -39,6 +37,12 @@ final class WorkspaceSplitController: NSSplitViewController {
         addSplitViewItem(editor)
         splitView.dividerStyle = .thin
         splitView.isVertical = true
+    }
+
+    private static func hosting<Content: View>(_ view: Content) -> NSHostingController<Content> {
+        let controller = NSHostingController(rootView: view)
+        controller.sizingOptions = []
+        return controller
     }
 
     @available(*, unavailable)

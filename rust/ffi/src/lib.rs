@@ -6,6 +6,7 @@ use lockbox_core::{
 };
 use parking_lot::Mutex;
 use std::fmt;
+use std::path::Path;
 use std::sync::Arc;
 use zeroize::Zeroizing;
 
@@ -23,6 +24,7 @@ pub enum Environment {
     Development,
     Staging,
     Production,
+    None,
 }
 
 #[uniffi::remote(Record)]
@@ -36,6 +38,7 @@ pub struct SecretField {
 pub struct SecretDraft {
     pub id: Option<String>,
     pub title: String,
+    pub space: String,
     pub folder: String,
     pub environment: Environment,
     pub secret_type: SecretType,
@@ -49,11 +52,11 @@ pub struct SecretDraft {
 pub struct SecretSummary {
     pub id: String,
     pub title: String,
+    pub space: String,
     pub folder: String,
     pub environment: Environment,
     pub secret_type: SecretType,
     pub expires_at: Option<String>,
-    pub created_at: String,
     pub updated_at: String,
     pub deleted_at: Option<String>,
     pub archived_at: Option<String>,
@@ -64,6 +67,7 @@ pub struct SecretSummary {
 pub struct Secret {
     pub id: String,
     pub title: String,
+    pub space: String,
     pub folder: String,
     pub environment: Environment,
     pub secret_type: SecretType,
@@ -81,6 +85,7 @@ pub struct Secret {
 pub struct SecretVersion {
     pub version: u32,
     pub title: String,
+    pub space: String,
     pub folder: String,
     pub environment: Environment,
     pub secret_type: SecretType,
@@ -107,6 +112,8 @@ pub struct VaultLimits {
     pub generated_password_min_length: u32,
     pub generated_password_max_length: u32,
     pub default_folder: String,
+    pub default_space: String,
+    pub default_spaces: Vec<String>,
 }
 
 #[derive(Debug, uniffi::Error)]
@@ -120,6 +127,7 @@ pub enum VaultError {
     RecoveryNotConfigured,
     DeviceKeyNotConfigured,
     SecretNotFound,
+    Conflict,
     WeakPassword,
     InvalidInput { reason: String },
     InvalidState { reason: String },
@@ -149,6 +157,7 @@ impl From<CoreError> for VaultError {
             CoreError::RecoveryNotConfigured => Self::RecoveryNotConfigured,
             CoreError::DeviceKeyNotConfigured => Self::DeviceKeyNotConfigured,
             CoreError::SecretNotFound => Self::SecretNotFound,
+            CoreError::Conflict => Self::Conflict,
             CoreError::WeakPassword => Self::WeakPassword,
             CoreError::InvalidInput(reason) => Self::InvalidInput {
                 reason: reason.to_string(),
@@ -176,6 +185,8 @@ pub fn vault_limits() -> VaultLimits {
         generated_password_min_length: lockbox_crypto::GENERATED_PASSWORD_MIN_LEN,
         generated_password_max_length: lockbox_crypto::GENERATED_PASSWORD_MAX_LEN,
         default_folder: lockbox_core::DEFAULT_FOLDER.to_string(),
+        default_space: lockbox_core::DEFAULT_SPACE.to_string(),
+        default_spaces: lockbox_core::DEFAULT_SPACES.map(String::from).to_vec(),
     }
 }
 
@@ -213,6 +224,21 @@ impl Vault {
         }))
     }
 
+    #[uniffi::constructor]
+    pub fn restore(
+        path: String,
+        backup: String,
+        set_aside: String,
+    ) -> Result<Arc<Self>, VaultError> {
+        Ok(Arc::new(Self {
+            service: Mutex::new(VaultService::restore(
+                Path::new(&path),
+                Path::new(&backup),
+                Path::new(&set_aside),
+            )?),
+        }))
+    }
+
     pub fn status(&self) -> Result<VaultStatus, VaultError> {
         Ok(self.service.lock().status()?)
     }
@@ -243,6 +269,11 @@ impl Vault {
 
     pub fn generate_recovery_code(&self) -> Result<String, VaultError> {
         Ok(self.service.lock().generate_recovery_code()?)
+    }
+
+    pub fn replace_recovery_code(&self, password: String) -> Result<String, VaultError> {
+        let password = Zeroizing::new(password);
+        Ok(self.service.lock().replace_recovery_code(&password)?)
     }
 
     pub fn enroll_device_key(&self, device_key: Vec<u8>) -> Result<(), VaultError> {
@@ -293,8 +324,38 @@ impl Vault {
         Ok(self.service.lock().save_secret(draft)?)
     }
 
+    pub fn save_secret_if_unchanged(
+        &self,
+        draft: SecretDraft,
+        expected_updated_at: String,
+    ) -> Result<Secret, VaultError> {
+        Ok(self
+            .service
+            .lock()
+            .save_secret_if_unchanged(draft, &expected_updated_at)?)
+    }
+
+    pub fn ui_state(&self) -> Result<String, VaultError> {
+        Ok(self.service.lock().ui_state()?)
+    }
+
+    pub fn set_ui_state(&self, state: String) -> Result<(), VaultError> {
+        Ok(self.service.lock().set_ui_state(&state)?)
+    }
+
     pub fn trash_secret(&self, id: String) -> Result<(), VaultError> {
         Ok(self.service.lock().trash_secret(&id)?)
+    }
+
+    pub fn trash_secret_if_unchanged(
+        &self,
+        id: String,
+        expected_updated_at: String,
+    ) -> Result<(), VaultError> {
+        Ok(self
+            .service
+            .lock()
+            .trash_secret_if_unchanged(&id, &expected_updated_at)?)
     }
 
     pub fn restore_secret(&self, id: String) -> Result<(), VaultError> {
@@ -305,8 +366,40 @@ impl Vault {
         Ok(self.service.lock().purge_secret(&id)?)
     }
 
+    pub fn purge_trashed(&self, ids: Vec<String>) -> Result<(), VaultError> {
+        Ok(self.service.lock().purge_trashed(&ids)?)
+    }
+
     pub fn empty_trash(&self) -> Result<(), VaultError> {
         Ok(self.service.lock().empty_trash()?)
+    }
+
+    pub fn move_secrets(
+        &self,
+        ids: Vec<String>,
+        space: Option<String>,
+        folder: Option<String>,
+    ) -> Result<(), VaultError> {
+        Ok(self
+            .service
+            .lock()
+            .move_secrets(&ids, space.as_deref(), folder.as_deref())?)
+    }
+
+    pub fn rename_space(&self, old: String, new: String) -> Result<(), VaultError> {
+        Ok(self.service.lock().rename_space(&old, &new)?)
+    }
+
+    pub fn rename_folder(
+        &self,
+        space: Option<String>,
+        old: String,
+        new: String,
+    ) -> Result<(), VaultError> {
+        Ok(self
+            .service
+            .lock()
+            .rename_folder(space.as_deref(), &old, &new)?)
     }
 
     pub fn archive_secret(&self, id: String) -> Result<(), VaultError> {
@@ -343,6 +436,7 @@ mod tests {
             (CoreError::RecoveryNotConfigured, "RecoveryNotConfigured"),
             (CoreError::DeviceKeyNotConfigured, "DeviceKeyNotConfigured"),
             (CoreError::SecretNotFound, "SecretNotFound"),
+            (CoreError::Conflict, "Conflict"),
             (CoreError::WeakPassword, "WeakPassword"),
             (
                 CoreError::InvalidInput("why"),
@@ -390,5 +484,7 @@ mod tests {
             lockbox_crypto::GENERATED_PASSWORD_MAX_LEN
         );
         assert_eq!(limits.default_folder, lockbox_core::DEFAULT_FOLDER);
+        assert_eq!(limits.default_space, lockbox_core::DEFAULT_SPACE);
+        assert_eq!(limits.default_spaces, ["Personal", "Work"]);
     }
 }

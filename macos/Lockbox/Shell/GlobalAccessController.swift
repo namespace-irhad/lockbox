@@ -63,6 +63,7 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
     private var hotKey: GlobalHotKey?
     private var panel: KeyablePanel?
     private var unlockDismissed: (() -> Void)?
+    private var unlockRequests: CLIPendingRequests?
     private var unlockPasswordIsBeingTyped = false
     private var opensPaletteOnUnlock = false
     private var stageObserver: AnyCancellable?
@@ -83,20 +84,10 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
         }
     }
 
-    func presentUnlock(for requester: String? = nil, onDismiss: @escaping () -> Void = {}) {
+    func presentUnlock(for requests: CLIPendingRequests? = nil, onDismiss: @escaping () -> Void = {}) {
         let security: SecurityStore = appState.security
         guard security.stage == .locked else { return }
-        guard security.canUnlockWithBiometrics, !appState.isBusy else {
-            showUnlockPanel(for: requester, onDismiss: onDismiss)
-            return
-        }
-        security.unlockWithBiometrics(for: requester) { [weak self] error in
-            if BiometricUnlock.isCancellation(error) {
-                onDismiss()
-            } else {
-                self?.showUnlockPanel(for: requester, onDismiss: onDismiss)
-            }
-        }
+        showUnlockPanel(for: requests, onDismiss: onDismiss)
     }
 
     func cancelUnlock() {
@@ -108,21 +99,23 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
         }
     }
 
-    private func showUnlockPanel(for requester: String?, onDismiss: @escaping () -> Void) {
+    private func showUnlockPanel(for requests: CLIPendingRequests?, onDismiss: @escaping () -> Void) {
         close()
         appState.errorMessage = nil
         present(QuickUnlockView(
             appState: appState,
             security: appState.security,
-            requester: requester,
+            requests: requests,
             onPasswordChange: { [weak self] in self?.unlockPasswordIsBeingTyped = !$0.isEmpty },
             onDismiss: { [weak self] in self?.close() }
         ))
         unlockDismissed = onDismiss
+        unlockRequests = requests
     }
 
     private func follow(_ stage: VaultStage) {
         guard stage == .unlocked else {
+            KeyablePanel.hideFadingPanels()
             if unlockDismissed == nil {
                 close()
             }
@@ -206,6 +199,7 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
             }
         }
         panel = nil
+        unlockRequests = nil
         unlockPasswordIsBeingTyped = false
         let dismissed = unlockDismissed
         unlockDismissed = nil
@@ -221,7 +215,7 @@ final class GlobalAccessController: NSObject, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        if appState.security.stage == .locked, appState.isBusy {
+        if appState.security.stage == .locked, appState.isBusy || unlockRequests != nil {
             return
         }
         close()

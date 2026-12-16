@@ -76,9 +76,7 @@ final class SettingsWindowController {
             appState.errorMessage = nil
             appState.security.activeSheet = .changePassword
         case .regenerateRecovery:
-            if !appState.security.hasRecovery || MacAlerts.confirmRegenerateRecovery() {
-                appState.security.generateRecoveryCode()
-            }
+            appState.security.setUpRecoveryKey()
         }
     }
 }

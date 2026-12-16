@@ -13,6 +13,7 @@ struct EditorDetailRows: View {
     @State private var showingExpiryPicker = false
     @State private var pickedExpiry = Date()
     @State private var addingURL = false
+    @FocusState private var urlFocused: Bool
 
     var body: some View {
         HStack(spacing: 12) {
@@ -24,6 +25,7 @@ struct EditorDetailRows: View {
                     withAnimation(Motion.fade) {
                         addingURL = true
                     }
+                    DispatchQueue.main.async { urlFocused = true }
                 } label: {
                     Label("Add URL", systemImage: "link")
                 }
@@ -50,12 +52,13 @@ struct EditorDetailRows: View {
             AdornedField {
                 TextField("URL", text: $editor.draft.url, prompt: Text(verbatim: "https://…"))
                     .font(.system(.body, design: .monospaced))
+                    .focused($urlFocused)
             } trailing: {
                 if let target = openableURL {
                     FieldIconButton(systemName: "arrow.up.right.square", help: "Open URL") {
                         NSWorkspace.shared.open(target)
                     }
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(.pop)
                 }
             }
             .animation(Motion.pop, value: openableURL != nil)

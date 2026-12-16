@@ -1,9 +1,16 @@
 import Foundation
 
 struct Draft: Equatable {
+    struct Placement: Equatable {
+        let space: String
+        let folder: String
+        let secretType: SecretType
+    }
+
     var title = ""
+    var space = VaultLimits.defaultSpace
     var folder = VaultLimits.defaultFolder
-    var environment: Environment = .development
+    var environment: Environment = .none
     var secretType: SecretType = .secureItem
     var fields: [EditorField] = []
     var notes = ""
@@ -13,6 +20,7 @@ struct Draft: Equatable {
     static func from(_ secret: Secret, reusingFieldIds ids: [UUID] = []) -> Draft {
         Draft(
             title: secret.title,
+            space: secret.space,
             folder: secret.folder,
             environment: secret.environment,
             secretType: secret.secretType,
@@ -25,10 +33,14 @@ struct Draft: Equatable {
         )
     }
 
-    static func new(type: SecretType, title: String?, folder: String) -> Draft {
+    static func new(type: SecretType, title: String?, space: String, folder: String) -> Draft {
         let title = title ?? type.defaultTitle
         let starter = EditorField(name: type.starterFieldName(title: title), value: "", hidden: true)
-        return Draft(title: title, folder: folder, secretType: type, fields: [starter])
+        return Draft(title: title, space: space, folder: folder, secretType: type, fields: [starter])
+    }
+
+    var placement: Placement {
+        Placement(space: space, folder: folder, secretType: secretType)
     }
 
     mutating func changeType(to type: SecretType, renamingStarterField: Bool = false) {
@@ -64,9 +76,20 @@ struct Draft: Equatable {
         fields.swapAt(index, index + offset)
     }
 
+    mutating func moveField(id: UUID, beside target: UUID, after: Bool) {
+        guard id != target, let index = fields.firstIndex(where: { $0.id == id }) else { return }
+        let field = fields.remove(at: index)
+        guard let anchor = fields.firstIndex(where: { $0.id == target }) else {
+            fields.insert(field, at: index)
+            return
+        }
+        fields.insert(field, at: after ? anchor + 1 : anchor)
+    }
+
     func isDirty(against secret: Secret?) -> Bool {
         guard let secret else { return false }
         return title != secret.title
+            || space != secret.space
             || folder != secret.folder
             || environment != secret.environment
             || secretType != secret.secretType
@@ -80,6 +103,7 @@ struct Draft: Equatable {
         SecretDraft(
             id: id,
             title: title,
+            space: space,
             folder: folder,
             environment: environment,
             secretType: secretType,
@@ -134,12 +158,11 @@ struct Draft: Equatable {
         } else if isOnlyValueUnchanged {
             return
         } else if let pasted = EnvFormat.parseStrict(text) {
-            fields = Self.merging(pasted, into: fields, keepingUnmatched: false)
+            fields = Self.merging(pasted, into: fields)
         } else if fields.count == 1 {
             fields[0].value = text
         } else {
-            let hidden = fields.first?.hidden ?? true
-            fields = [EditorField(name: SecretType.secureItem.starterFieldName, value: text, hidden: hidden)]
+            fields.append(EditorField(name: SecretType.secureItem.starterFieldName, value: text, hidden: true))
         }
     }
 
@@ -148,15 +171,11 @@ struct Draft: Equatable {
         guard !secretType.usesTextEditor, isMultiLine, let pasted = EnvFormat.parseStrict(text) else {
             return false
         }
-        fields = Self.merging(pasted, into: fields, keepingUnmatched: true)
+        fields = Self.merging(pasted, into: fields)
         return true
     }
 
-    private static func merging(
-        _ pasted: [EditorField],
-        into existing: [EditorField],
-        keepingUnmatched: Bool
-    ) -> [EditorField] {
+    private static func merging(_ pasted: [EditorField], into existing: [EditorField]) -> [EditorField] {
         var unmatched = existing.filter { !$0.trimmedName.isEmpty }
         var matched = [EditorField?](repeating: nil, count: pasted.count)
         if unmatched.map(\.exportedName) == pasted.map(\.name) {
@@ -176,8 +195,7 @@ struct Draft: Equatable {
             return field
         }
         let unnamedWithValue = existing.filter { $0.trimmedName.isEmpty && !$0.value.isEmpty }
-        let keptUnmatched = keepingUnmatched ? unmatched.filter { !$0.value.isEmpty } : []
-        return merged + keptUnmatched + unnamedWithValue
+        return merged + unmatched.filter { !$0.value.isEmpty } + unnamedWithValue
     }
 }
 
@@ -212,12 +230,14 @@ extension Secret {
     func makeDraft(
         id: String?,
         title: String? = nil,
+        space: String? = nil,
         folder: String? = nil,
         fields: [SecretField]? = nil
     ) -> SecretDraft {
         SecretDraft(
             id: id,
             title: title ?? self.title,
+            space: space ?? self.space,
             folder: folder ?? self.folder,
             environment: environment,
             secretType: secretType,

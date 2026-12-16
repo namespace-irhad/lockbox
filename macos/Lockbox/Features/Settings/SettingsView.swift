@@ -126,16 +126,7 @@ struct SecuritySettingsView: View {
     @State private var clipboardClearSeconds = ClipboardService.clearSeconds
 
     private var touchID: Binding<Bool> {
-        Binding(
-            get: { security.canUnlockWithBiometrics },
-            set: { enabled in
-                if enabled {
-                    security.enrollBiometrics()
-                } else {
-                    security.disableBiometrics()
-                }
-            }
-        )
+        Binding(get: { security.canUnlockWithBiometrics }, set: security.setBiometricsEnabled)
     }
 
     var body: some View {
@@ -166,12 +157,15 @@ struct SecuritySettingsView: View {
                     if BiometricUnlock.isAvailable {
                         Toggle("Unlock with Touch ID", isOn: touchID)
                     }
-                    Button("Change Master Password…") {
-                        onAction(.changePassword)
+                    Group {
+                        Button("Change Master Password…") {
+                            onAction(.changePassword)
+                        }
+                        Button(security.hasRecovery ? String(localized: "Regenerate Recovery Key…") : String(localized: "Generate Recovery Key…")) {
+                            onAction(.regenerateRecovery)
+                        }
                     }
-                    Button(security.hasRecovery ? String(localized: "Regenerate Recovery Key…") : String(localized: "Generate Recovery Key…")) {
-                        onAction(.regenerateRecovery)
-                    }
+                    .disabled(security.onboarding != nil)
                 }
                 Section("Command Line") {
                     CLIAccessSettings(access: cliAccess)
@@ -226,10 +220,6 @@ private struct CommandLineToolInstall: View {
     @State private var installedNow = false
     @State private var failure: String?
 
-    private var linkFolder: String {
-        tool.link.deletingLastPathComponent().path
-    }
-
     private var caption: LocalizedStringKey {
         if installedNow {
             return "Installed. Try: lockbox run -- npm run dev"
@@ -237,7 +227,7 @@ private struct CommandLineToolInstall: View {
         if isInstalled {
             return "lockbox is linked at \(tool.link.path)."
         }
-        return "Links lockbox into \(linkFolder). macOS asks for an administrator password if that folder needs one."
+        return "Links lockbox into \(tool.linkFolder). macOS asks for an administrator password if that folder needs one."
     }
 
     var body: some View {
@@ -262,13 +252,7 @@ private struct CommandLineToolInstall: View {
     }
 
     private func install() {
-        do {
-            try tool.install()
-            failure = nil
-        } catch {
-            let reason = (error as? LocalizedError)?.errorDescription ?? ""
-            failure = String(localized: "Could not link lockbox into \(linkFolder). \(reason)")
-        }
+        failure = tool.installReportingFailure()
         isInstalled = tool.isInstalled
         installedNow = isInstalled
     }

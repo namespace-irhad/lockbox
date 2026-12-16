@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import LocalAuthentication
+import SwiftUI
 
 enum VaultStage {
     case setup
@@ -11,11 +12,17 @@ enum VaultStage {
 @MainActor
 final class SecurityStore: ObservableObject {
     @Published var stage: VaultStage = .setup {
-        didSet { stageChanged.send(stage) }
+        didSet {
+            if stage != .unlocked {
+                onboarding = nil
+            }
+            stageChanged.send(stage)
+        }
     }
     @Published var activeSheet: SecuritySheet? {
         didSet { enforcePasswordReset() }
     }
+    @Published var onboarding: OnboardingFlow?
     @Published private(set) var hasRecovery = false
     @Published private(set) var hasDeviceKey = false
 
@@ -33,6 +40,10 @@ final class SecurityStore: ObservableObject {
 
     var canUnlockWithBiometrics: Bool {
         hasDeviceKey && BiometricUnlock.isEnrolled
+    }
+
+    var showsLibrary: Bool {
+        stage == .unlocked && onboarding == nil
     }
 
     func refreshStage() throws {
@@ -59,16 +70,31 @@ final class SecurityStore: ObservableObject {
         }
         appState.session.performAsync { vault in
             try vault.create(password: password)
-            return try LibrarySnapshot(vault)
-        } onSuccess: { [weak self] snapshot in
+            return (try LibrarySnapshot(vault), try? vault.generateRecoveryCode())
+        } onSuccess: { [weak self] snapshot, recoveryKey in
             guard let self else { return }
             appState.library.apply(snapshot)
+            refreshWrapFlags()
+            markRecoveryKeyMissing()
+            var flow = OnboardingFlow(offersTouchID: BiometricUnlock.isAvailable)
+            flow.vaultCreated(recoveryKey: recoveryKey)
+            onboarding = flow
             stage = .unlocked
             appState.library.selectFirstIfNeeded()
-            offerBiometricsAtSetup()
-            guard stage == .unlocked else { return }
-            generateRecoveryCode()
         }
+    }
+
+    func continueOnboarding() {
+        guard var flow = onboarding, flow.canContinue else { return }
+        guard flow.step != .done else {
+            onboarding = nil
+            return
+        }
+        if flow.step == .recoveryKey {
+            confirmRecoveryKeyStored()
+        }
+        flow.advance()
+        onboarding = flow
     }
 
     func unlock(password: String) {
@@ -88,11 +114,11 @@ final class SecurityStore: ObservableObject {
     }
 
     func unlockWithBiometrics(
-        for requester: String? = nil,
+        for request: String? = nil,
         onFailure: @escaping @MainActor (Error) -> Void = { _ in }
     ) {
         guard stage == .locked, !appState.isBusy, canUnlockWithBiometrics else { return }
-        let reason = requester.map { String(localized: "unlock your vault for the command-line tool “\($0)”") }
+        let reason = request.map { String(localized: "unlock your vault because \($0)") }
             ?? String(localized: "unlock your Lockbox vault")
         let prompt = LAContext()
         biometricPrompt = prompt
@@ -115,20 +141,32 @@ final class SecurityStore: ObservableObject {
     }
 
     func changePassword(current: String, new: String) {
+        guard onboarding == nil else { return }
         rotateCredentials { vault in
             try vault.changePassword(current: current, new: new)
+            return nil
         }
     }
 
     func resetPassword(_ new: String) {
         rotateCredentials { vault in
             try vault.resetPassword(new: new)
+            return nil
         }
     }
 
-    func generateRecoveryCode() {
-        appState.session.perform {
-            showRecoveryKey(try appState.session.require().generateRecoveryCode())
+    func setUpRecoveryKey() {
+        guard onboarding == nil else { return }
+        refreshWrapFlags()
+        guard hasRecovery else {
+            appState.session.perform {
+                showRecoveryKey(try appState.session.require().generateRecoveryCode())
+            }
+            return
+        }
+        guard let password = MacAlerts.promptReplaceRecovery() else { return }
+        rotateCredentials { vault in
+            try vault.replaceRecoveryCode(password: password)
         }
     }
 
@@ -152,6 +190,14 @@ final class SecurityStore: ObservableObject {
         hasDeviceKey = false
     }
 
+    func setBiometricsEnabled(_ enabled: Bool) {
+        if enabled {
+            enrollBiometrics()
+        } else {
+            disableBiometrics()
+        }
+    }
+
     private func refreshWrapFlags() {
         guard let status = try? appState.session.vault?.status() else { return }
         hasRecovery = status.hasRecovery
@@ -170,10 +216,12 @@ final class SecurityStore: ObservableObject {
         }
     }
 
-    private func rotateCredentials(_ rotate: @escaping @Sendable (Vault) throws -> Void) {
+    private func rotateCredentials(_ rotate: @escaping @Sendable (Vault) throws -> String?) {
         let reenrollBiometrics = canUnlockWithBiometrics
         appState.session.performAsync { vault in
-            try rotate(vault)
+            if let recoveryCode = try rotate(vault) {
+                return Result<String, Error>.success(recoveryCode)
+            }
             return Result { try vault.generateRecoveryCode() }
         } onSuccess: { [weak self] newRecoveryKey in
             guard let self else { return }
@@ -186,7 +234,7 @@ final class SecurityStore: ObservableObject {
                 hasDeviceKey = false
             }
             guard stage == .unlocked, case .success(let code) = newRecoveryKey else {
-                UserDefaults.standard.set(true, forKey: PreferenceKey.recoveryKeyMissing)
+                markRecoveryKeyMissing()
                 if stage == .unlocked {
                     appState.errorMessage = String(localized: "Your password was changed, but a new recovery key could not be created. Generate one in Settings.")
                 }
@@ -198,8 +246,17 @@ final class SecurityStore: ObservableObject {
 
     private func showRecoveryKey(_ code: String) {
         hasRecovery = true
-        UserDefaults.standard.removeObject(forKey: PreferenceKey.recoveryKeyMissing)
+        markRecoveryKeyMissing()
         activeSheet = .recoveryKey(code)
+    }
+
+    private func markRecoveryKeyMissing() {
+        UserDefaults.standard.set(true, forKey: PreferenceKey.recoveryKeyMissing)
+    }
+
+    func confirmRecoveryKeyStored() {
+        UserDefaults.standard.removeObject(forKey: PreferenceKey.recoveryKeyMissing)
+        activeSheet = nil
     }
 
     nonisolated private static func unlockAndLoad(
@@ -216,32 +273,29 @@ final class SecurityStore: ObservableObject {
     }
 
     private func finishUnlock(with snapshot: LibrarySnapshot, promptRecovery: Bool) {
-        appState.library.apply(snapshot)
+        withTransaction(\.disablesAnimations, true) {
+            appState.library.apply(snapshot)
+            appState.library.restoreSessionState()
+            appState.library.selectFirstIfNeeded()
+        }
         needsPasswordReset = !promptRecovery
         stage = .unlocked
         refreshWrapFlags()
-        appState.library.restoreSessionState()
-        appState.library.selectFirstIfNeeded()
-        if promptRecovery {
-            promptRecoverySetupIfNeeded()
-        } else {
-            DispatchQueue.main.async {
-                self.activeSheet = .resetPassword
+        afterSessionWork { [weak self] in
+            guard let self else { return }
+            if promptRecovery {
+                promptRecoverySetupIfNeeded()
+            } else {
+                activeSheet = .resetPassword
             }
         }
     }
 
-    private func offerBiometricsAtSetup() {
-        guard BiometricUnlock.isAvailable else { return }
-        NSApp.activate(ignoringOtherApps: true)
-        let accepted = MacAlerts.confirm(
-            title: String(localized: "Use Touch ID to unlock Lockbox?"),
-            message: String(localized: "You can change this later in Settings."),
-            action: String(localized: "Use Touch ID"),
-            cancel: String(localized: "Not Now")
-        )
-        guard accepted, stage == .unlocked else { return }
-        enrollBiometrics()
+    private func afterSessionWork(_ work: @escaping @MainActor () -> Void) {
+        DispatchQueue.main.async { [weak self] in
+            guard self?.stage == .unlocked else { return }
+            work()
+        }
     }
 
     private func enforcePasswordReset() {
@@ -260,7 +314,7 @@ final class SecurityStore: ObservableObject {
         NSApp.activate(ignoringOtherApps: true)
         switch MacAlerts.confirmRecoverySetup() {
         case .setUp:
-            generateRecoveryCode()
+            setUpRecoveryKey()
         case .later where !keyMissing:
             defaults.set(true, forKey: PreferenceKey.recoveryPromptDismissed)
         case .later, .dismissed:

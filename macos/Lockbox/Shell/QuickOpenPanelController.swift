@@ -26,8 +26,8 @@ final class QuickOpenPanelController: NSObject, NSWindowDelegate {
                     self?.appState.revealAndSelect(id)
                 },
                 onCopy: { [weak self] id in
+                    guard self?.appState.copyPrimary(id: id) == true else { return }
                     self?.dismiss()
-                    self?.appState.copyPrimary(id: id)
                 },
                 onCreate: { [weak self] title in
                     self?.dismiss()

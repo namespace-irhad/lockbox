@@ -1,4 +1,5 @@
 import AppKit
+import Sparkle
 
 @MainActor
 final class MainMenu: NSObject, NSMenuDelegate {
@@ -17,11 +18,11 @@ final class MainMenu: NSObject, NSMenuDelegate {
         #selector(MainWindowController.setUpCommandLine(_:)),
     ]
 
-    func make(appWideTarget: MainWindowController) -> NSMenu {
+    func make(appWideTarget: MainWindowController, updater: SPUStandardUpdaterController) -> NSMenu {
         let menu = NSMenu()
         let windowMenu = windowMenu()
         let helpMenu = helpMenu()
-        for submenu in [appMenu(), fileMenu(), editMenu(), viewMenu(), windowMenu, helpMenu] {
+        for submenu in [appMenu(updater: updater), fileMenu(), editMenu(), viewMenu(), windowMenu, helpMenu] {
             let item = NSMenuItem()
             item.submenu = submenu
             menu.addItem(item)
@@ -62,13 +63,18 @@ final class MainMenu: NSObject, NSMenuDelegate {
         menu.items.first { $0.action == #selector(NSText.copy(_:)) }?.title = String(localized: "Copy")
     }
 
-    private func appMenu() -> NSMenu {
+    private func appMenu(updater: SPUStandardUpdaterController) -> NSMenu {
         let menu = NSMenu()
         menu.addItem(
             withTitle: String(localized: "About Lockbox"),
             action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
             keyEquivalent: ""
         )
+        menu.addItem(
+            withTitle: String(localized: "Check for Updates…"),
+            action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
+            keyEquivalent: ""
+        ).target = updater
         menu.addItem(.separator())
         menu.addItem(
             withTitle: String(localized: "Settings…"),

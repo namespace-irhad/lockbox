@@ -9,6 +9,7 @@ struct SecretEditorView: View {
     @State private var flagsMonitor: Any?
     @FocusState private var titleFocused: Bool
     @FocusState private var firstValueFocused: Bool
+    @FocusState private var notesFocused: Bool
 
     private var isTrashed: Bool {
         library.selected?.isTrashed == true
@@ -31,7 +32,9 @@ struct SecretEditorView: View {
             }
         }
         .onChange(of: library.selected?.id) { _, _ in
-            editor.showingHistory = false
+            if editor.showingHistory {
+                editor.showingHistory = false
+            }
         }
         .onChange(of: editor.titleFocusRequests) { _, _ in
             DispatchQueue.main.async { titleFocused = true }
@@ -123,6 +126,7 @@ struct SecretEditorView: View {
             Divider()
 
             lowerPane
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
                 .id(sectionIdentity)
                 .transaction(value: sectionIdentity) { $0.animation = nil }
                 .disabled(isTrashed)
@@ -144,7 +148,6 @@ struct SecretEditorView: View {
                 notesAndTimestamps
             }
             .padding(24)
-            .frame(maxHeight: .infinity, alignment: .top)
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -220,10 +223,11 @@ struct SecretEditorView: View {
                 text: $editor.draft.notes,
                 placeholder: String(localized: "Add notes…"),
                 font: .body,
-                inset: 6
+                inset: 6,
+                focus: $notesFocused
             )
             .frame(minHeight: 64, maxHeight: 120)
-            .bezel()
+            .bezel(focused: notesFocused)
         }
         if let selected = library.selected {
             Text("Created \(DisplayDate.format(selected.createdAt))  ·  Updated \(DisplayDate.format(selected.updatedAt))")

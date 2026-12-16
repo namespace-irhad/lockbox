@@ -18,12 +18,20 @@ enum Motion {
     static var pop: Animation {
         reduced ? fade : .spring(duration: 0.3, bounce: 0.15)
     }
+
+    static var highlight: Animation? {
+        reduced ? nil : .snappy(duration: 0.15)
+    }
 }
 
 extension View {
     func revealWipe(trigger: Int) -> some View {
-        keyframeAnimator(initialValue: 1.0, trigger: trigger) { content, progress in
-            content.overlay { RevealCover(progress: progress) }
+        keyframeAnimator(initialValue: 1.0, trigger: Motion.reduced ? 0 : trigger) { content, progress in
+            content.overlay {
+                if progress < 1 {
+                    RevealCover(progress: progress)
+                }
+            }
         } keyframes: { _ in
             KeyframeTrack {
                 MoveKeyframe(0.0)
@@ -57,5 +65,20 @@ private struct RevealCover: View {
 extension AnyTransition {
     static var rise: AnyTransition {
         Motion.reduced ? .opacity : .opacity.combined(with: .move(edge: .top))
+    }
+
+    static var pop: AnyTransition {
+        Motion.reduced ? .opacity : .scale(scale: 0.6).combined(with: .opacity)
+    }
+
+    static var slideUp: AnyTransition {
+        Motion.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity)
+    }
+
+    static var advance: AnyTransition {
+        Motion.reduced ? .opacity : .asymmetric(
+            insertion: .offset(x: 28).combined(with: .opacity),
+            removal: .offset(x: -28).combined(with: .opacity)
+        )
     }
 }

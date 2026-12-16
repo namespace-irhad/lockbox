@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 @MainActor
@@ -8,6 +9,10 @@ final class EditorStore: ObservableObject {
     @Published private(set) var titleFocusRequests = 0
     @Published private(set) var untouchedNewDraft: Draft?
     @Published private(set) var resetCount = 0
+    @Published private(set) var addedFieldId: UUID?
+    private(set) lazy var pendingPlacement = $untouchedNewDraft
+        .combineLatest($draft) { untouched, draft in untouched == nil ? nil : draft.placement }
+        .removeDuplicates()
     private var loadedSecretId: String?
     private var focusedFieldId: UUID?
 
@@ -51,6 +56,7 @@ final class EditorStore: ObservableObject {
 
     func beginNew(_ draft: Draft) {
         loadedSecretId = nil
+        addedFieldId = nil
         untouchedNewDraft = draft
         self.draft = draft
         titleFocusRequests += 1
@@ -69,7 +75,9 @@ final class EditorStore: ObservableObject {
     }
 
     func addField() {
-        draft.fields.append(EditorField(name: "", value: "", hidden: true))
+        let field = EditorField(name: "", value: "", hidden: true)
+        addedFieldId = field.id
+        draft.fields.append(field)
     }
 
     func setFieldFocused(_ focused: Bool, id: UUID) {
@@ -92,14 +100,19 @@ final class EditorStore: ObservableObject {
     }
 
     func load(from secret: Secret) {
-        let fieldIds = secret.id == loadedSecretId ? draft.fields.map(\.id) : []
+        let previous = secret.id == loadedSecretId ? draft.fields : []
+        let fieldIds = zip(previous, secret.fields).map { field, saved in
+            field.secretField == saved ? field.id : UUID()
+        }
         loadedSecretId = secret.id
         untouchedNewDraft = nil
+        addedFieldId = nil
         draft = .from(secret, reusingFieldIds: fieldIds)
     }
 
     func reset() {
         loadedSecretId = nil
+        addedFieldId = nil
         untouchedNewDraft = nil
         focusedFieldId = nil
         showingPaste = false

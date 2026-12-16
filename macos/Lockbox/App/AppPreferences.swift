@@ -11,6 +11,7 @@ enum PreferenceKey {
     static let cliAccessEnabled = "cliAccessEnabled"
     static let cliChangesEnabled = "cliChangesEnabled"
     static let favoriteSecretIds = "favoriteSecretIds"
+    static let secretOrder = "secretOrder"
     static let recoveryPromptDismissed = "recoveryPromptDismissed"
     static let recoveryKeyMissing = "recoveryKeyMissing"
     static let generatorLength = "generatorLength"

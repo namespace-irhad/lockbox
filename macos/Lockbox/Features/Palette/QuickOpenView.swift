@@ -7,11 +7,12 @@ struct QuickOpenView: View {
     let onCreate: (String) -> Void
     let onDismiss: () -> Void
     @State private var query = ""
+    @State private var matchIds: Set<String>?
     @State private var highlighted = 0
     @FocusState private var focused: Bool
 
     private var matches: [SecretSummary] {
-        library.quickMatches(query)
+        library.quickMatches(matchIds)
     }
 
     private var trimmedQuery: String {
@@ -19,6 +20,7 @@ struct QuickOpenView: View {
     }
 
     var body: some View {
+        let matches = self.matches
         VStack(spacing: 0) {
             PaletteSearchField(
                 prompt: String(localized: "Jump to secret…"),
@@ -26,11 +28,11 @@ struct QuickOpenView: View {
                 highlighted: $highlighted,
                 matchCount: matches.count,
                 focused: $focused,
-                onReturn: submit
+                onReturn: { submit(matches, modifiers: $0) }
             )
             Divider()
             if !matches.isEmpty {
-                PaletteResults(matches: matches, highlighted: highlighted) { secret in
+                PaletteResults(library: library, matches: matches, highlighted: highlighted) { secret in
                     onSelect(secret.id)
                 }
                 Divider()
@@ -53,11 +55,17 @@ struct QuickOpenView: View {
         .paletteChrome()
         .onAppear { focused = true }
         .onExitCommand(perform: onDismiss)
+        .onChange(of: query) { _, query in
+            matchIds = library.searchIds(query)
+        }
+        .onReceive(library.$secrets) { _ in
+            matchIds = library.searchIds(query)
+        }
     }
 
-    private func submit(_ modifiers: EventModifiers) {
-        if matches.indices.contains(highlighted) {
-            let id = matches[highlighted].id
+    private func submit(_ matches: [SecretSummary], modifiers: EventModifiers) {
+        if !matches.isEmpty {
+            let id = matches[min(highlighted, matches.count - 1)].id
             if modifiers.contains(.command) {
                 onCopy(id)
             } else {

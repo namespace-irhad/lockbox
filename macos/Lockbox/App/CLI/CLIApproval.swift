@@ -15,21 +15,27 @@ final class CLIApproval {
         !approvedCallers.isEmpty
     }
 
-    func requireCaller(_ path: String, allowsChanges: Bool) throws {
+    func approveCaller(_ path: String) {
+        approvedCallers.insert(path)
+    }
+
+    func requireCaller(_ path: String, allowsChanges: Bool, summary: CLIRequestSummary) throws {
         if approvedCallers.contains(path) { return }
         try ask(deniedAs: .denied) {
-            MacAlerts.confirmCommandLineAccess(path: path, allowsChanges: allowsChanges)
+            MacAlerts.confirmCommandLineAccess(path: path, allowsChanges: allowsChanges, summary: summary)
         }
         approvedCallers.insert(path)
     }
 
-    func requireProject(_ project: CLIProject) throws {
+    func requireProject(_ project: CLIProject, summary: CLIRequestSummary) throws {
         if approvedProjects.contains(project.approvalKey) { return }
         try ask(deniedAs: .projectDenied) {
             MacAlerts.confirmProjectFile(
                 directory: project.directory,
                 lines: project.lines,
-                environment: project.environment
+                environment: project.environment,
+                space: project.space,
+                summary: summary
             )
         }
         approvedProjects.insert(project.approvalKey)
@@ -49,7 +55,6 @@ final class CLIApproval {
         if Date() < deniedUntil { throw CLIFailure.denied }
 
         isPrompting = true
-        NSApp.activate(ignoringOtherApps: true)
         let choice = prompt()
         isPrompting = false
 

@@ -13,7 +13,7 @@ private enum ActionRoom: Equatable {
 }
 
 struct EditorHeader: View {
-    private static let minimumTitleWidth: CGFloat = 220
+    private static let minimumTitleWidth: CGFloat = 110
 
     let appState: AppState
     @ObservedObject var editor: EditorStore
@@ -132,7 +132,7 @@ struct EditorHeader: View {
                 .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IconButtonStyle())
         .help(title)
         .accessibilityLabel(Text(title))
         .id(id)

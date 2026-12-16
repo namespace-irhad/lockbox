@@ -100,4 +100,77 @@ import Testing
         #expect(!EnvFormat.isValidKey("with space"))
         #expect(!EnvFormat.isValidKey(""))
     }
+
+    @Test func settingReplacesTheExactKeyAndKeepsTheRest() throws {
+        let text = "# keys\r\nexport TOKEN=old\n\nOTHER=\"a b\"\nHASHED=\"x # y\"\nSINGLE='x'\nEMPTY=\n"
+        #expect(try EnvFormat.setting("TOKEN", to: "new value", in: text)
+            == "# keys\nexport TOKEN=\"new value\"\n\nOTHER=\"a b\"\nHASHED=\"x # y\"\nSINGLE='x'\nEMPTY=\n")
+        let tricky = "say \"hi\" to C:\\dir # now"
+        let stored = try EnvFormat.setting("TOKEN", to: tricky, in: "A=1")
+        #expect(try #require(EnvFormat.parseStrict(stored)).last?.value == tricky)
+        #expect(try EnvFormat.setting("ADDED", to: "x", in: "A=1\n") == "A=1\nADDED=x\n")
+        #expect(try EnvFormat.setting("ADDED", to: "x", in: "A=1") == "A=1\nADDED=x")
+        #expect(try EnvFormat.setting("TOKEN", to: "x", in: " \n") == "TOKEN=x")
+    }
+
+    @Test func readerAndUpdaterSplitLinesTheSameWay() throws {
+        let text = "TOKEN=old\rOTHER=keep"
+        #expect(try #require(EnvFormat.parseStrict(text)).map(\.name) == ["TOKEN", "OTHER"])
+        let updated = try EnvFormat.setting("TOKEN", to: "new", in: text)
+        #expect(updated == "TOKEN=new\nOTHER=keep")
+        #expect(try #require(EnvFormat.parseStrict(updated)).map(\.value) == ["new", "keep"])
+        #expect(try EnvFormat.setting("B", to: "2", in: "A=1\r\nC=3\u{2028}D=4") == "A=1\nC=3\nD=4\nB=2")
+    }
+
+    @Test func settingRefusesTextThatIsNotAssignments() {
+        for text in [
+            "TOKEN=1\nplain words",
+            "-----BEGIN KEY-----",
+            "bad key=1",
+            "OTHER==padding\nTOKEN=old",
+            "CONFIG=\"A=1\nTOKEN=inside\"",
+            "CONFIG='open\nTOKEN=x",
+            "CONFIG=\"ends with escaped quote\\\"\nTOKEN=x",
+            "CONFIG=`A=1\nTOKEN=inside`",
+            "CONFIG=`single line`\nTOKEN=x",
+            "TOKEN=",
+            "TOKEN==padding",
+            "dGhpc2lzc2VjcmV0dG9rZW4=",
+            "CONFIG='one\\'\nTOKEN=inside'",
+            "CONFIG=\"a\\\"b\"\nTOKEN=x",
+            "CONFIG=it's\nTOKEN=x",
+            "CONFIG=C:\\dir\nTOKEN=x",
+            "CONFIG=\"a\"b\"\nTOKEN=x",
+            "TOKEN=old # rotation instructions",
+        ] {
+            #expect(throws: EnvFormat.UpdateError.unreadable, "\(text)") {
+                try EnvFormat.setting("TOKEN", to: "x", in: text)
+            }
+        }
+    }
+
+    @Test func settingRefusesValuesThatWouldNotReadBackExactly() {
+        for value in ["line one\r\nline two", "a\nb", "a\rb", "a\u{2028}b", "a\u{85}b"] {
+            for body in ["", "A=1"] {
+                #expect(throws: EnvFormat.UpdateError.unsupportedValue) {
+                    try EnvFormat.setting("TOKEN", to: value, in: body)
+                }
+            }
+        }
+    }
+
+    @Test func settingRefusesAKeyThatIsAssignedTwice() {
+        #expect(throws: EnvFormat.UpdateError.duplicateKey) {
+            try EnvFormat.setting("TOKEN", to: "x", in: "TOKEN=first\nexport TOKEN=second")
+        }
+        for (key, text) in [
+            ("OTHER", "TOKEN=1\nTOKEN=2"),
+            ("OTHER", "TOKEN=1\ntoken=2"),
+            ("token", "TOKEN=1\nOTHER=2"),
+        ] {
+            #expect(throws: EnvFormat.UpdateError.duplicateKey, "\(key) \(text)") {
+                try EnvFormat.setting(key, to: "x", in: text)
+            }
+        }
+    }
 }

@@ -9,13 +9,14 @@ final class CLIUnlockWait {
     }
 
     struct Prompt {
-        let present: (_ requester: String, _ onDismiss: @escaping () -> Void) -> Void
+        let present: (_ requests: CLIPendingRequests, _ onDismiss: @escaping () -> Void) -> Void
         let cancel: () -> Void
     }
 
     private let timeout: TimeInterval
     private let cooldown: TimeInterval
     private let prompt: Prompt
+    private var pending = CLIPendingRequests()
     private var waiters: [(Outcome) -> Void] = []
     private var deadline: DispatchWorkItem?
     private var quietUntil = Date.distantPast
@@ -27,12 +28,16 @@ final class CLIUnlockWait {
         self.prompt = prompt
     }
 
-    func wait(for requester: String, _ completion: @escaping (Outcome) -> Void) {
+    func wait(for summary: CLIRequestSummary, _ completion: @escaping (Outcome) -> Void) {
         guard Date() >= quietUntil else {
             completion(.dismissed)
             return
         }
+        if waiters.isEmpty {
+            pending = CLIPendingRequests()
+        }
         waiters.append(completion)
+        pending.add(summary)
         guard waiters.count == 1 else { return }
         let round = round
         let deadline = DispatchWorkItem { [weak self] in
@@ -40,13 +45,16 @@ final class CLIUnlockWait {
         }
         self.deadline = deadline
         DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: deadline)
-        prompt.present(requester) { [weak self] in
+        prompt.present(pending) { [weak self] in
             self?.finish(.dismissed, round: round)
         }
     }
 
-    func unlocked() {
+    func unlocked(approvingPromptCaller approve: (String) -> Void = { _ in }) {
         quietUntil = .distantPast
+        if pending.isAuthenticatingHere, let caller = pending.first?.caller {
+            approve(caller)
+        }
         answer(.unlocked)
     }
 
@@ -65,6 +73,7 @@ final class CLIUnlockWait {
         deadline = nil
         let waiting = waiters
         waiters = []
+        pending.clear()
         waiting.forEach { $0(outcome) }
     }
 }

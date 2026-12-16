@@ -21,4 +21,9 @@ import Testing
         #expect(SecretMask.maskingValue(ofEnvLine: "# comment") == SecretMask.line("# comment"))
         #expect(SecretMask.maskingValue(ofEnvLine: "9BAD=value") == SecretMask.line("9BAD=value"))
     }
+
+    @Test func paddedBase64LinesAreMaskedWhole() {
+        #expect(SecretMask.maskingValue(ofEnvLine: "dGhpc2lzc2VjcmV0dG9rZW4=") == SecretMask.line("dGhpc2lzc2VjcmV0dG9rZW4="))
+        #expect(SecretMask.maskingValue(ofEnvLine: "dGhpc2lzc2VjcmV0dG9rZW4h==") == SecretMask.line("dGhpc2lzc2VjcmV0dG9rZW4h=="))
+    }
 }

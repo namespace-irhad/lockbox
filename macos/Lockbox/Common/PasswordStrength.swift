@@ -76,18 +76,43 @@ struct StrengthSegments: View {
 struct PasswordStrengthMeter: View {
     let password: String
 
+    private var isLongEnough: Bool {
+        password.count >= VaultLimits.minMasterPasswordLength
+    }
+
     var body: some View {
         let strength = PasswordStrength.assess(password)
-        let label = password.count < VaultLimits.minMasterPasswordLength
-            ? VaultLimits.minMasterPasswordMessage
-            : strength.label
         VStack(alignment: .leading, spacing: 6) {
             StrengthSegments(strength: password.isEmpty ? nil : strength)
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .contentTransition(.opacity)
-                .animation(Motion.fade, value: label)
+            HStack(spacing: 5) {
+                if isLongEnough {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(strength.tint)
+                        .transition(.opacity)
+                    Text("Strength: \(strength.label)")
+                        .fontWeight(.medium)
+                        .foregroundStyle(strength.tint)
+                    if strength.rawValue < PasswordStrength.good.rawValue {
+                        Text("Add another word or a number.")
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    Text(VaultLimits.minMasterPasswordMessage)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                if !isLongEnough {
+                    Text(verbatim: "\(password.count)/\(VaultLimits.minMasterPasswordLength)")
+                        .monospacedDigit()
+                        .foregroundStyle(.tertiary)
+                        .contentTransition(.numericText())
+                }
+            }
+            .font(.caption)
+            .lineLimit(1)
+            .animation(Motion.fade, value: isLongEnough)
+            .animation(Motion.fade, value: strength)
+            .accessibilityElement(children: .combine)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

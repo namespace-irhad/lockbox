@@ -10,7 +10,7 @@ A macOS vault for developer secrets, with a `lockbox` command that hands them to
 2. Each row shows the secret's environment and field names. Values are never in the list.
 3. Hidden fields stay masked until you reveal them.
 
-Everything stays on your Mac. There is no account and no sync, and the app does not use the network.
+Everything stays on your Mac. There is no account and no sync. The only thing the app downloads is its update feed from GitHub, and only if you allow it.
 
 Version 0.1, signed and notarized by Apple. The [security model](#security-model) lists what it protects against and what it does not.
 
@@ -84,7 +84,7 @@ Limits:
 ### In the app
 
 - Five types of secret: API keys, tokens, SSH keys, env files and secure items
-- Named fields, an environment (dev, staging, prod), a folder, notes and an optional expiry date on each secret
+- Named fields, an optional environment (dev, staging, prod), a folder, notes and an optional expiry date on each secret
 - Search over titles, folders, notes and field names, never values
 - Quick Open (⌘K) in the app, and a global search (⇧⌘Space) from anywhere
 
@@ -168,6 +168,8 @@ The release build is signed with a Developer ID and notarized by Apple. It is no
 ## Install
 
 Download `Lockbox.zip` from the [latest release](https://github.com/namespace-irhad/lockbox/releases/latest), unzip it and move Lockbox to Applications. The app needs macOS 14 or newer and runs on Apple Silicon and Intel. Move it before you click Install in Settings, because the `lockbox` command is a link into the app.
+
+From version 0.1.1 the app updates itself. On the second launch it asks whether to check for updates automatically, and Lockbox → Check for Updates… works at any time. Version 0.1.0 has no updater, so download 0.1.1 by hand once.
 
 ### Build from source
 

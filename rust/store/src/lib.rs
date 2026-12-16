@@ -36,6 +36,8 @@ pub enum StoreError {
     VaultMetaMissing,
     #[error("secret not found")]
     SecretNotFound,
+    #[error("the secret changed since it was read")]
+    Conflict,
     #[error("{0}")]
     InvalidState(&'static str),
     #[error("vault schema version {0} is not supported by this version of Lockbox")]
@@ -61,11 +63,15 @@ impl Store {
             std::fs::create_dir_all(missing_parent)?;
             restrict_permissions(missing_parent, OWNER_ONLY_DIRECTORY)?;
         }
-        let instance_lock = acquire_instance_lock(path)?;
+        Self::open_holding(path, acquire_instance_lock(path)?)
+    }
+
+    fn open_holding(path: &Path, instance_lock: File) -> StoreResult<Self> {
         create_owner_only_file(path)?;
 
         let conn = Connection::open(path)?;
         restrict_permissions(path, OWNER_ONLY_FILE)?;
+        conn.pragma_update(None, "trusted_schema", false)?;
         conn.pragma_update(None, "foreign_keys", true)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "synchronous", "FULL")?;

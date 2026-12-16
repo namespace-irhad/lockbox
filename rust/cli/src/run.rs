@@ -5,6 +5,7 @@ use crate::project_file::{self, Reference};
 use crate::terminal::{note, printable};
 use crate::{env_names, CliError};
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use std::io::IsTerminal;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -14,7 +15,7 @@ const MASK_VARIABLE: &str = "LOCKBOX_MASK";
 const MASK_ALWAYS: &str = "always";
 
 const RUN: Spec = Spec {
-    values: &["--env"],
+    values: &["--env", "--space", "--reason"],
     switches: &["--mask", "--no-mask"],
     positionals: 0..=1,
 };
@@ -30,6 +31,8 @@ enum Masking {
 struct RunArgs<'a> {
     name: Option<&'a str>,
     environment: Option<&'a str>,
+    space: Option<&'a str>,
+    reason: Option<&'a str>,
     masking: Masking,
     program: &'a str,
     arguments: &'a [String],
@@ -43,19 +46,13 @@ struct Project {
 pub fn run(args: &[String]) -> Result<(), CliError> {
     let forced = std::env::var(MASK_VARIABLE).is_ok_and(|value| value == MASK_ALWAYS);
     let run = parse_run(args, forced)?;
-    let mut payload = json!({"cmd": command::RUN});
-    if let Some(environment) = run.environment {
-        payload["environment"] = json!(environment);
-    }
-    match run.name {
-        Some(name) => payload["query"] = json!(name),
-        None => {
-            let directory = std::env::current_dir().map_err(|error| error.to_string())?;
-            let project = project_references(&directory, &client::home_dir()?)?;
-            payload["project"] = json!(project.file.to_string_lossy());
-            payload["references"] = wire(&project.references);
-            note(project_notice(&project));
-        }
+    let mut payload = request_payload(&run);
+    if run.name.is_none() {
+        let directory = std::env::current_dir().map_err(|error| error.to_string())?;
+        let project = project_references(&directory, &client::home_dir()?)?;
+        payload["project"] = json!(project.file.to_string_lossy());
+        payload["references"] = wire(&project.references);
+        note(project_notice(&project));
     }
     let response = request(&payload)?;
     let variables = exportable_variables(&response)?;
@@ -79,6 +76,21 @@ pub fn run(args: &[String]) -> Result<(), CliError> {
     Err(format!("failed to run {}: {error}", run.program).into())
 }
 
+fn request_payload(run: &RunArgs<'_>) -> Value {
+    let mut payload = json!({"cmd": command::RUN, "program": run.program});
+    for (key, value) in [
+        ("query", run.name),
+        ("environment", run.environment),
+        ("space", run.space),
+        ("reason", run.reason),
+    ] {
+        if let Some(value) = value {
+            payload[key] = json!(value);
+        }
+    }
+    payload
+}
+
 fn parse_run(args: &[String], forced: bool) -> Result<RunArgs<'_>, CliError> {
     let missing_command = || CliError::Arguments("run needs a command after --".into());
     let separator = args
@@ -89,6 +101,7 @@ fn parse_run(args: &[String], forced: bool) -> Result<RunArgs<'_>, CliError> {
         return Err(missing_command());
     };
     let parsed = flags::parse(&args[..separator], &RUN)?;
+    crate::check_reason(parsed.value("--reason"))?;
     let masking = match (parsed.has("--mask"), parsed.has("--no-mask")) {
         (true, true) => {
             return Err(CliError::Arguments(
@@ -108,6 +121,8 @@ fn parse_run(args: &[String], forced: bool) -> Result<RunArgs<'_>, CliError> {
     Ok(RunArgs {
         name: parsed.positionals.first().copied(),
         environment: parsed.value("--env"),
+        space: parsed.value("--space"),
+        reason: parsed.value("--reason"),
         masking,
         program,
         arguments,
@@ -173,36 +188,48 @@ fn project_notice(project: &Project) -> String {
 
 fn exportable_variables(response: &Value) -> Result<Vec<(&str, &str)>, String> {
     let variables = response["variables"].as_array().ok_or(MALFORMED)?;
-    let variables: Vec<(&str, &str)> = variables
+    let variables = variables
         .iter()
-        .map(|variable| {
-            (
-                variable["name"].as_str().unwrap_or(""),
-                variable["value"].as_str().unwrap_or(""),
-            )
-        })
-        .collect();
+        .map(|variable| Some((variable["name"].as_str()?, variable["value"].as_str()?)))
+        .collect::<Option<Vec<(&str, &str)>>>()
+        .ok_or(MALFORMED)?;
     let refused: Vec<&str> = variables
         .iter()
         .map(|(name, _)| *name)
         .filter(|name| !env_names::is_exportable(name))
         .collect();
-    if refused.is_empty() {
-        Ok(variables)
-    } else {
-        Err(format!(
+    if !refused.is_empty() {
+        return Err(format!(
             "refusing to run: these fields cannot be exported as environment variables: {}",
             printable(&refused.join(", "))
-        ))
+        ));
     }
+    let mut seen = HashSet::new();
+    let mut reported = HashSet::new();
+    let mut repeated: Vec<&str> = Vec::new();
+    for (name, _) in &variables {
+        if !seen.insert(*name) && reported.insert(*name) {
+            repeated.push(name);
+        }
+    }
+    if !repeated.is_empty() {
+        return Err(format!(
+            "refusing to run: more than one field becomes {}. Rename the fields so each \
+             environment variable is set once",
+            printable(&repeated.join(", "))
+        ));
+    }
+    Ok(variables)
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        exportable_variables, parse_run, project_notice, project_references, wire, Masking,
-        Project, RunArgs,
+        exportable_variables, parse_run, project_notice, project_references, request_payload, wire,
+        Masking, Project, RunArgs,
     };
+    use crate::client::MALFORMED;
+    use crate::flags::{EXTRA_ARGUMENT, UNKNOWN_OPTION};
     use crate::project_file::{self, FILE_NAME};
     use crate::test_support::words;
     use crate::CliError;
@@ -236,22 +263,21 @@ mod tests {
 
     #[test]
     fn run_rejects_extra_positional_unknown_flags_and_a_flag_without_its_value() {
-        assert_eq!(run_error("a b -- echo", false), "unexpected argument: b");
+        assert_eq!(run_error("a b -- echo", false), EXTRA_ARGUMENT);
         assert_eq!(run_error("a --env -- echo", false), "--env needs a value");
-        assert_eq!(
-            run_error("--bogus -- echo", false),
-            "unknown option: --bogus"
-        );
+        assert_eq!(run_error("--bogus -- echo", false), UNKNOWN_OPTION);
     }
 
     #[test]
     fn run_splits_name_command_and_args() {
-        let args = words("a -- echo hi");
+        let args = words("a --space Work --reason deploy -- echo hi");
         assert_eq!(
             parse_run(&args, false).unwrap(),
             RunArgs {
                 name: Some("a"),
                 environment: None,
+                space: Some("Work"),
+                reason: Some("deploy"),
                 masking: Masking::WhenCaptured,
                 program: "echo",
                 arguments: &words("hi"),
@@ -267,6 +293,8 @@ mod tests {
             RunArgs {
                 name: None,
                 environment: Some("prod"),
+                space: None,
+                reason: None,
                 masking: Masking::WhenCaptured,
                 program: "npm",
                 arguments: &words("start"),
@@ -282,10 +310,36 @@ mod tests {
             RunArgs {
                 name: Some("a"),
                 environment: Some("prod"),
+                space: None,
+                reason: None,
                 masking: Masking::Never,
                 program: "deploy",
                 arguments: &words("--env staging --mask --bogus"),
             }
+        );
+    }
+
+    #[test]
+    fn run_tells_the_app_the_program_and_the_reason_but_not_the_arguments() {
+        let args = words("stripe --env prod --reason deploy -- npm start --token x");
+        assert_eq!(
+            request_payload(&parse_run(&args, false).unwrap()),
+            json!({
+                "cmd": "run",
+                "program": "npm",
+                "query": "stripe",
+                "environment": "prod",
+                "reason": "deploy",
+            })
+        );
+        assert_eq!(
+            request_payload(&parse_run(&words("-- make"), false).unwrap()),
+            json!({"cmd": "run", "program": "make"})
+        );
+        let long = format!("--reason {} -- echo", "r".repeat(201));
+        assert_eq!(
+            run_error(&long, false),
+            "--reason is too long, the limit is 200 characters"
         );
     }
 
@@ -420,5 +474,30 @@ mod tests {
             "refusing to run: these fields cannot be exported as environment variables: \
              DYLD_INSERT_LIBRARIES, PATH, A\\u{1b}[2J"
         );
+    }
+
+    #[test]
+    fn run_refuses_fields_that_become_the_same_variable() {
+        let response = json!({"variables": [
+            {"name": "API_KEY", "value": "a"},
+            {"name": "TOKEN", "value": "b"},
+            {"name": "API_KEY", "value": "c"},
+            {"name": "API_KEY", "value": "d"},
+        ]});
+        assert_eq!(
+            exportable_variables(&response).unwrap_err(),
+            "refusing to run: more than one field becomes API_KEY. Rename the fields so each \
+             environment variable is set once"
+        );
+    }
+
+    #[test]
+    fn a_variable_without_a_name_or_value_is_malformed() {
+        for variable in [json!({"name": "A"}), json!({"value": "x"}), json!("A")] {
+            assert_eq!(
+                exportable_variables(&json!({"variables": [variable]})).unwrap_err(),
+                MALFORMED
+            );
+        }
     }
 }

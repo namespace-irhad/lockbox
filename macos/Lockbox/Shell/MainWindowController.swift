@@ -20,7 +20,11 @@ final class MainWindowController: NSWindowController {
     private lazy var authController = NSHostingController(
         rootView: AuthView(appState: appState, security: appState.security)
     )
+    private lazy var onboardingController = NSHostingController(
+        rootView: OnboardingView(appState: appState, security: appState.security)
+    )
     private lazy var workspaceController = WorkspaceSplitController(appState: appState)
+    private lazy var workspaceToolbar = makeToolbar()
 
     init(appState: AppState) {
         self.appState = appState
@@ -45,6 +49,16 @@ final class MainWindowController: NSWindowController {
         appState.security.stageChanged
             .sink { [weak self] stage in
                 self?.apply(stage)
+            }
+            .store(in: &cancellables)
+        appState.security.$onboarding
+            .map { $0 == nil }
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                apply(appState.security.stage)
             }
             .store(in: &cancellables)
         Publishers.CombineLatest(appState.editor.$draft, appState.library.$selected)
@@ -100,30 +114,44 @@ final class MainWindowController: NSWindowController {
             window.sheets.forEach(window.endSheet)
             window.childWindows?.forEach { $0.close() }
         }
-        let target: NSViewController = stage == .unlocked ? workspaceController : authController
+        let target = contentController(for: stage)
         if window.contentViewController !== target {
             let frame = window.frame
             window.contentViewController = target
-            window.setFrame(frame, display: true)
+            window.setFrame(frame, display: false)
             target.view.alphaValue = 0
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = Motion.fadeDuration
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                target.view.animator().alphaValue = 1
+            DispatchQueue.main.async {
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = Motion.fadeDuration
+                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    target.view.animator().alphaValue = 1
+                }
             }
         }
+        if target !== workspaceController {
+            window.toolbar = nil
+        } else if window.toolbar == nil {
+            window.toolbar = workspaceToolbar
+        }
         if stage == .unlocked {
-            if window.toolbar == nil {
-                window.toolbar = makeToolbar()
-            }
             autoLock.arm()
         } else {
-            window.toolbar = nil
             autoLock.disarm()
             settings.close()
         }
         syncWindowTitle(draft: appState.editor.draft, selected: appState.library.selected)
         presentSheet(appState.security.activeSheet)
+    }
+
+    private func contentController(for stage: VaultStage) -> NSViewController {
+        switch stage {
+        case .setup:
+            onboardingController
+        case .locked:
+            authController
+        case .unlocked:
+            appState.security.onboarding == nil ? workspaceController : onboardingController
+        }
     }
 
     private func syncWindowTitle(draft: Draft, selected: Secret?) {
@@ -251,7 +279,7 @@ final class MainWindowController: NSWindowController {
     }
 
     @objc func quickOpen(_ sender: Any?) {
-        guard appState.security.stage == .unlocked, sheetController == nil else { return }
+        guard appState.security.showsLibrary, sheetController == nil else { return }
         bringToFront()
         quickOpenPanel.present()
     }
@@ -289,7 +317,7 @@ final class MainWindowController: NSWindowController {
 
 extension MainWindowController: NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        let unlocked = appState.security.stage == .unlocked
+        let unlocked = appState.security.showsLibrary
         let selected = appState.library.selected
         let hasSelection = selected != nil
         switch menuItem.action {
@@ -297,7 +325,7 @@ extension MainWindowController: NSMenuItemValidation {
              #selector(backupVault(_:)):
             return unlocked
         case #selector(lockVault(_:)):
-            return unlocked && !appState.isBusy
+            return appState.security.stage == .unlocked && !appState.isBusy
         case #selector(quickOpen(_:)):
             return unlocked && appState.security.activeSheet == nil
         case #selector(saveSecret(_:)):
@@ -321,7 +349,7 @@ extension MainWindowController: NSMenuItemValidation {
                 : String(localized: "Move to Archive")
             return unlocked && selected?.isTrashed == false
         case #selector(emptyTrash(_:)):
-            return unlocked && !appState.library.trashed.isEmpty
+            return unlocked && !appState.library.visibleTrashIds.isEmpty
         case #selector(pasteEnv(_:)), #selector(addField(_:)):
             return appState.editor.canEditFields && isMainContentFrontmost
         case #selector(moveFieldUp(_:)):

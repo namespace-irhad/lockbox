@@ -3,7 +3,6 @@ import SwiftUI
 struct TOTPCodeRow: View {
     private static let urgentSeconds = 3
     private static let warningSeconds = 7
-    private static let copiesNextCodeBelowSeconds = 5
 
     let config: TOTPConfig
     let clipboard: ClipboardService
@@ -20,24 +19,28 @@ struct TOTPCodeRow: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                 Text(formatted(code))
-                    .font(.system(.title3, design: .monospaced).weight(.medium))
                     .contentTransition(.numericText())
                     .animation(Motion.pop, value: code)
+                    .drawingGroup()
                     .contentShape(Rectangle())
                     .onTapGesture(count: 2) { copy(at: context.date) }
                     .help("Double-click to copy")
                     .accessibilityAction(named: Text("Copy")) { copy(at: Date()) }
+                    .sized(like: formatted(String(repeating: "0", count: config.digits)))
+                    .font(.system(.title3, design: .monospaced).weight(.medium))
                 CountdownRing(fraction: Double(remaining) / Double(config.period), tint: urgency)
-                Text(verbatim: "\(remaining)s")
-                    .font(.caption.monospacedDigit())
+                Text("\(remaining)s")
                     .foregroundStyle(remaining <= Self.warningSeconds ? urgency : .secondary)
+                    .sized(like: "88s")
+                    .font(.caption.monospacedDigit())
                 CopyIconButton(clipboard: clipboard, mark: copyMark, help: "Copy Code", showsClearCountdown: false) {
                     copy(at: context.date)
                 }
-                Spacer()
             }
-            .padding(.leading, FieldLayout.nameColumnWidth + 16)
+            .fixedSize()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, FieldLayout.nameColumnWidth + 16)
     }
 
     private func tint(secondsRemaining: Int) -> Color {
@@ -47,13 +50,20 @@ struct TOTPCodeRow: View {
     }
 
     private func copy(at date: Date) {
-        let copiesNextCode = TOTP.secondsRemaining(config, at: date) < Self.copiesNextCodeBelowSeconds
-        let codeDate = copiesNextCode ? date.addingTimeInterval(Double(config.period)) : date
-        onCopy(TOTP.code(config, at: codeDate), copiesNextCode)
+        let copy = TOTP.codeToCopy(config, at: date)
+        onCopy(copy.code, copy.isNext)
     }
 
     private func formatted(_ code: String) -> String {
         guard code.count == 6 else { return code }
         return code.prefix(3) + " " + code.suffix(3)
+    }
+}
+
+private extension View {
+    func sized(like template: String) -> some View {
+        Text(verbatim: template)
+            .hidden()
+            .overlay(alignment: .leading) { self }
     }
 }

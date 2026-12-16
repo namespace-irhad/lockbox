@@ -129,15 +129,19 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSMenuItemValidation
     }
 
     private func addRecentSecrets(to menu: NSMenu) {
-        let secrets = appState.library.secrets.prefix(Self.recentSecretLimit)
+        let secrets = appState.library.recentSecrets.prefix(Self.recentSecretLimit)
         menu.addItem(.sectionHeader(title: String(localized: "Recent")))
         if secrets.isEmpty {
             menu.addItem(Self.plainItem(String(localized: "No secrets yet")))
         }
+        let showsSpace = appState.library.usesSeveralSpaces
         for summary in secrets {
             let item = NSMenuItem(title: summary.title, action: nil, keyEquivalent: "")
             item.image = Self.menuSymbol(summary.secretType.symbol, color: NSColor(summary.secretType.tint))
-            item.badge = NSMenuItemBadge(string: summary.environment.label)
+            let badge = [showsSpace ? summary.space : nil, summary.environment.badgeLabel]
+                .compactMap { $0 }
+                .joined(separator: " · ")
+            item.badge = badge.isEmpty ? nil : NSMenuItemBadge(string: badge)
             let submenu = LazySecretSubmenu(secretId: summary.id)
             submenu.delegate = self
             item.submenu = submenu
@@ -176,7 +180,8 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSMenuItemValidation
         } else {
             for entry in entries {
                 let time = entry.date.formatted(date: .omitted, time: .shortened)
-                submenu.addItem(Self.plainItem("\(time)  \(entry.command)  \(entry.title)"))
+                let reason = entry.reason.map { "  " + CLIRequestSummary.reasonLine($0) } ?? ""
+                submenu.addItem(Self.plainItem("\(time)  \(entry.command)  \(entry.title)\(reason)"))
             }
             submenu.addItem(.separator())
             submenu.addItem(makeItem(
@@ -258,7 +263,7 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSMenuItemValidation
             appState.copyText(fields[index].value, label: fields[index].displayName)
         case .totp(let index):
             guard fields.indices.contains(index), let config = fields[index].totpConfig else { return }
-            appState.copyOneTimeCode(TOTP.code(config))
+            appState.copyOneTimeCode(config)
         case .all:
             appState.copyAllFields(of: secret)
         }

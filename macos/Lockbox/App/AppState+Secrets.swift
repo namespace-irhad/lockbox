@@ -18,12 +18,17 @@ extension AppState {
         trySelect(id)
     }
 
-    func newSecret(type: SecretType = .secureItem, title: String? = nil) {
-        guard security.stage == .unlocked else { return }
+    func newSecret(type: SecretType = .secureItem, title: String? = nil, folder: String? = nil) {
+        guard security.showsLibrary else { return }
+        let space = library.spaceForNewSecret(inFolder: folder ?? library.currentFolder)
+        let folder = folder ?? library.currentFolder ?? VaultLimits.defaultFolder
+        let shownSpace = library.space
         guard confirmLeaveEditor() else { return }
-        let folder = library.currentFolder ?? VaultLimits.defaultFolder
         library.clearSelection()
-        editor.beginNew(.new(type: type, title: title, folder: folder))
+        if shownSpace != nil {
+            library.selectSpace(shownSpace)
+        }
+        editor.beginNew(.new(type: type, title: title, space: space, folder: folder))
     }
 
     func duplicate(id: String? = nil) {
@@ -52,7 +57,7 @@ extension AppState {
     }
 
     func deleteSelected() {
-        guard let selected = library.selected else { return }
+        guard library.selected != nil, confirmLeaveEditor(), let selected = library.selected else { return }
         if selected.isTrashed {
             deleteForever(id: selected.id)
             return
@@ -108,13 +113,11 @@ extension AppState {
     }
 
     func emptyTrash() {
-        let count = library.trashed.count
-        guard count > 0, MacAlerts.confirmEmptyTrash(count: count) else { return }
+        let ids = library.visibleTrashIds
+        guard !ids.isEmpty, MacAlerts.confirmEmptyTrash(count: ids.count) else { return }
         session.perform {
-            try session.require().emptyTrash()
-            if let selectedId = library.selectedId,
-               library.trashed.contains(where: { $0.id == selectedId })
-            {
+            try session.require().purgeTrashed(ids: ids)
+            if let selectedId = library.selectedId, ids.contains(selectedId) {
                 library.clearSelection()
             }
             try library.reload()
@@ -148,7 +151,7 @@ extension AppState {
     }
 
     private func saveAndSelect(_ draft: SecretDraft) throws {
-        let saved = try session.require().saveSecret(draft: draft)
+        let saved = try save(draft)
         withTransaction(\.disablesAnimations, editor.isNew) {
             library.select(saved)
         }
@@ -158,14 +161,24 @@ extension AppState {
         }
     }
 
+    private func save(_ draft: SecretDraft) throws -> Secret {
+        let vault = try session.require()
+        guard draft.id != nil, let lastSeen = library.selected?.updatedAt else {
+            return try vault.saveSecret(draft: draft)
+        }
+        do {
+            return try vault.saveSecretIfUnchanged(draft: draft, expectedUpdatedAt: lastSeen)
+        } catch VaultError.Conflict {
+            try library.reload()
+            throw VaultError.Conflict
+        }
+    }
+
     private func changeSecret(_ id: String?, _ change: (Vault, String) throws -> Void) {
         guard let targetId = id ?? library.selectedId else { return }
         session.perform {
             try change(session.require(), targetId)
             try library.reload()
-            if targetId == library.selectedId, editor.isDirty {
-                library.applySelect(targetId)
-            }
         }
     }
 }

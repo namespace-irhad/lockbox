@@ -24,12 +24,26 @@ struct CommandLineTool {
         (try? FileManager.default.destinationOfSymbolicLink(atPath: link.path)) == helper.path
     }
 
+    var linkFolder: String {
+        link.deletingLastPathComponent().path
+    }
+
     func install() throws {
         try requireInstallable()
         do {
             try linkAsCurrentUser()
         } catch {
             try linkAsAdministrator()
+        }
+    }
+
+    func installReportingFailure() -> String? {
+        do {
+            try install()
+            return nil
+        } catch {
+            let reason = (error as? LocalizedError)?.errorDescription ?? ""
+            return String(localized: "Could not link lockbox into \(linkFolder). \(reason)")
         }
     }
 

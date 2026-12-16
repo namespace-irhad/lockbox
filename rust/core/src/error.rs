@@ -22,6 +22,8 @@ pub enum CoreError {
     DeviceKeyNotConfigured,
     #[error("secret not found")]
     SecretNotFound,
+    #[error("the secret changed since it was read")]
+    Conflict,
     #[error("password is too weak")]
     WeakPassword,
     #[error("{0}")]
@@ -45,6 +47,7 @@ impl From<StoreError> for CoreError {
         match err {
             StoreError::AlreadyOpen => Self::VaultInUse,
             StoreError::SecretNotFound => Self::SecretNotFound,
+            StoreError::Conflict => Self::Conflict,
             StoreError::InvalidState(reason) => Self::InvalidState(reason),
             StoreError::UnsupportedVersion(_) => Self::UnsupportedVersion,
             StoreError::Corrupt => Self::TamperDetected,
@@ -68,6 +71,10 @@ mod tests {
         assert!(matches!(
             CoreError::from(StoreError::SecretNotFound),
             CoreError::SecretNotFound
+        ));
+        assert!(matches!(
+            CoreError::from(StoreError::Conflict),
+            CoreError::Conflict
         ));
         assert!(matches!(
             CoreError::from(StoreError::InvalidState("reason")),

@@ -19,6 +19,38 @@ import Testing
         #expect(TOTP.code(eightDigits, at: Date(timeIntervalSince1970: 59)) == "94287082")
     }
 
+    @Test func rfc6238Sha256AndSha512Vectors() {
+        let sha256 = TOTPConfig(secret: Data("12345678901234567890123456789012".utf8), digits: 8, algorithm: .sha256)
+        let sha512 = TOTPConfig(
+            secret: Data("1234567890123456789012345678901234567890123456789012345678901234".utf8),
+            digits: 8,
+            algorithm: .sha512
+        )
+        let vectors: [(TimeInterval, String, String)] = [
+            (59, "46119246", "90693936"),
+            (1_111_111_109, "68084774", "25091201"),
+            (1_234_567_890, "91819424", "93441116"),
+            (20_000_000_000, "77737706", "47863826"),
+        ]
+        for (seconds, expected256, expected512) in vectors {
+            let date = Date(timeIntervalSince1970: seconds)
+            #expect(TOTP.code(sha256, at: date) == expected256)
+            #expect(TOTP.code(sha512, at: date) == expected512)
+        }
+    }
+
+    @Test func copyingTakesTheNextCodeOnlyInTheLastFourSeconds() {
+        let config = TOTPConfig(secret: rfc6238Secret)
+        let fiveLeft = Date(timeIntervalSince1970: 55)
+        let fourLeft = Date(timeIntervalSince1970: 56)
+        let current = TOTP.codeToCopy(config, at: fiveLeft)
+        #expect(current.isNext == false)
+        #expect(current.code == TOTP.code(config, at: fiveLeft))
+        let next = TOTP.codeToCopy(config, at: fourLeft)
+        #expect(next.isNext == true)
+        #expect(next.code == TOTP.code(config, at: Date(timeIntervalSince1970: 60)))
+    }
+
     @Test func countdownRestartsEveryPeriod() {
         let config = TOTPConfig(secret: rfc6238Secret)
         #expect(TOTP.secondsRemaining(config, at: Date(timeIntervalSince1970: 0)) == 30)
