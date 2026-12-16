@@ -23,7 +23,9 @@ final class TimedReveal<ID: Hashable>: ObservableObject {
 
     func hide() {
         pendingHide.cancel()
-        revealedId = nil
+        if revealedId != nil {
+            revealedId = nil
+        }
     }
 
     func setFocused(_ focused: Bool, on id: ID) {
