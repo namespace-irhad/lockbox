@@ -58,25 +58,85 @@ enum EnvFormat {
     }
 
     static func parseStrict(_ raw: String) -> [EditorField]? {
-        let trimmed = raw
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let rows = lines(of: raw.trimmingCharacters(in: .whitespacesAndNewlines))
         var fields: [EditorField] = []
-        for line in trimmed.components(separatedBy: .newlines) {
-            var row = line.trimmingCharacters(in: .whitespaces)
+        for line in rows {
+            let row = line.trimmingCharacters(in: .whitespaces)
             if row.isEmpty || row.hasPrefix("#") { continue }
-            if row.count > exportPrefix.count, row.lowercased().hasPrefix(exportPrefix) {
-                row = String(row.dropFirst(exportPrefix.count)).trimmingCharacters(in: .whitespaces)
-            }
-            guard let separator = row.firstIndex(of: "=") else { return nil }
-            let key = String(row[..<separator]).trimmingCharacters(in: .whitespaces)
-            let value = String(row[row.index(after: separator)...]).trimmingCharacters(in: .whitespaces)
-            let valueIsBase64Padding = value.hasPrefix("=")
-            guard isValidKey(key), !valueIsBase64Padding else { return nil }
-            fields.append(EditorField(name: key, value: decodeValue(value), hidden: true))
+            guard let assignment = assignment(in: row), !assignment.value.hasPrefix("=") else { return nil }
+            fields.append(EditorField(name: assignment.key, value: decodeValue(assignment.value), hidden: true))
         }
-        let looksLikePaddedBase64 = fields.count == 1 && fields[0].value.isEmpty && !trimmed.contains("\n")
+        let looksLikePaddedBase64 = fields.count == 1 && fields[0].value.isEmpty && rows.count == 1
         return fields.isEmpty || looksLikePaddedBase64 ? nil : fields
+    }
+
+    enum UpdateError: Error {
+        case unreadable
+        case duplicateKey
+        case unsupportedValue
+    }
+
+    static func setting(_ key: String, to value: String, in body: String) throws -> String {
+        guard !value.contains(where: \.isNewline) else { throw UpdateError.unsupportedValue }
+        let line = "\(key)=\(escapeValue(value))"
+        guard parseStrict(line)?.first?.value == value else { throw UpdateError.unsupportedValue }
+        guard !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return line }
+        guard let assignments = editableAssignments(in: body) else { throw UpdateError.unreadable }
+        var foldedKeys: Set<String> = []
+        for assignment in assignments where !foldedKeys.insert(assignment.key.lowercased()).inserted {
+            throw UpdateError.duplicateKey
+        }
+        var rows = lines(of: body)
+        if let target = assignments.first(where: { $0.key.lowercased() == key.lowercased() }) {
+            guard target.key == key else { throw UpdateError.duplicateKey }
+            rows[target.line] = target.export + line
+        } else {
+            let endsWithNewline = rows.last?.isEmpty == true
+            rows.insert(line, at: endsWithNewline ? rows.count - 1 : rows.count)
+        }
+        let updated = rows.joined(separator: "\n")
+        guard let reread = parseStrict(updated) else { throw UpdateError.unreadable }
+        guard reread.first(where: { $0.name == key })?.value == value else { throw UpdateError.unsupportedValue }
+        return updated
+    }
+
+    private static func editableAssignments(in body: String) -> [(line: Int, export: String, key: String)]? {
+        guard parseStrict(body) != nil else { return nil }
+        var assignments: [(line: Int, export: String, key: String)] = []
+        for (index, line) in lines(of: body).enumerated() {
+            let row = line.trimmingCharacters(in: .whitespaces)
+            if row.isEmpty || row.hasPrefix("#") { continue }
+            guard let assignment = assignment(in: row), isPlainValue(assignment.value) else { return nil }
+            assignments.append((index, assignment.export, assignment.key))
+        }
+        return assignments
+    }
+
+    private static func isPlainValue(_ value: String) -> Bool {
+        let special: Set<Character> = ["\"", "'", "`", "\\"]
+        if !value.contains(where: special.contains) {
+            return !value.contains(" #")
+        }
+        guard let quote = value.first, quote == "\"" || quote == "'", value.count >= 2, value.last == quote
+        else { return false }
+        return !value.dropFirst().dropLast().contains(where: special.contains)
+    }
+
+    private static func lines(of text: String) -> [String] {
+        text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: .newlines)
+    }
+
+    private static func assignment(in row: String) -> (export: String, key: String, value: String)? {
+        var export = ""
+        var rest = row
+        if row.count > exportPrefix.count, row.lowercased().hasPrefix(exportPrefix) {
+            export = String(row.prefix(exportPrefix.count))
+            rest = String(row.dropFirst(exportPrefix.count)).trimmingCharacters(in: .whitespaces)
+        }
+        guard let separator = rest.firstIndex(of: "=") else { return nil }
+        let key = String(rest[..<separator]).trimmingCharacters(in: .whitespaces)
+        let value = String(rest[rest.index(after: separator)...]).trimmingCharacters(in: .whitespaces)
+        return isValidKey(key) ? (export, key, value) : nil
     }
 
     static func isValidKey(_ key: String) -> Bool {

@@ -8,9 +8,23 @@ struct EditorMetadataSection: View {
         HStack(spacing: 10) {
             typePicker
             environmentPicker
+            spacePicker
             folderPicker
         }
         .controlSize(.small)
+    }
+
+    private var spacePicker: some View {
+        Picker("Space", selection: $editor.draft.space) {
+            ForEach(LibraryNames.including(editor.draft.space, in: library.spaces), id: \.self) { space in
+                Label { Text(space) } icon: { Image(nsImage: library.spaceMenuDot(space)) }
+                    .tag(space)
+            }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .fixedSize()
+        .help("Space")
     }
 
     private var typePicker: some View {
@@ -44,7 +58,7 @@ struct EditorMetadataSection: View {
     private var folderPicker: some View {
         HStack(spacing: 2) {
             Picker("Folder", selection: $editor.draft.folder) {
-                ForEach(SecretLibraryStore.sorted(folders: library.folders + [editor.draft.folder]), id: \.self) { folder in
+                ForEach(LibraryNames.sorted([editor.draft.folder] + library.folders(inSpace: editor.draft.space)), id: \.self) { folder in
                     Text(folder).tag(folder)
                 }
             }
@@ -53,9 +67,10 @@ struct EditorMetadataSection: View {
             .fixedSize()
             .help("Folder")
             FieldIconButton(systemName: "plus", help: "New Folder…") {
-                if let name = MacAlerts.promptNewFolder() {
-                    library.addFolder(name)
-                    editor.draft.folder = name
+                if let name = MacAlerts.promptNewFolder(),
+                   let folder = library.addFolder(name, inSpace: editor.draft.space)
+                {
+                    editor.draft.folder = folder
                 }
             }
         }

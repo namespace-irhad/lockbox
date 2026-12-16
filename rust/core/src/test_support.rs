@@ -31,6 +31,7 @@ pub(crate) fn sample_draft() -> SecretDraft {
     SecretDraft {
         id: None,
         title: "Stripe".into(),
+        space: "Acme".into(),
         folder: "Work".into(),
         environment: Environment::Production,
         secret_type: SecretType::ApiKey,
@@ -60,8 +61,9 @@ pub(crate) fn raw_secret(vault: &VaultService, id: &str) -> EncryptedSecretRecor
 }
 
 pub(crate) fn overwrite_raw(vault: &VaultService, record: &EncryptedSecretRecord) {
+    let stored_at = raw_secret(vault, &record.id).updated_at;
     vault
         .store
-        .update_secret(record, None, VERSION_CAP)
+        .update_secret(record, None, VERSION_CAP, &stored_at)
         .unwrap();
 }

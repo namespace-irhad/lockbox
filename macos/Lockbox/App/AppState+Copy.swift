@@ -15,9 +15,10 @@ extension AppState {
         return editor.draft.primaryCopy
     }
 
-    func copyText(_ text: String, label: String? = nil, mark: ClipboardService.Mark = .none) {
-        guard !text.isEmpty else { return }
-        clipboard.copy(text, mark: mark, label: label)
+    @discardableResult
+    func copyText(_ text: String, label: String? = nil, mark: ClipboardService.Mark = .none) -> Bool {
+        guard !text.isEmpty else { return false }
+        return clipboard.copy(text, mark: mark, label: label)
     }
 
     func copyField(_ field: EditorField) {
@@ -44,19 +45,27 @@ extension AppState {
         clipboard.copy(primary.value, mark: mark, label: primary.label)
     }
 
-    func copyPrimary(id: String) {
+    @discardableResult
+    func copyPrimary(id: String) -> Bool {
+        var copied = false
         session.perform {
             guard let primary = try session.require().getSecret(id: id).primaryCopy else { return }
-            copyText(primary.value, label: primary.label)
+            copied = copyText(primary.value, label: primary.label)
         }
+        return copied
     }
 
     func copyTOTP() {
         guard let config = selectedTOTPConfig else { return }
-        copyOneTimeCode(TOTP.code(config))
+        copyOneTimeCode(config)
     }
 
-    func copyOneTimeCode(_ code: String, isNext: Bool = false, mark: ClipboardService.Mark = .none) {
+    func copyOneTimeCode(_ config: TOTPConfig, mark: ClipboardService.Mark = .none) {
+        let copy = TOTP.codeToCopy(config)
+        copyOneTimeCode(copy.code, isNext: copy.isNext, mark: mark)
+    }
+
+    func copyOneTimeCode(_ code: String, isNext: Bool, mark: ClipboardService.Mark) {
         let label = isNext ? String(localized: "Next one-time code") : String(localized: "One-time code")
         copyText(code, label: label, mark: mark)
     }

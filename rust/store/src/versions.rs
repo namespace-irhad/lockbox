@@ -63,7 +63,7 @@ pub(crate) fn insert_version(
     conn.execute(
         &format!(
             "INSERT INTO secret_versions ({VERSION_COLUMNS}) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)"
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"
         ),
         params![
             record.secret_id,
@@ -73,6 +73,7 @@ pub(crate) fn insert_version(
             record.encrypted.content,
             record.encrypted.notes,
             record.encrypted.url,
+            record.encrypted.space,
             record.environment,
             record.secret_type,
             record.saved_at,
@@ -122,6 +123,7 @@ mod tests {
         store.insert_secret(&test_secret("s1")).unwrap();
         store.insert_version(&test_version("s1", 1), 10).unwrap();
 
+        store.trash_secret("s1", "t1").unwrap();
         store.purge_secret("s1").unwrap();
         assert!(store.list_versions("s1").unwrap().is_empty());
         assert!(store.list_all_versions().unwrap().is_empty());

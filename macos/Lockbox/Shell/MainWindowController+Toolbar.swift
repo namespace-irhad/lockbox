@@ -89,9 +89,7 @@ extension MainWindowController: NSToolbarDelegate, NSToolbarItemValidation {
     }
 
     @objc private func searchChanged(_ sender: NSSearchField) {
-        withTransaction(\.disablesAnimations, true) {
-            appState.library.searchQuery = sender.stringValue
-        }
+        appState.library.search(sender.stringValue)
     }
 }
 
@@ -108,7 +106,8 @@ extension MainWindowController: NSSearchFieldDelegate {
             return true
         }
         if commandSelector == #selector(NSResponder.insertNewline(_:)) {
-            guard let first = appState.library.visibleSecrets.first else { return true }
+            appState.library.searchNow(control.stringValue)
+            guard let first = appState.library.firstVisibleSecret else { return true }
             appState.trySelect(first.id)
             window?.makeFirstResponder(nil)
             return true

@@ -37,21 +37,28 @@ struct PaletteSearchField: View {
 }
 
 struct PaletteResults: View {
+    @ObservedObject var library: SecretLibraryStore
     let matches: [SecretSummary]
     let highlighted: Int
     let onPick: (SecretSummary) -> Void
     @Namespace private var highlight
 
     var body: some View {
+        let current = min(highlighted, matches.count - 1)
         VStack(spacing: 2) {
             ForEach(Array(matches.enumerated()), id: \.element.id) { index, secret in
                 Button {
                     onPick(secret)
                 } label: {
-                    PaletteRow(secret: secret, isHighlighted: index == highlighted, highlight: highlight)
+                    PaletteRow(
+                        secret: secret,
+                        spaceTint: library.usesSeveralSpaces ? library.spaceTint(secret.space) : nil,
+                        isHighlighted: index == current,
+                        highlight: highlight
+                    )
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(index == highlighted ? .isSelected : [])
+                .accessibilityAddTraits(index == current ? .isSelected : [])
             }
         }
         .padding(8)
@@ -98,8 +105,13 @@ struct PaletteKeyHints: View {
 
 private struct PaletteRow: View {
     let secret: SecretSummary
+    let spaceTint: Color?
     let isHighlighted: Bool
     let highlight: Namespace.ID
+
+    private var location: String {
+        spaceTint == nil ? secret.folder : "\(secret.space) · \(secret.folder)"
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -109,10 +121,17 @@ private struct PaletteRow: View {
             EnvBadge(environment: secret.environment)
                 .environment(\.backgroundProminence, isHighlighted ? .increased : .standard)
             Spacer(minLength: 8)
-            Text(secret.folder)
-                .font(.caption)
-                .foregroundStyle(isHighlighted ? Color.white.opacity(0.85) : Color.secondary)
-                .lineLimit(1)
+            HStack(spacing: 5) {
+                if let spaceTint {
+                    Circle()
+                        .fill(isHighlighted ? Color.white.opacity(0.9) : spaceTint)
+                        .frame(width: 6, height: 6)
+                }
+                Text(verbatim: location)
+                    .lineLimit(1)
+            }
+            .font(.caption)
+            .foregroundStyle(isHighlighted ? Color.white.opacity(0.85) : Color.secondary)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
@@ -124,10 +143,12 @@ private struct PaletteRow: View {
                     .matchedGeometryEffect(id: "highlight", in: highlight)
             }
         }
-        .animation(Motion.reduced ? nil : .snappy(duration: Motion.fadeDuration), value: isHighlighted)
+        .animation(Motion.highlight, value: isHighlighted)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(verbatim: "\(secret.title), \(secret.secretType.singular), \(secret.environment.label), \(secret.folder)"))
+        .accessibilityLabel(Text(verbatim: [secret.title, secret.secretType.singular, secret.environment.badgeLabel, location]
+                .compactMap { $0 }
+                .joined(separator: ", ")))
     }
 }
 

@@ -14,6 +14,8 @@ enum SecretMask {
         guard let equals = envLine.firstIndex(of: "="),
               EnvFormat.isValidKey(String(envLine[..<equals]))
         else { return line(envLine) }
-        return envLine[...equals] + line(String(envLine[envLine.index(after: equals)...]))
+        let value = String(envLine[envLine.index(after: equals)...])
+        guard !value.isEmpty, !value.hasPrefix("=") else { return line(envLine) }
+        return envLine[...equals] + line(value)
     }
 }

@@ -20,13 +20,16 @@ final class AppState: ObservableObject {
     private(set) var editor: EditorStore!
 
     private var manualLockPending = false
-    private var sheetShownAt: Date?
+    private var idleLockDeferredSince: Date?
     private var cancellables: Set<AnyCancellable> = []
 
     init() {
         security = SecurityStore(appState: self)
         library = SecretLibraryStore(appState: self)
         editor = EditorStore(appState: self)
+        clipboard.selectedSecretId = { [weak self] in
+            self?.library.selectedId
+        }
         session.onBusyChanged = { [weak self] busy in
             self?.isBusy = busy
         }
@@ -36,9 +39,10 @@ final class AppState: ObservableObject {
         session.onSettled = { [weak self] in
             self?.firePendingLock()
         }
-        security.$activeSheet
-            .sink { [weak self] sheet in
-                self?.sheetShownAt = sheet == nil ? nil : Date()
+        Publishers.CombineLatest(security.$activeSheet, security.$onboarding.map { $0?.step }.removeDuplicates())
+            .sink { [weak self] sheet, onboardingStep in
+                let defers = Self.defersIdleLock(sheet: sheet, onboardingStep: onboardingStep)
+                self?.idleLockDeferredSince = defers ? Date() : nil
             }
             .store(in: &cancellables)
     }
@@ -71,51 +75,56 @@ final class AppState: ObservableObject {
     }
 
     func forceLock(reason: AutoLockController.LockReason) {
-        guard security.stage == .unlocked else { return }
+        guard security.stage == .unlocked || isBusy else { return }
         if reason == .idle, recoverySheetDefersIdleLock {
-            return
-        }
-        if isBusy {
-            security.pendingLock = reason
             return
         }
         if MacAlerts.isPresenting {
             NSApp.abortModal()
         }
-        var savedTitle: String?
-        var discardedEdits = false
+        if isBusy {
+            security.pendingLock = reason
+            return
+        }
+        guard security.stage == .unlocked else { return }
+        var edits: EditsAtLock?
         if editor.isDirty {
-            if editor.canSave, saveCurrentDraft() {
-                savedTitle = editor.draft.title
+            if library.selectedChangedExternally {
+                edits = .discardedAfterOutsideChange
+            } else if editor.canSave, saveCurrentDraft() {
+                edits = .saved
             } else {
-                discardedEdits = true
+                edits = .discarded
             }
         }
         performLock()
-        lockNotice = Self.lockNotice(reason: reason, savedTitle: savedTitle, discardedEdits: discardedEdits)
+        lockNotice = Self.lockNotice(reason: reason, edits: edits)
     }
 
     func clearUnlockedState() {
         security.pendingLock = nil
         manualLockPending = false
-        clipboard.clearIfOurs()
+        clipboard.reset()
         library.clear()
         errorMessage = nil
     }
 
     private var recoverySheetDefersIdleLock: Bool {
-        switch security.activeSheet {
+        guard let idleLockDeferredSince else { return false }
+        let grace = TimeInterval(AutoLockController.timeoutSeconds) * Self.recoverySheetGraceInTimeouts
+        return Date().timeIntervalSince(idleLockDeferredSince) < grace
+    }
+
+    private static func defersIdleLock(sheet: SecuritySheet?, onboardingStep: OnboardingStep?) -> Bool {
+        switch sheet {
         case .recoveryKey, .resetPassword:
-            guard let sheetShownAt else { return true }
-            let grace = TimeInterval(AutoLockController.timeoutSeconds) * Self.recoverySheetGraceInTimeouts
-            return Date().timeIntervalSince(sheetShownAt) < grace
-        default:
-            return false
+            true
+        case .recoveryUnlock, .changePassword, nil:
+            onboardingStep == .recoveryKey
         }
     }
 
     private func performLock() {
-        flagUnconfirmedRecoveryKey()
         security.needsPasswordReset = false
         security.activeSheet = nil
         security.hasAutoPrompted = true
@@ -124,12 +133,6 @@ final class AppState: ObservableObject {
         clearUnlockedState()
         security.stage = .locked
         lockNotice = nil
-    }
-
-    private func flagUnconfirmedRecoveryKey() {
-        if case .recoveryKey = security.activeSheet {
-            UserDefaults.standard.set(true, forKey: PreferenceKey.recoveryKeyMissing)
-        }
     }
 
     private func firePendingLock() {
@@ -143,11 +146,7 @@ final class AppState: ObservableObject {
         forceLock(reason: reason)
     }
 
-    private static func lockNotice(
-        reason: AutoLockController.LockReason,
-        savedTitle: String?,
-        discardedEdits: Bool
-    ) -> String {
+    private static func lockNotice(reason: AutoLockController.LockReason, edits: EditsAtLock?) -> String {
         var lines: [String] = []
         switch reason {
         case .idle:
@@ -157,11 +156,22 @@ final class AppState: ObservableObject {
         case .screenLock:
             lines.append(String(localized: "Locked when the screen locked"))
         }
-        if let savedTitle {
-            lines.append(String(localized: "Your edits to “\(savedTitle)” were saved."))
-        } else if discardedEdits {
+        switch edits {
+        case .saved:
+            lines.append(String(localized: "Your edits were saved."))
+        case .discarded:
             lines.append(String(localized: "Unsaved edits could not be kept and were discarded."))
+        case .discardedAfterOutsideChange:
+            lines.append(String(localized: "Unsaved edits were discarded because the secret was changed outside Lockbox."))
+        case nil:
+            break
         }
         return lines.joined(separator: "\n")
     }
+}
+
+private enum EditsAtLock {
+    case saved
+    case discarded
+    case discardedAfterOutsideChange
 }

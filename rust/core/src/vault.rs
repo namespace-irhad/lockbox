@@ -3,9 +3,10 @@ use crate::session_key::SessionKey;
 use crate::{CoreError, CoreResult};
 use chrono::Utc;
 use lockbox_crypto::{
-    decode_recovery, derive_password_key, encode_recovery, generate_recovery_secret, generate_salt,
-    generate_vault_key, recovery_kek, unwrap_key, wrap_key, Argon2Config, DEVICE_AAD, KEY_LEN,
-    PASSWORD_AAD, RECOVERY_AAD, SALT_LEN,
+    decode_recovery, decrypt, derive_password_key, encode_recovery, encrypt,
+    generate_recovery_secret, generate_salt, generate_vault_key, recovery_kek, unwrap_key,
+    wrap_key, Argon2Config, DEVICE_AAD, KEY_LEN, PASSWORD_AAD, RECOVERY_AAD, RECOVERY_SECRET_LEN,
+    SALT_LEN,
 };
 use lockbox_store::{Store, VaultMetaRecord};
 use std::path::Path;
@@ -13,6 +14,7 @@ use zeroize::Zeroizing;
 
 pub const MIN_MASTER_PASSWORD_LEN: u32 = 15;
 pub const TRASH_RETENTION_DAYS: u32 = 30;
+const UI_STATE_AAD: &[u8] = b"lockbox-ui-state-v1";
 
 #[derive(Debug, Clone)]
 pub struct VaultStatus {
@@ -47,6 +49,15 @@ impl VaultService {
     pub fn validate_backup(path: impl AsRef<Path>) -> CoreResult<()> {
         let meta = Store::probe(path)?.ok_or(CoreError::NotInitialized)?;
         validated_kdf(&meta).map(drop)
+    }
+
+    pub fn restore(path: &Path, backup: &Path, set_aside: &Path) -> CoreResult<Self> {
+        Self::validate_backup(backup)?;
+        Ok(Self {
+            store: Store::restore(path, backup, set_aside)?,
+            session: None,
+            kdf_for_new_passwords: Argon2Config::default(),
+        })
     }
 
     pub fn status(&self) -> CoreResult<VaultStatus> {
@@ -106,9 +117,22 @@ impl VaultService {
 
     pub fn generate_recovery_code(&self) -> CoreResult<String> {
         let vault_key = self.require_key()?;
+        if self.store.vault_flags()?.has_recovery {
+            return Err(CoreError::InvalidState(
+                "a recovery key is already set up, so replacing it needs the master password",
+            ));
+        }
         let secret = generate_recovery_secret();
         let wrap = wrap_key(&recovery_kek(&secret), vault_key, RECOVERY_AAD)?;
         self.store.set_recovery_wrap(Some(&wrap), &now_iso())?;
+        Ok(encode_recovery(&secret))
+    }
+
+    pub fn replace_recovery_code(&mut self, master_password: &str) -> CoreResult<String> {
+        self.require_key()?;
+        self.verify_password(master_password)?;
+        let secret = generate_recovery_secret();
+        self.rotate_vault_key(master_password, Some(&secret))?;
         Ok(encode_recovery(&secret))
     }
 
@@ -131,7 +155,16 @@ impl VaultService {
     }
 
     pub fn reset_password(&mut self, new_password: &str) -> CoreResult<()> {
+        self.require_key()?;
         require_strong(new_password)?;
+        self.rotate_vault_key(new_password, None)
+    }
+
+    fn rotate_vault_key(
+        &mut self,
+        password: &str,
+        recovery_secret: Option<&[u8; RECOVERY_SECRET_LEN]>,
+    ) -> CoreResult<()> {
         let old_key = self.require_key()?;
         let new_key = generate_vault_key();
         let secrets = self
@@ -146,12 +179,36 @@ impl VaultService {
             .into_iter()
             .map(|record| reseal_version(old_key, &new_key, record))
             .collect::<CoreResult<Vec<_>>>()?;
-        self.store.rotate_vault(
-            &self.password_meta(new_password, &new_key)?,
-            &secrets,
-            &versions,
-        )?;
+        let readable_ui_state = self
+            .store
+            .ui_state()?
+            .and_then(|sealed| open_ui_state(old_key, &sealed).ok());
+        let ui_state = match readable_ui_state {
+            Some(state) => seal_ui_state(&new_key, &state)?,
+            None => None,
+        };
+        let mut meta = self.password_meta(password, &new_key)?;
+        meta.wrapped_vault_key_recovery = recovery_secret
+            .map(|secret| wrap_key(&recovery_kek(secret), &new_key, RECOVERY_AAD))
+            .transpose()?;
+        self.store
+            .rotate_vault(&meta, ui_state.as_deref(), &secrets, &versions)?;
         self.start_session(&new_key);
+        Ok(())
+    }
+
+    pub fn ui_state(&self) -> CoreResult<String> {
+        let key = self.require_key()?;
+        match self.store.ui_state()? {
+            Some(sealed) => open_ui_state(key, &sealed),
+            None => Ok(String::new()),
+        }
+    }
+
+    pub fn set_ui_state(&self, state: &str) -> CoreResult<()> {
+        let key = self.require_key()?;
+        self.store
+            .set_ui_state(seal_ui_state(key, state)?.as_deref())?;
         Ok(())
     }
 
@@ -249,6 +306,19 @@ fn validated_kdf(meta: &VaultMetaRecord) -> CoreResult<Argon2Config> {
     Ok(kdf)
 }
 
+fn seal_ui_state(key: &[u8; KEY_LEN], state: &str) -> CoreResult<Option<Vec<u8>>> {
+    if state.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(encrypt(key, state.as_bytes(), UI_STATE_AAD)?))
+}
+
+fn open_ui_state(key: &[u8; KEY_LEN], sealed: &[u8]) -> CoreResult<String> {
+    let bytes = decrypt(key, sealed, UI_STATE_AAD)
+        .map_err(|err| map_decrypt_failure(err, CoreError::TamperDetected))?;
+    String::from_utf8(bytes).map_err(|_| CoreError::TamperDetected)
+}
+
 fn device_kek(device_key: &[u8]) -> CoreResult<Zeroizing<[u8; KEY_LEN]>> {
     if device_key.len() != KEY_LEN {
         return Err(CoreError::InvalidInput("device key must be 32 bytes"));
@@ -271,6 +341,7 @@ mod tests {
     const V4_FIXTURE_PASSWORD: &str = "fixture-master-password";
     const V4_FIXTURE_RECOVERY_CODE: &str = "36HZ-CTL7-LBZH-OJOF-GPJG-IHKF-UV5M-6VAV";
     const V4_FIXTURE_DEVICE_KEY: [u8; KEY_LEN] = [7; KEY_LEN];
+    const V4_FIXTURE_TRASHED_ID: &str = "a8441bbd-228a-44e2-9375-c2701a9205e2";
 
     #[test]
     fn v4_fixture_vault_opens_and_stays_usable_after_edits_and_rotation() {
@@ -281,6 +352,21 @@ mod tests {
         VaultService::validate_backup(&path).unwrap();
 
         let mut vault = VaultService::open(&path).unwrap();
+        let aad_versions = |vault: &VaultService| {
+            let secrets = vault.store.list_all_secrets().unwrap();
+            let versions = vault.store.list_all_versions().unwrap();
+            secrets
+                .iter()
+                .map(|record| record.aad_version)
+                .chain(versions.iter().map(|record| record.aad_version))
+                .collect::<Vec<_>>()
+        };
+        assert!(aad_versions(&vault).iter().all(|version| *version == 2));
+        vault.store.restore_secret(V4_FIXTURE_TRASHED_ID).unwrap();
+        vault
+            .store
+            .trash_secret(V4_FIXTURE_TRASHED_ID, &now_iso())
+            .unwrap();
         let status = vault.status().unwrap();
         assert!(status.initialized && status.has_recovery && status.has_device_key);
         assert!(matches!(
@@ -293,6 +379,7 @@ mod tests {
         assert_eq!(listed.len(), 1);
         let live = vault.get_secret(&listed[0].id).unwrap();
         assert_eq!(live.title, "Stripe Live");
+        assert_eq!(live.space, crate::DEFAULT_SPACE);
         assert_eq!(live.folder, "Work");
         assert_eq!(live.environment, Environment::Production);
         assert_eq!(live.secret_type, SecretType::ApiKey);
@@ -308,6 +395,7 @@ mod tests {
         let versions = vault.list_versions(&live.id).unwrap();
         assert_eq!(versions.len(), 1);
         assert_eq!(versions[0].title, "Stripe");
+        assert_eq!(versions[0].space, crate::DEFAULT_SPACE);
         assert_eq!(versions[0].fields[0].value, "sk_live_123");
 
         let trashed = vault.list_trashed().unwrap();
@@ -332,15 +420,21 @@ mod tests {
         vault
             .change_password(V4_FIXTURE_PASSWORD, NEXT_PASSWORD)
             .unwrap();
+        let upgraded = aad_versions(&vault);
+        assert_eq!(upgraded.len(), 5);
+        assert!(upgraded
+            .iter()
+            .all(|version| *version == crate::sealing::AAD_VERSION));
         drop(vault);
 
         let mut reopened = VaultService::open(&path).unwrap();
         reopened.unlock(NEXT_PASSWORD).unwrap();
-        assert_eq!(
-            reopened.get_secret(&live.id).unwrap().title,
-            "Stripe Rotated"
-        );
-        assert_eq!(reopened.list_versions(&live.id).unwrap().len(), 2);
+        let rotated = reopened.get_secret(&live.id).unwrap();
+        assert_eq!(rotated.title, "Stripe Rotated");
+        assert_eq!(rotated.space, "Acme");
+        let versions = reopened.list_versions(&live.id).unwrap();
+        assert_eq!(versions.len(), 2);
+        assert_eq!(versions[0].space, crate::DEFAULT_SPACE);
     }
 
     #[test]
@@ -364,6 +458,7 @@ mod tests {
         reopened.unlock(TEST_PASSWORD).unwrap();
         let loaded = reopened.get_secret(&saved.id).unwrap();
         assert_eq!(loaded.title, "Stripe");
+        assert_eq!(loaded.space, "Acme");
         assert_eq!(loaded.folder, "Work");
         assert_eq!(loaded.fields, saved.fields);
         assert_eq!(loaded.notes, "rotate quarterly");
@@ -456,14 +551,58 @@ mod tests {
         ));
         vault.unlock_with_recovery(&code).unwrap();
         assert!(vault.status().unwrap().unlocked);
+        assert!(matches!(
+            vault.generate_recovery_code().unwrap_err(),
+            CoreError::InvalidState(_)
+        ));
+    }
 
-        let newer = vault.generate_recovery_code().unwrap();
+    #[test]
+    fn replacing_the_recovery_key_rotates_the_vault_key() {
+        let (_dir, mut vault) = unlocked_vault();
+        let saved = vault.save_secret(sample_draft()).unwrap();
+        let code = vault.generate_recovery_code().unwrap();
+        vault.enroll_device_key(&TEST_KEY).unwrap();
+        let old_key = *vault.require_key().unwrap();
+
+        assert!(matches!(
+            vault
+                .replace_recovery_code("wrong-password-xx")
+                .unwrap_err(),
+            CoreError::InvalidPassword
+        ));
+        let newer = vault.replace_recovery_code(TEST_PASSWORD).unwrap();
+        assert_ne!(newer, code);
+        assert_ne!(*vault.require_key().unwrap(), old_key);
+        assert!(matches!(
+            crate::sealing::decrypt_secret(
+                &old_key,
+                vault.store.get_secret(&saved.id).unwrap().unwrap()
+            )
+            .unwrap_err(),
+            CoreError::TamperDetected
+        ));
+        let status = vault.status().unwrap();
+        assert!(status.unlocked && status.has_recovery && !status.has_device_key);
+
         vault.lock();
         assert!(matches!(
             vault.unlock_with_recovery(&code).unwrap_err(),
             CoreError::InvalidRecoveryCode
         ));
         vault.unlock_with_recovery(&newer).unwrap();
+        assert_eq!(
+            vault.get_secret(&saved.id).unwrap().fields[0].value,
+            "sk_live_123"
+        );
+        vault.lock();
+        vault.unlock(TEST_PASSWORD).unwrap();
+
+        vault.lock();
+        assert!(matches!(
+            vault.replace_recovery_code(TEST_PASSWORD).unwrap_err(),
+            CoreError::Locked
+        ));
     }
 
     #[test]
@@ -638,6 +777,115 @@ mod tests {
     }
 
     #[test]
+    fn ui_state_is_sealed_and_follows_key_rotation_and_backups() {
+        let (dir, mut vault) = unlocked_vault();
+        assert_eq!(vault.ui_state().unwrap(), "");
+        vault
+            .set_ui_state(r#"{"folders":["Secret Project"]}"#)
+            .unwrap();
+        let sealed = vault.store.ui_state().unwrap().unwrap();
+        assert!(!sealed.windows(6).any(|window| window == b"Secret"));
+
+        vault.change_password(TEST_PASSWORD, NEXT_PASSWORD).unwrap();
+        assert_ne!(vault.store.ui_state().unwrap().unwrap(), sealed);
+        assert_eq!(
+            vault.ui_state().unwrap(),
+            r#"{"folders":["Secret Project"]}"#
+        );
+
+        let backup = dir.path().join("backup.lockboxbackup");
+        vault.export_backup(&backup).unwrap();
+        let mut restored = VaultService::open(&backup).unwrap();
+        restored.unlock(NEXT_PASSWORD).unwrap();
+        assert_eq!(
+            restored.ui_state().unwrap(),
+            r#"{"folders":["Secret Project"]}"#
+        );
+
+        vault.set_ui_state("").unwrap();
+        assert_eq!(vault.store.ui_state().unwrap(), None);
+        vault.lock();
+        assert!(matches!(vault.ui_state().unwrap_err(), CoreError::Locked));
+        assert!(matches!(
+            vault.set_ui_state("x").unwrap_err(),
+            CoreError::Locked
+        ));
+    }
+
+    #[test]
+    fn tampered_ui_state_is_detected_and_dropped_by_key_rotation() {
+        let (_dir, mut vault) = unlocked_vault();
+        let saved = vault.save_secret(sample_draft()).unwrap();
+        vault.set_ui_state("{}").unwrap();
+        let mut sealed = vault.store.ui_state().unwrap().unwrap();
+        *sealed.last_mut().unwrap() ^= 1;
+        vault.store.set_ui_state(Some(&sealed)).unwrap();
+        assert!(matches!(
+            vault.ui_state().unwrap_err(),
+            CoreError::TamperDetected
+        ));
+
+        vault.change_password(TEST_PASSWORD, NEXT_PASSWORD).unwrap();
+        assert_eq!(vault.store.ui_state().unwrap(), None);
+        assert_eq!(vault.ui_state().unwrap(), "");
+        vault.store.set_ui_state(Some(&sealed)).unwrap();
+        vault.reset_password(TEST_PASSWORD).unwrap();
+        vault.store.set_ui_state(Some(&sealed)).unwrap();
+        vault.replace_recovery_code(TEST_PASSWORD).unwrap();
+        assert_eq!(vault.store.ui_state().unwrap(), None);
+        vault.lock();
+        vault.store.set_ui_state(Some(&sealed)).unwrap();
+        vault.unlock(TEST_PASSWORD).unwrap();
+        assert_eq!(vault.get_secret(&saved.id).unwrap().title, "Stripe");
+    }
+
+    #[test]
+    fn a_tampered_secret_still_stops_key_rotation() {
+        let (_dir, mut vault) = unlocked_vault();
+        let saved = vault.save_secret(sample_draft()).unwrap();
+        let mut record = vault.store.get_secret(&saved.id).unwrap().unwrap();
+        *record.encrypted.title.last_mut().unwrap() ^= 1;
+        crate::test_support::overwrite_raw(&vault, &record);
+        assert!(matches!(
+            vault
+                .change_password(TEST_PASSWORD, NEXT_PASSWORD)
+                .unwrap_err(),
+            CoreError::TamperDetected
+        ));
+        vault.lock();
+        vault.unlock(TEST_PASSWORD).unwrap();
+    }
+
+    #[test]
+    fn restore_validates_the_backup_and_opens_it_locked() {
+        let (dir, vault) = unlocked_vault();
+        let backup = dir.path().join("backup.lockboxbackup");
+        vault.export_backup(&backup).unwrap();
+        let saved = vault.save_secret(sample_draft()).unwrap();
+        let path = dir.path().join("vault.db");
+        let aside = dir.path().join("vault.db.pre-restore");
+
+        assert!(matches!(
+            VaultService::restore(&path, &backup, &aside).err().unwrap(),
+            CoreError::VaultInUse
+        ));
+        drop(vault);
+        let junk = dir.path().join("junk.lockboxbackup");
+        std::fs::write(&junk, vec![7_u8; 4096]).unwrap();
+        assert!(VaultService::restore(&path, &junk, &aside).is_err());
+        assert!(!aside.exists());
+
+        let mut restored = VaultService::restore(&path, &backup, &aside).unwrap();
+        assert!(!restored.status().unwrap().unlocked);
+        restored.unlock(TEST_PASSWORD).unwrap();
+        assert!(restored.list_secrets().unwrap().is_empty());
+        drop(restored);
+        let mut set_aside = VaultService::open(&aside).unwrap();
+        set_aside.unlock(TEST_PASSWORD).unwrap();
+        set_aside.get_secret(&saved.id).unwrap();
+    }
+
+    #[test]
     fn validate_backup_is_read_only_and_checks_contents() {
         let (dir, mut vault) = open_temp();
         let uninitialized = dir.path().join("uninitialized.db");
@@ -675,7 +923,7 @@ mod tests {
             let (dir, mut vault) = unlocked_vault();
             let mut meta = vault.store.get_vault_meta().unwrap().unwrap();
             tamper(&mut meta);
-            vault.store.rotate_vault(&meta, &[], &[]).unwrap();
+            vault.store.rotate_vault(&meta, None, &[], &[]).unwrap();
             vault.lock();
             assert!(matches!(
                 vault.unlock(TEST_PASSWORD).unwrap_err(),

@@ -12,7 +12,8 @@ import Testing
         Secret(
             id: "abc-123",
             title: "Database",
-            folder: "Personal",
+            space: "Work",
+            folder: "Backend",
             environment: .production,
             secretType: type,
             fields: fields,
@@ -29,7 +30,8 @@ import Testing
     @Test func fromSecretMapsEverything() {
         let draft = Draft.from(makeSecret())
         #expect(draft.title == "Database")
-        #expect(draft.folder == "Personal")
+        #expect(draft.space == "Work")
+        #expect(draft.folder == "Backend")
         #expect(draft.environment == .production)
         #expect(draft.secretType == .envFile)
         #expect(draft.fields.map(\.name) == ["user", "pass"])
@@ -60,6 +62,10 @@ import Testing
         var hiddenEdit = Draft.from(secret)
         hiddenEdit.fields[0].hidden = true
         #expect(hiddenEdit.isDirty(against: secret) == true)
+
+        var spaceEdit = Draft.from(secret)
+        spaceEdit.space = "Personal"
+        #expect(spaceEdit.isDirty(against: secret) == true)
     }
 
     @Test func untouchedDraftSavesBackTheSameSecret() {
@@ -68,6 +74,8 @@ import Testing
         let out = draft.toSecretDraft(id: secret.id)
         #expect(out.id == "abc-123")
         #expect(out.title == secret.title)
+        #expect(out.space == secret.space)
+        #expect(out.folder == secret.folder)
         #expect(out.environment == secret.environment)
         #expect(out.secretType == secret.secretType)
         #expect(out.fields == secret.fields)
@@ -131,19 +139,20 @@ import Testing
         #expect(draft.fields[0].hidden == true)
     }
 
-    @Test func pastedEnvTextKeepsMatchingFieldsAndUnnamedValues() {
+    @Test func pastedEnvTextUpdatesMatchingFieldsAndKeepsTheRest() {
         let apiKey = EditorField(name: "api key", value: "old", hidden: false)
         let unnamed = EditorField(name: " ", value: "loose value", hidden: true)
-        let dropped = EditorField(name: "obsolete", value: "x", hidden: true)
-        var draft = Draft(fields: [apiKey, unnamed, dropped])
+        let untouched = EditorField(name: "obsolete", value: "x", hidden: true)
+        var draft = Draft(fields: [apiKey, unnamed, untouched])
 
         draft.applyPastedText("API_KEY=new\nREGION=eu")
 
-        #expect(draft.fields.map(\.name) == ["api key", "REGION", " "])
-        #expect(draft.fields.map(\.value) == ["new", "eu", "loose value"])
+        #expect(draft.fields.map(\.name) == ["api key", "REGION", "obsolete", " "])
+        #expect(draft.fields.map(\.value) == ["new", "eu", "x", "loose value"])
         #expect(draft.fields[0].id == apiKey.id)
         #expect(draft.fields[0].hidden == false)
-        #expect(draft.fields[2].id == unnamed.id)
+        #expect(draft.fields[2].id == untouched.id)
+        #expect(draft.fields[3].id == unnamed.id)
     }
 
     @Test func pastedRawTextReplacesTheOnlyFieldValue() {
@@ -153,15 +162,14 @@ import Testing
         #expect(draft.fields[0].value == "ghp_raw")
     }
 
-    @Test func pastedRawTextCollapsesSeveralFieldsIntoOne() {
+    @Test func pastedRawTextIsAddedNextToSeveralFields() {
         var draft = Draft(fields: [
             EditorField(name: "user", value: "admin", hidden: false),
             EditorField(name: "pass", value: "s3cret", hidden: true),
         ])
         draft.applyPastedText("not an env file")
-        #expect(draft.fields.count == 1)
-        #expect(draft.fields[0].value == "not an env file")
-        #expect(draft.fields[0].hidden == false)
+        #expect(draft.fields.map(\.value) == ["admin", "s3cret", "not an env file"])
+        #expect(draft.fields[2].hidden == true)
     }
 
     @Test func pastedTextBecomesTheBodyOfTextTypes() {
@@ -214,18 +222,19 @@ import Testing
     }
 
     @Test func newDraftStartsWithOneHiddenStarterField() {
-        let untitled = Draft.new(type: .apiKey, title: nil, folder: "Work")
+        let untitled = Draft.new(type: .apiKey, title: nil, space: "Work", folder: "Backend")
         #expect(untitled.title == SecretType.apiKey.defaultTitle)
-        #expect(untitled.folder == "Work")
+        #expect(untitled.space == "Work")
+        #expect(untitled.folder == "Backend")
         #expect(untitled.fields.map(\.name) == ["key"])
         #expect(untitled.fields.map(\.hidden) == [true])
 
-        let named = Draft.new(type: .token, title: "GitHub", folder: "Work")
+        let named = Draft.new(type: .token, title: "GitHub", space: "Work", folder: "Backend")
         #expect(named.fields.map(\.name) == ["GITHUB_TOKEN"])
     }
 
     @Test func retitlingRenamesAnUntouchedStarterField() {
-        var draft = Draft.new(type: .apiKey, title: nil, folder: "Work")
+        var draft = Draft.new(type: .apiKey, title: nil, space: "Work", folder: "Backend")
         draft.retitleRenamingStarterField("OpenAI")
         #expect(draft.title == "OpenAI")
         #expect(draft.fields.map(\.name) == ["OPENAI_API_KEY"])
@@ -239,14 +248,14 @@ import Testing
     }
 
     @Test func retitlingLeavesSeveralFieldsAlone() {
-        var draft = Draft.new(type: .apiKey, title: nil, folder: "Work")
+        var draft = Draft.new(type: .apiKey, title: nil, space: "Work", folder: "Backend")
         draft.fields.append(EditorField(name: "region", value: "eu", hidden: false))
         draft.retitleRenamingStarterField("OpenAI")
         #expect(draft.fields.map(\.name) == ["key", "region"])
     }
 
     @Test func changingTypeKeepsFieldNamesUnlessAsked() {
-        var draft = Draft.new(type: .apiKey, title: "OpenAI", folder: "Work")
+        var draft = Draft.new(type: .apiKey, title: "OpenAI", space: "Work", folder: "Backend")
         draft.changeType(to: .token)
         #expect(draft.fields.map(\.name) == ["OPENAI_API_KEY"])
     }
@@ -265,6 +274,21 @@ import Testing
         draft.moveField(id: second.id, by: 1)
         draft.moveField(id: UUID(), by: 1)
         #expect(draft.fields.map(\.name) == ["c", "a", "b"])
+    }
+
+    @Test func aDraggedFieldLandsBesideItsTarget() {
+        let first = EditorField(name: "a", value: "1", hidden: false)
+        let second = EditorField(name: "b", value: "2", hidden: true)
+        let third = EditorField(name: "c", value: "3", hidden: true)
+        var draft = Draft(fields: [first, second, third])
+
+        draft.moveField(id: first.id, beside: third.id, after: true)
+        #expect(draft.fields.map(\.name) == ["b", "c", "a"])
+        draft.moveField(id: first.id, beside: second.id, after: false)
+        #expect(draft.fields.map(\.name) == ["a", "b", "c"])
+        draft.moveField(id: first.id, beside: UUID(), after: true)
+        draft.moveField(id: first.id, beside: first.id, after: true)
+        #expect(draft.fields.map(\.name) == ["a", "b", "c"])
     }
 
     @Test func pastedEnvLinesFillFieldsAndKeepFilledOnes() {
@@ -341,8 +365,8 @@ import Testing
 
         draft.applyPastedText("API_KEY=upper\nApi_Key=exact")
 
-        #expect(draft.fields.map(\.name) == ["API_KEY", "Api_Key"])
-        #expect(draft.fields.map(\.value) == ["upper", "exact"])
+        #expect(draft.fields.map(\.name) == ["API_KEY", "Api_Key", "region"])
+        #expect(draft.fields.map(\.value) == ["upper", "exact", "eu"])
         #expect(draft.fields[1].id == spaced.id)
     }
 

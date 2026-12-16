@@ -9,9 +9,17 @@ final class VaultSession {
     var onBusyChanged: ((Bool) -> Void)?
     var onError: ((String?) -> Void)?
     var onSettled: (() -> Void)?
+    var onOpened: (() -> Void)?
 
     func open(path: String) throws {
         vault = try Vault.open(path: path)
+        onOpened?()
+    }
+
+    func restore(path: String, from backup: String, settingAsideAt setAside: String) throws {
+        vault = nil
+        vault = try Vault.restore(path: path, backup: backup, setAside: setAside)
+        onOpened?()
     }
 
     func close() {
@@ -20,7 +28,7 @@ final class VaultSession {
 
     func require() throws -> Vault {
         guard let vault else {
-            throw VaultError.Internal(reason: String(localized: "Vault is not open."))
+            throw VaultError.Internal(reason: "vault is not open")
         }
         return vault
     }

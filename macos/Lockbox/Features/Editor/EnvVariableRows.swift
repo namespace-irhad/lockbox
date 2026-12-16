@@ -5,7 +5,7 @@ struct EnvVariableRows: View {
     let hidden: Bool
     let holdReveal: Bool
     let clipboard: ClipboardService
-    let onCopy: (EditorField) -> Void
+    let onCopy: (_ variable: EditorField, _ key: String) -> Void
     @StateObject private var reveal = TimedReveal<String>()
     @State private var largeTypeVariable: EditorField?
 
@@ -23,14 +23,23 @@ struct EnvVariableRows: View {
 
     private var rows: some View {
         VStack(spacing: 8) {
-            ForEach(Array(variables.enumerated()), id: \.offset) { _, variable in
-                row(variable)
+            ForEach(keyedVariables, id: \.key) { key, variable in
+                row(variable, key: key)
             }
         }
     }
 
-    private func row(_ variable: EditorField) -> some View {
-        let revealed = reveal.isRevealed(variable.name)
+    private var keyedVariables: [(key: String, variable: EditorField)] {
+        var seen: [String: Int] = [:]
+        return variables.map { variable in
+            let occurrence = seen[variable.name, default: 0]
+            seen[variable.name] = occurrence + 1
+            return (occurrence == 0 ? variable.name : "\(variable.name)#\(occurrence)", variable)
+        }
+    }
+
+    private func row(_ variable: EditorField, key: String) -> some View {
+        let revealed = reveal.isRevealed(key)
         let masked = hidden && !holdReveal && !revealed && !variable.value.isEmpty
         let shownValue = masked
             ? AttributedString(SecretMask.line(variable.value))
@@ -49,32 +58,32 @@ struct EnvVariableRows: View {
                     .font(.system(.body, design: .monospaced))
                     .foregroundStyle(masked ? Color.secondary : Color.primary)
                     .contentTransition(.opacity)
-                    .animation(Motion.fade, value: masked)
+                    .animation(masked ? nil : Motion.fade, value: masked)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
-                    .onTapGesture(count: 2) { onCopy(variable) }
+                    .onTapGesture(count: 2) { onCopy(variable, key) }
                     .help("Double-click to copy")
                     .accessibilityLabel(masked ? Text("\(variable.name), hidden") : Text(verbatim: variable.value))
             } trailing: {
                 if hidden {
                     RevealToggleButton(name: variable.name, revealed: revealed) {
-                        reveal.toggle(variable.name)
+                        reveal.toggle(key)
                     }
                 }
                 CopyIconButton(
                     clipboard: clipboard,
-                    mark: .variable(variable.name),
+                    mark: .variable(key),
                     help: "Copy \(variable.name)"
                 ) {
-                    onCopy(variable)
+                    onCopy(variable, key)
                 }
             }
         }
         .contextMenu {
             Button {
-                onCopy(variable)
+                onCopy(variable, key)
             } label: {
                 Label("Copy", systemImage: "square.on.square")
             }

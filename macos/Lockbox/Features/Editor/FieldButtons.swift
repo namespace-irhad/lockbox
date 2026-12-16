@@ -98,14 +98,14 @@ struct CopyIconButton: View {
                     )
                     .accessibilityValue(Text("Clears in \(Int(remaining.rounded(.up)))s"))
                 }
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                .transition(.pop)
             } else {
                 FieldIconButton(
                     systemName: clipboard.justCopied(mark) ? "checkmark" : "square.on.square",
                     help: help,
                     action: action
                 )
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                .transition(.pop)
             }
         }
         .animation(Motion.pop, value: countdown != nil)
@@ -140,7 +140,7 @@ struct FieldIconButton: View {
     }
 }
 
-private struct IconButtonStyle: ButtonStyle {
+struct IconButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.iconHover(pressed: configuration.isPressed)
     }
@@ -149,17 +149,20 @@ private struct IconButtonStyle: ButtonStyle {
 private struct IconHover: ViewModifier {
     let pressed: Bool
     @State private var hovering = false
+    @SwiftUI.Environment(\.isEnabled) private var isEnabled
+    @SwiftUI.Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
+        let highlighted = isEnabled && (hovering || pressed)
         content
-            .foregroundStyle(hovering || pressed ? Color.primary : Color.secondary)
+            .foregroundStyle(highlighted ? Color.primary : Color.secondary)
             .background(
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(Color.primary.opacity(pressed ? 0.14 : hovering ? 0.08 : 0))
+                    .fill(Color.primary.opacity(!isEnabled ? 0 : pressed ? 0.14 : hovering ? 0.08 : 0))
             )
-            .scaleEffect(pressed ? 0.9 : 1)
+            .scaleEffect(pressed && !reduceMotion ? 0.9 : 1)
             .animation(Motion.fade, value: hovering)
-            .animation(Motion.fade, value: pressed)
+            .animation(pressed ? nil : Motion.fade, value: pressed)
             .onHover { hovering = $0 }
     }
 }

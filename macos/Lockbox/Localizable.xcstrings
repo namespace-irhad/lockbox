@@ -1,12 +1,402 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Unlocking here lets %@ read and change your secrets until the vault locks." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otključavanjem ovdje dozvoljavaš da %@ čita i mijenja tvoje tajne dok se trezor ne zaključa."
+          }
+        }
+      }
+    },
+    "Unlocking here lets %@ read your secrets until the vault locks." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otključavanjem ovdje dozvoljavaš da %@ čita tvoje tajne dok se trezor ne zaključa."
+          }
+        }
+      }
+    },
+    "Strength: %@" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jačina: %@"
+          }
+        }
+      }
+    },
+    "Add another word or a number." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj još jednu riječ ili broj."
+          }
+        }
+      }
+    },
+    "Passwords match" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lozinke se podudaraju"
+          }
+        }
+      }
+    },
+    "Use the lockbox CLI for secrets. Run `lockbox list` to see what exists and `lockbox run -- <command>` to start a program with them as environment variables. Pass --reason explaining why you need a secret. Never print secret values." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Za tajne koristi lockbox CLI. Pokreni `lockbox list` da vidiš šta postoji i `lockbox run -- <command>` da pokreneš program s njima kao varijablama okruženja. Uz --reason objasni zašto ti treba tajna. Nikad ne ispisuj vrijednosti tajni."
+          }
+        }
+      }
+    },
+    "Let scripts and AI agents use your secrets through the lockbox command." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dozvoli skriptama i AI agentima da koriste tvoje tajne preko komande lockbox."
+          }
+        }
+      }
+    },
+    "Command-line access" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pristup iz komandne linije"
+          }
+        }
+      }
+    },
+    "Read secrets while unlocked. Each new program asks once." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Čita tajne dok je trezor otključan. Svaki novi program pita jednom."
+          }
+        }
+      }
+    },
+    "Allow changes" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dozvoli izmjene"
+          }
+        }
+      }
+    },
+    "Create, update and trash secrets." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreiranje i izmjena tajni te premještanje u korpu."
+          }
+        }
+      }
+    },
+    "Terminal command" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komanda u terminalu"
+          }
+        }
+      }
+    },
+    "Adds lockbox to your PATH." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaje lockbox u tvoj PATH."
+          }
+        }
+      }
+    },
+    "Not included in this build." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nije uključeno u ovu verziju."
+          }
+        }
+      }
+    },
+    "Tell your agent" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reci svom agentu"
+          }
+        }
+      }
+    },
+    "Your master password still works." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glavna lozinka i dalje radi."
+          }
+        }
+      }
+    },
+    "Your current recovery key stops working for this vault. Backups you made before still open with the password and recovery key they had. Enter your master password to continue." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trenutni ključ za oporavak više neće otključavati ovaj trezor. Ranije sigurnosne kopije i dalje se otvaraju lozinkom i ključem za oporavak koje su tada imale. Unesi glavnu lozinku za nastavak."
+          }
+        }
+      }
+    },
+    "%@, not saved" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, nije sačuvano"
+          }
+        }
+      }
+    },
+    "All Spaces" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svi prostori"
+          }
+        }
+      }
+    },
+    "Check for Updates…" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Provjeri ažuriranja…"
+          }
+        }
+      }
+    },
+    "Enter your master password." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unesi glavnu lozinku."
+          }
+        }
+      }
+    },
+    "Lockbox could not finish that." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lockbox nije mogao to završiti."
+          }
+        }
+      }
+    },
+    "Move to Space" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premjesti u prostor"
+          }
+        }
+      }
+    },
+    "New Space" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novi prostor"
+          }
+        }
+      }
+    },
+    "New Space…" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novi prostor…"
+          }
+        }
+      }
+    },
+    "Not saved" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nije sačuvano"
+          }
+        }
+      }
+    },
+    "Remove Space" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukloni prostor"
+          }
+        }
+      }
+    },
+    "Rename Space…" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preimenuj prostor…"
+          }
+        }
+      }
+    },
+    "Secrets in this space will move to the new name." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tajne iz ovog prostora preći će pod novi naziv."
+          }
+        }
+      }
+    },
+    "Sort by Last Edited" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poredaj po zadnjoj izmjeni"
+          }
+        }
+      }
+    },
+    "Space" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prostor"
+          }
+        }
+      }
+    },
+    "Spaces keep things like work and personal apart." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prostori odvajaju, recimo, posao od privatnog."
+          }
+        }
+      }
+    },
+    "That secret is in the trash." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta tajna je u korpi."
+          }
+        }
+      }
+    },
+    "That secret is no longer in the trash." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta tajna više nije u korpi."
+          }
+        }
+      }
+    },
+    "That secret was already moved." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta tajna je već premještena."
+          }
+        }
+      }
+    },
+    "The restore failed and your previous vault could not be put back. It is kept next to the vault as “%@”." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vraćanje nije uspjelo, a prethodni trezor nije bilo moguće vratiti na mjesto. Sačuvan je pored trezora kao „%@“."
+          }
+        }
+      }
+    },
+    "Unsaved edits were discarded because the secret was changed outside Lockbox." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nesačuvane izmjene su odbačene jer je tajna promijenjena izvan Lockboxa."
+          }
+        }
+      }
+    },
+    "Untitled" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez naziva"
+          }
+        }
+      }
+    },
     "Discard changes to “%@”?" : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Odbaciti izmjene u „%@“?"
+          }
+        }
+      }
+    },
+    "Your edits were saved." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tvoje izmjene su sačuvane."
           }
         }
       }
@@ -131,22 +521,62 @@
         }
       }
     },
-    "One KEY=value per line. Matching fields are updated, new ones are added, and fields left out are removed." : {
+    "One KEY=value per line. Matching fields are updated and new ones are added." : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jedan KEY=vrijednost po liniji. Polja koja se podudaraju se ažuriraju, nova se dodaju, a izostavljena se uklanjaju."
+            "value" : "Jedan KEY=vrijednost po liniji. Polja koja se podudaraju se ažuriraju, a nova se dodaju."
           }
         }
       }
     },
-    "Replace Fields" : {
+    "Update Fields" : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zamijeni polja"
+            "value" : "Ažuriraj polja"
+          }
+        }
+      }
+    },
+    "%llds" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%llds"
+          }
+        }
+      }
+    },
+    "Sort Folders A–Z" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poredaj foldere A–Ž"
+          }
+        }
+      }
+    },
+    "Drag to reorder" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prevuci za promjenu redoslijeda"
+          }
+        }
+      }
+    },
+    "Nothing to copy" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nema ništa za kopirati"
           }
         }
       }
@@ -302,12 +732,43 @@
         }
       }
     },
-    "The secrets come from the “%@” environment." : {
+    "The secrets come from the “%@” environment, or have no environment." : {
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tajne dolaze iz okruženja „%@“."
+            "value" : "Tajne dolaze iz okruženja „%@“ ili nemaju okruženje."
+          }
+        }
+      }
+    },
+    "Only secrets without an environment are used." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koriste se samo tajne bez okruženja."
+          }
+        }
+      }
+    },
+    "They are looked up in the “%@” space." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traže se u prostoru „%@“."
+          }
+        }
+      }
+    },
+    "This secret was changed outside Lockbox. Review the latest version, then save again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ova tajna je promijenjena izvan Lockboxa. Pogledaj najnoviju verziju pa ponovo sačuvaj."
           }
         }
       }
@@ -334,24 +795,228 @@
         }
       }
     },
-    "unlock your vault for the command-line tool “%@”" : {
+    "unlock your vault because %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "otključati tvoj trezor za alat komandne linije „%@“"
+            "value" : "otključati tvoj trezor jer %@"
           }
         }
       }
     },
-    "The command-line tool “%@” is asking for a secret." : {
+    "Reason given: “%@”" : {
       "extractionState" : "manual",
       "localizations" : {
         "bs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alat komandne linije „%@“ traži tajnu."
+            "value" : "Navedeni razlog: „%@“"
+          }
+        }
+      }
+    },
+    "and %lld more requests" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "i još %lld zahtjev"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "i još %lld zahtjeva"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "i još %lld zahtjeva"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "and %lld more request"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "and %lld more requests"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@ wants to list your secret names" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ želi vidjeti nazive tvojih tajni"
+          }
+        }
+      }
+    },
+    "%@ wants to read “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ želi pročitati „%2$@“"
+          }
+        }
+      }
+    },
+    "%@ wants to see the field names of “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ želi vidjeti nazive polja u „%2$@“"
+          }
+        }
+      }
+    },
+    "%@ wants a one-time code from “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ želi jednokratni kod iz „%2$@“"
+          }
+        }
+      }
+    },
+    "%@ wants to create “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ želi napraviti „%2$@“"
+          }
+        }
+      }
+    },
+    "%@ wants to change “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ želi promijeniti „%2$@“"
+          }
+        }
+      }
+    },
+    "%@ wants to move “%@” to the trash" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ želi premjestiti „%2$@“ u korpu"
+          }
+        }
+      }
+    },
+    "a command" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "komandu"
+          }
+        }
+      }
+    },
+    "%@ wants to run %@ with secrets from “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ želi pokrenuti %2$@ s tajnama iz „%3$@“"
+          }
+        }
+      }
+    },
+    "%lld lines" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld red"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reda"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld redova"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld line"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld lines"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@ wants to run %@ with secrets from .lockbox (%@)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ želi pokrenuti %2$@ s tajnama iz .lockbox (%3$@)"
           }
         }
       }
@@ -1720,6 +2385,17 @@
         }
       }
     },
+    "None" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez okruženja"
+          }
+        }
+      }
+    },
     "No secrets yet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1738,17 +2414,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nema tajni u ovom folderu"
-          }
-        }
-      }
-    },
-    "Not Now" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ne sada"
           }
         }
       }
@@ -2808,17 +3473,6 @@
         }
       }
     },
-    "Use Touch ID to unlock Lockbox?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Koristiti Touch ID za otključavanje Lockboxa?"
-          }
-        }
-      }
-    },
     "Value" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2881,17 +3535,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bez njega, zaboravljena glavna lozinka znači trajni gubitak trezora. Ovo možeš uraditi i kasnije u Postavkama."
-          }
-        }
-      }
-    },
-    "You can change this later in Settings." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "bs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ovo možeš promijeniti kasnije u Postavkama."
           }
         }
       }
@@ -4190,6 +4833,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lockbox, zaključan"
+          }
+        }
+      }
+    },
+    "Step %lld of %lld" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korak %1$lld od %2$lld"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nazad"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nastavi"
+          }
+        }
+      }
+    },
+    "Get Started" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Počni"
+          }
+        }
+      }
+    },
+    "Unlock Lockbox with your fingerprint instead of typing your master password every time." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otključaj Lockbox otiskom prsta umjesto da svaki put kucaš glavnu lozinku."
+          }
+        }
+      }
+    },
+    "Command Line & Agents" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komandna linija i agenti"
+          }
+        }
+      }
+    },
+    "You’re all set" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sve je spremno"
+          }
+        }
+      }
+    },
+    "You can change any of this later in Settings." : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sve ovo možeš promijeniti kasnije u Postavkama."
           }
         }
       }

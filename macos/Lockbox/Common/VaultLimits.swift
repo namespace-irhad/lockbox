@@ -10,6 +10,8 @@ extension VaultLimits {
     static let generatedPasswordLengths =
         Double(core.generatedPasswordMinLength)...Double(core.generatedPasswordMaxLength)
     static let defaultFolder = core.defaultFolder
+    static let defaultSpace = core.defaultSpace
+    static let defaultSpaces = core.defaultSpaces
 
     static var minMasterPasswordMessage: String {
         String(localized: "Use at least \(minMasterPasswordLength) characters.")

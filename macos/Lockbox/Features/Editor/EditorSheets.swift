@@ -2,13 +2,13 @@ import SwiftUI
 
 struct PasteSheet: View {
     let clipboard: ClipboardService
-    @State var text: String
     let onCopy: (String) -> Void
     let onApply: (String) -> Void
+    @State private var text = ""
     @SwiftUI.Environment(\.dismiss) private var dismiss
 
     private var applyTitle: LocalizedStringKey {
-        EnvFormat.parseStrict(text) == nil ? "Apply" : "Replace Fields"
+        EnvFormat.parseStrict(text) == nil ? "Apply" : "Update Fields"
     }
 
     var body: some View {
@@ -16,7 +16,7 @@ struct PasteSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Paste .env")
                     .font(.headline)
-                Text("One KEY=value per line. Matching fields are updated, new ones are added, and fields left out are removed.")
+                Text("One KEY=value per line. Matching fields are updated and new ones are added.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -40,8 +40,7 @@ struct PasteSheet: View {
                 Button(applyTitle) {
                     onApply(text)
                 }
-                .prominentButtonStyle()
-                .keyboardShortcut(.defaultAction)
+                .prominentButtonStyle(isDefault: true)
                 .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }

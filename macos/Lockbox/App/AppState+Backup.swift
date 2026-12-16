@@ -1,7 +1,9 @@
 import Foundation
 
 extension AppState {
-    private static let vaultFileSuffixes = ["", "-wal", "-shm"]
+    var canRestore: Bool {
+        security.stage != .unlocked && !isBusy
+    }
 
     func exportBackup(to url: URL) {
         do {
@@ -19,40 +21,46 @@ extension AppState {
     }
 
     func restoreBackup(from url: URL) {
-        guard security.stage != .unlocked, !isBusy else { return }
+        guard canRestore else { return }
+        let fm = FileManager.default
+        let stagingDirectory: URL
         do {
-            try validateBackup(path: url.path)
+            stagingDirectory = try fm.url(
+                for: .itemReplacementDirectory,
+                in: .userDomainMask,
+                appropriateFor: URL(fileURLWithPath: vaultPath),
+                create: true
+            )
+        } catch {
+            errorMessage = VaultSession.message(for: error)
+            return
+        }
+        defer { try? fm.removeItem(at: stagingDirectory) }
+        let staged = stagingDirectory.appendingPathComponent("restore.db")
+        do {
+            try fm.copyItem(at: url, to: staged)
+            try validateBackup(path: staged.path)
         } catch {
             errorMessage = String(localized: "That file is not a Lockbox vault backup.")
             return
         }
-        guard MacAlerts.confirmRestore() else { return }
+        guard MacAlerts.confirmRestore(), canRestore else { return }
         let safetyCopyPath = vaultPath + ".pre-restore-\(Int(Date().timeIntervalSince1970 * 1000))"
-        var movedSuffixes: [String] = []
         do {
-            session.close()
-            let fm = FileManager.default
-            for suffix in Self.vaultFileSuffixes where fm.fileExists(atPath: vaultPath + suffix) {
-                try fm.moveItem(atPath: vaultPath + suffix, toPath: safetyCopyPath + suffix)
-                movedSuffixes.append(suffix)
-            }
-            try fm.copyItem(atPath: url.path, toPath: vaultPath)
-            try session.open(path: vaultPath)
+            try session.restore(path: vaultPath, from: staged.path, settingAsideAt: safetyCopyPath)
             try security.refreshStage()
             errorMessage = nil
         } catch {
-            rollBackRestore(movedSuffixes: movedSuffixes, safetyCopyPath: safetyCopyPath)
-            errorMessage = VaultSession.message(for: error)
+            if session.vault == nil {
+                try? session.open(path: vaultPath)
+            }
+            try? security.refreshStage()
+            guard fm.fileExists(atPath: safetyCopyPath) else {
+                errorMessage = VaultSession.message(for: error)
+                return
+            }
+            let safetyCopyName = URL(fileURLWithPath: safetyCopyPath).lastPathComponent
+            errorMessage = String(localized: "The restore failed and your previous vault could not be put back. It is kept next to the vault as “\(safetyCopyName)”.")
         }
-    }
-
-    private func rollBackRestore(movedSuffixes: [String], safetyCopyPath: String) {
-        let fm = FileManager.default
-        try? fm.removeItem(atPath: vaultPath)
-        for suffix in movedSuffixes {
-            try? fm.moveItem(atPath: safetyCopyPath + suffix, toPath: vaultPath + suffix)
-        }
-        try? session.open(path: vaultPath)
-        try? security.refreshStage()
     }
 }

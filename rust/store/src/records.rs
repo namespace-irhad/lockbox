@@ -27,6 +27,7 @@ pub struct EncryptedColumns {
     pub content: Vec<u8>,
     pub notes: Option<Vec<u8>>,
     pub url: Option<Vec<u8>>,
+    pub space: Option<Vec<u8>>,
 }
 
 #[derive(Debug, Clone)]
@@ -56,25 +57,31 @@ pub struct EncryptedVersionRecord {
 
 pub(crate) const SECRET_COLUMNS: &str =
     "id, encrypted_title, encrypted_project, encrypted_content, encrypted_notes, encrypted_url, \
-     environment, secret_type, expires_at, created_at, updated_at, deleted_at, archived_at, \
-     aad_version";
+     encrypted_space, environment, secret_type, expires_at, created_at, updated_at, deleted_at, \
+     archived_at, aad_version";
+
+pub(crate) const PLACEMENT_COLUMNS: &str = "id, x'', encrypted_project, x'', \
+     CASE WHEN encrypted_notes IS NULL THEN NULL ELSE x'' END, \
+     CASE WHEN encrypted_url IS NULL THEN NULL ELSE x'' END, \
+     encrypted_space, environment, secret_type, expires_at, created_at, updated_at, deleted_at, \
+     archived_at, aad_version";
 
 pub(crate) const VERSION_COLUMNS: &str =
     "secret_id, version, encrypted_title, encrypted_project, encrypted_content, encrypted_notes, \
-     encrypted_url, environment, secret_type, saved_at, aad_version";
+     encrypted_url, encrypted_space, environment, secret_type, saved_at, aad_version";
 
 pub(crate) fn read_secret_row(row: &Row<'_>) -> rusqlite::Result<EncryptedSecretRecord> {
     Ok(EncryptedSecretRecord {
         id: row.get(0)?,
         encrypted: read_encrypted_columns(row, 1)?,
-        environment: row.get(6)?,
-        secret_type: row.get(7)?,
-        expires_at: row.get(8)?,
-        created_at: row.get(9)?,
-        updated_at: row.get(10)?,
-        deleted_at: row.get(11)?,
-        archived_at: row.get(12)?,
-        aad_version: row.get(13)?,
+        environment: row.get(7)?,
+        secret_type: row.get(8)?,
+        expires_at: row.get(9)?,
+        created_at: row.get(10)?,
+        updated_at: row.get(11)?,
+        deleted_at: row.get(12)?,
+        archived_at: row.get(13)?,
+        aad_version: row.get(14)?,
     })
 }
 
@@ -83,10 +90,10 @@ pub(crate) fn read_version_row(row: &Row<'_>) -> rusqlite::Result<EncryptedVersi
         secret_id: row.get(0)?,
         version: row.get(1)?,
         encrypted: read_encrypted_columns(row, 2)?,
-        environment: row.get(7)?,
-        secret_type: row.get(8)?,
-        saved_at: row.get(9)?,
-        aad_version: row.get(10)?,
+        environment: row.get(8)?,
+        secret_type: row.get(9)?,
+        saved_at: row.get(10)?,
+        aad_version: row.get(11)?,
     })
 }
 
@@ -97,5 +104,6 @@ fn read_encrypted_columns(row: &Row<'_>, first: usize) -> rusqlite::Result<Encry
         content: row.get(first + 2)?,
         notes: row.get(first + 3)?,
         url: row.get(first + 4)?,
+        space: row.get(first + 5)?,
     })
 }

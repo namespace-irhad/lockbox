@@ -3,9 +3,11 @@ import SwiftUI
 struct SecretListView: View {
     let appState: AppState
     @ObservedObject var library: SecretLibraryStore
+    let editor: EditorStore
 
     @State private var collapsedFolders: Set<String> = []
     @State private var dropTargetFolder: String?
+    @State private var newDraftPlacement: Draft.Placement?
 
     private var selection: Binding<String?> {
         Binding(
@@ -19,66 +21,92 @@ struct SecretListView: View {
         )
     }
 
-    private var groupsByFolder: Bool {
-        switch library.filter {
-        case .all, .favorites, .type: return true
-        case .folder, .expiring, .archive, .trash: return false
-        }
-    }
-
     private var allowsNewFromContextMenu: Bool {
         library.filter != .trash && library.filter != .archive
     }
 
+    private var showsSpaceDots: Bool {
+        library.space == nil && library.usesSeveralSpaces
+    }
+
+    private var pendingDraft: Draft.Placement? {
+        guard let placement = newDraftPlacement, library.searchQuery.isEmpty else { return nil }
+        if let space = library.space, !LibraryNames.same(space, placement.space) { return nil }
+        switch library.filter {
+        case .all: return placement
+        case .folder(let folder): return LibraryNames.same(placement.folder, folder) ? placement : nil
+        case .type(let type): return placement.secretType == type ? placement : nil
+        case .favorites, .expiring, .archive, .trash: return nil
+        }
+    }
+
     var body: some View {
         let visible = library.visibleSecrets
+        let pending = pendingDraft
         ZStack {
-            if visible.isEmpty {
+            if visible.isEmpty && pending == nil {
                 emptyState
                     .contentShape(Rectangle())
-                    .contextMenu { NewSecretMenuItems(appState: appState) }
+                    .contextMenu { backgroundMenu }
                     .transition(.opacity)
             } else {
-                rowsList(visible)
-                    .contextMenu {
-                        if allowsNewFromContextMenu {
-                            NewSecretMenuItems(appState: appState)
-                        }
-                    }
+                rowsList(visible, pending: pending)
+                    .contextMenu { backgroundMenu }
                     .transition(.opacity)
             }
         }
-        .animation(Motion.fade, value: visible.isEmpty)
+        .animation(Motion.fade, value: visible.isEmpty && pending == nil)
+        .onReceive(editor.pendingPlacement) { newDraftPlacement = $0 }
     }
 
-    private func rowsList(_ visible: [SecretSummary]) -> some View {
+    @ViewBuilder
+    private var backgroundMenu: some View {
+        if allowsNewFromContextMenu {
+            NewSecretMenuItems(appState: appState)
+            Button("New Folder…", action: library.promptNewFolder)
+        }
+        if library.hasManualOrder {
+            Divider()
+            Button("Sort by Last Edited", action: library.resetOrder)
+        }
+    }
+
+    private func rowsList(_ visible: [SecretSummary], pending: Draft.Placement?) -> some View {
         ScrollViewReader { proxy in
             List(selection: selection) {
-                if groupsByFolder {
-                    ForEach(Array(folderGroups(of: visible).enumerated()), id: \.element.name) { index, group in
+                if library.groupsByFolder {
+                    ForEach(Array(folderGroups(of: visible, adding: pending?.folder).enumerated()), id: \.element.name) { index, group in
                         folderHeader(name: group.name, count: group.secrets.count)
                             .padding(.top, index == 0 ? 0 : 2)
+                        if let pending, LibraryNames.same(pending.folder, group.name) {
+                            PendingDraftRow(editor: editor, type: pending.secretType)
+                        }
                         if !collapsedFolders.contains(group.name) {
                             ForEach(group.secrets, id: \.id, content: row)
                         }
                     }
                 } else {
+                    if let pending {
+                        PendingDraftRow(editor: editor, type: pending.secretType)
+                    }
                     ForEach(visible, id: \.id, content: row)
                 }
             }
             .listStyle(.inset)
+            .transaction(value: library.searchQuery) { $0.animation = nil }
             .animation(Motion.snap, value: visible.map(\.id))
+            .animation(Motion.snap, value: pending == nil)
             .onDeleteCommand {
                 appState.deleteSelected()
             }
             .onChange(of: library.selectedId) { _, id in
                 guard let id else { return }
-                proxy.scrollTo(id)
+                scrollToSelection(id, with: proxy)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if library.filter == .trash {
                     emptyTrashBar
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(.slideUp)
                 }
             }
             .animation(Motion.snap, value: library.filter == .trash)
@@ -96,14 +124,25 @@ struct SecretListView: View {
         .background(.bar)
     }
 
+    private func scrollToSelection(_ id: String, with proxy: ScrollViewProxy) {
+        guard let folder = library.secrets.first(where: { $0.id == id })?.folder,
+              collapsedFolders.contains(folder)
+        else {
+            proxy.scrollTo(id)
+            return
+        }
+        collapsedFolders.remove(folder)
+        DispatchQueue.main.async { proxy.scrollTo(id) }
+    }
+
     private func restoreListHighlight() {
         DispatchQueue.main.async { library.objectWillChange.send() }
     }
 
-    private func folderGroups(of secrets: [SecretSummary]) -> [(name: String, secrets: [SecretSummary])] {
-        let grouped = Dictionary(grouping: secrets, by: \.folder)
-        return SecretLibraryStore.sorted(folders: grouped.keys)
-            .map { (name: $0, secrets: grouped[$0] ?? []) }
+    private func folderGroups(of secrets: [SecretSummary], adding extra: String?) -> [(name: String, secrets: [SecretSummary])] {
+        let grouped = Dictionary(grouping: secrets) { LibraryNames.key($0.folder) }
+        return library.ordered(folders: secrets.map(\.folder) + [extra].compactMap { $0 })
+            .map { (name: $0, secrets: grouped[LibraryNames.key($0)] ?? []) }
     }
 
     private func folderHeader(name: String, count: Int) -> some View {
@@ -149,7 +188,18 @@ struct SecretListView: View {
         .accessibilityValue(collapsed ? Text("Collapsed") : Text("Expanded"))
         .listRowSeparator(.hidden)
         .selectionDisabled()
-        .folderDropTarget(name, library: library, highlighted: $dropTargetFolder)
+        .dropTarget { payload in
+            library.isSecret(payload) ? .into : nil
+        } intoTargeted: { targeted in
+            if targeted {
+                dropTargetFolder = name
+            } else if dropTargetFolder == name {
+                dropTargetFolder = nil
+            }
+        } perform: { payload, _ in
+            library.moveToFolder(id: payload, folder: name)
+        }
+        .contextMenu { NewSecretMenuItems(appState: appState, folder: name) }
     }
 
     private func subtitle(_ secret: SecretSummary) -> (text: String, tint: Color?) {
@@ -186,9 +236,15 @@ struct SecretListView: View {
         SecretRow(
             secret: secret,
             isFavorite: library.isFavorite(secret.id),
+            spaceTint: showsSpaceDots ? library.spaceTint(secret.space) : nil,
             subtitle: subtitle(secret)
         )
-            .draggable(secret.id)
+            .dragPayload(secret.id)
+            .dropTarget { payload in
+                library.isSecret(payload) ? .reorder : nil
+            } perform: { payload, placement in
+                library.move(payload, beside: secret.id, after: placement == .after)
+            }
             .secretListRow(id: secret.id, selected: library.selectedId == secret.id)
             .contextMenu {
                 Button(library.favoriteActionTitle(secret.id)) {
@@ -200,6 +256,16 @@ struct SecretListView: View {
                 }
                 Button("Duplicate") {
                     appState.duplicate(id: secret.id)
+                }
+                Menu("Move to Space") {
+                    ForEach(library.spaces, id: \.self) { space in
+                        Button {
+                            library.moveToSpace(id: secret.id, space: space)
+                        } label: {
+                            Label { Text(space) } icon: { Image(nsImage: library.spaceMenuDot(space)) }
+                        }
+                        .disabled(space == secret.space)
+                    }
                 }
                 Menu("Move to Folder") {
                     ForEach(library.folders, id: \.self) { folder in
@@ -320,6 +386,41 @@ struct SecretListView: View {
                 )
             }
         }
+    }
+}
+
+private struct PendingDraftRow: View {
+    @ObservedObject var editor: EditorStore
+    let type: SecretType
+
+    var body: some View {
+        let title = editor.draft.title
+        HStack(spacing: 9) {
+            SecretTypeTile(type: type, side: 28)
+                .saturation(0)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title.isEmpty ? String(localized: "Untitled") : title)
+                    .lineLimit(1)
+                Text("Not saved")
+                    .font(.caption)
+                    .italic()
+            }
+            Spacer(minLength: 4)
+        }
+        .foregroundStyle(.secondary)
+        .opacity(0.7)
+        .padding(.vertical, 3)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(Color.primary.opacity(0.06))
+                .padding(.horizontal, -5)
+                .padding(.vertical, -2)
+        )
+        .selectionDisabled()
+        .listRowSeparator(.hidden)
+        .transition(.opacity)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("\(title), not saved"))
     }
 }
 

@@ -42,7 +42,7 @@ struct SidebarView: View {
             Section("Folders") {
                 ForEach(library.folders, id: \.self, content: folderRow)
                 Button {
-                    promptNewFolder()
+                    library.promptNewFolder()
                 } label: {
                     Label("New Folder…", systemImage: "plus")
                         .foregroundStyle(.secondary)
@@ -62,14 +62,25 @@ struct SidebarView: View {
                         Button("Empty Trash…", role: .destructive) {
                             appState.emptyTrash()
                         }
-                        .disabled(library.trashed.isEmpty)
+                        .disabled(library.visibleTrashIds.isEmpty)
                     }
             }
         }
         .listStyle(.sidebar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            SpacePicker(library: library)
+                .padding(.horizontal, 10)
+                .padding(.top, 4)
+                .padding(.bottom, 2)
+        }
+        .animation(Motion.snap, value: library.space)
+        .animation(Motion.snap, value: library.folders)
         .contextMenu {
             Button("New Folder…") {
-                promptNewFolder()
+                library.promptNewFolder()
+            }
+            if library.hasManualFolderOrder {
+                Button("Sort Folders A–Z", action: library.resetFolderOrder)
             }
         }
     }
@@ -79,9 +90,31 @@ struct SidebarView: View {
             .contentTransition(.symbolEffect(.replace))
             .animation(Motion.fade, value: dropTarget == folder)
             .badge(library.count(for: .folder(folder)))
+            .dragPayload(DragPayload.folder(folder))
+            .dropTarget { payload in
+                if library.isSecret(payload) { return .into }
+                return DragPayload.folderName(payload) == nil ? nil : .reorder
+            } intoTargeted: { targeted in
+                if targeted {
+                    dropTarget = folder
+                } else if dropTarget == folder {
+                    dropTarget = nil
+                }
+            } perform: { payload, placement in
+                if let dragged = DragPayload.folderName(payload) {
+                    library.moveFolder(dragged, beside: folder, after: placement == .after)
+                } else {
+                    library.moveToFolder(id: payload, folder: folder)
+                }
+            }
             .sidebarRow(.folder(folder), current: library.filter)
-            .folderDropTarget(folder, library: library, highlighted: $dropTarget)
             .contextMenu {
+                NewSecretMenuItems(appState: appState, folder: folder)
+                Divider()
+                if library.hasManualFolderOrder {
+                    Button("Sort Folders A–Z", action: library.resetFolderOrder)
+                    Divider()
+                }
                 Button("Rename…") {
                     if let name = MacAlerts.promptText(
                         title: String(localized: "Rename “\(folder)”"),
@@ -97,13 +130,6 @@ struct SidebarView: View {
                     }
                 }
             }
-    }
-
-    private func promptNewFolder() {
-        if let name = MacAlerts.promptNewFolder() {
-            library.addFolder(name)
-            library.filter = .folder(name)
-        }
     }
 }
 

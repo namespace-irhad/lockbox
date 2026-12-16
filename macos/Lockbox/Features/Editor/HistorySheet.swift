@@ -2,6 +2,7 @@ import SwiftUI
 
 private protocol VersionedContent {
     var title: String { get }
+    var space: String { get }
     var folder: String { get }
     var environment: Environment { get }
     var secretType: SecretType { get }
@@ -111,6 +112,7 @@ struct HistorySheet: View {
             (String(localized: "URL"), older.url != newer.url),
             (String(localized: "Environment"), older.environment != newer.environment),
             (String(localized: "Type"), older.secretType != newer.secretType),
+            (String(localized: "Space"), older.space != newer.space),
             (String(localized: "Folder"), older.folder != newer.folder),
         ]
         let labels = comparisons.filter(\.1).map(\.0)
@@ -128,7 +130,9 @@ struct HistorySheet: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Current version")
                         .fontWeight(.medium)
-                    Text(verbatim: "\(current.title) · \(current.secretType.singular) · \(current.environment.label)")
+                    Text(verbatim: [current.title, current.secretType.singular, current.environment.badgeLabel]
+                        .compactMap { $0 }
+                        .joined(separator: " · "))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -228,7 +232,7 @@ struct HistorySheet: View {
                         .transition(.opacity)
                 }
             }
-            .animation(Motion.fade, value: shown)
+            .animation(shown ? Motion.fade : nil, value: shown)
             Spacer(minLength: 4)
             if field.hidden {
                 RevealToggleButton(name: field.displayName, revealed: shown) {

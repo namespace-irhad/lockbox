@@ -12,6 +12,7 @@ struct BodyEditorSection: View {
     let updatedAt: String?
     @StateObject private var reveal = TimedReveal<RevealTarget>()
     @State private var showingRaw = false
+    @State private var derived = DerivedBody()
     @FocusState private var focused: Bool
 
     private var bodyLabel: String {
@@ -31,16 +32,10 @@ struct BodyEditorSection: View {
             .joined(separator: "\n")
     }
 
-    private var envVariables: [EditorField]? {
-        editor.draft.secretType == .envFile ? EnvFormat.parseStrict(editor.draft.body) : nil
-    }
-
-    private var publicKey: SSHPublicKey? {
-        editor.draft.secretType == .sshKey ? SSHPublicKey(openSSHPrivateKey: editor.draft.body) : nil
-    }
-
     var body: some View {
-        let envVariables = envVariables
+        derived.refresh(type: editor.draft.secretType, body: editor.draft.body)
+        let envVariables = derived.envVariables
+        let publicKey = derived.publicKey
         return VStack(alignment: .leading, spacing: 8) {
             EditorSectionHeader(title: bodyLabel) {
                 if envVariables != nil {
@@ -63,8 +58,8 @@ struct BodyEditorSection: View {
                         hidden: editor.draft.bodyHidden,
                         holdReveal: optionHeld,
                         clipboard: clipboard
-                    ) { variable in
-                        appState.copyText(variable.value, label: variable.name, mark: .variable(variable.name))
+                    ) { variable, key in
+                        appState.copyText(variable.value, label: variable.name, mark: .variable(key))
                     }
                     .transition(.opacity)
                 } else {
@@ -103,7 +98,7 @@ struct BodyEditorSection: View {
                 .transition(.opacity)
             }
         }
-        .animation(Motion.fade, value: masked)
+        .animation(masked ? nil : Motion.fade, value: masked)
         .overlay(alignment: .topTrailing) {
             controls.padding(6)
         }
@@ -180,5 +175,18 @@ struct BodyEditorSection: View {
     private func hide() {
         reveal.hide()
         focused = false
+    }
+}
+
+private final class DerivedBody {
+    private var source: (type: SecretType, body: String)?
+    private(set) var envVariables: [EditorField]?
+    private(set) var publicKey: SSHPublicKey?
+
+    func refresh(type: SecretType, body: String) {
+        if let source, source.type == type, source.body == body { return }
+        source = (type, body)
+        envVariables = type == .envFile ? EnvFormat.parseStrict(body) : nil
+        publicKey = type == .sshKey ? SSHPublicKey(openSSHPrivateKey: body) : nil
     }
 }

@@ -3,6 +3,7 @@ import SwiftUI
 struct SecretRow: View {
     let secret: SecretSummary
     var isFavorite = false
+    var spaceTint: Color?
     let subtitle: (text: String, tint: Color?)
 
     var body: some View {
@@ -12,6 +13,13 @@ struct SecretRow: View {
                 Text(secret.title)
                     .lineLimit(1)
                 HStack(spacing: 5) {
+                    if let spaceTint {
+                        Circle()
+                            .fill(EmphasisStyle(standard: spaceTint, emphasized: Color.white.opacity(0.9)))
+                            .frame(width: 6, height: 6)
+                            .help(secret.space)
+                            .accessibilityLabel(Text(secret.space))
+                    }
                     EnvBadge(environment: secret.environment)
                     Text(subtitle.text)
                         .font(.caption)
@@ -31,9 +39,10 @@ struct SecretRow: View {
                         emphasized: Color.white.opacity(0.9)
                     ))
                     .accessibilityLabel("Favorite")
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(.pop)
             }
         }
+        .animation(Motion.pop, value: isFavorite)
         .padding(.vertical, 3)
     }
 }
@@ -46,20 +55,22 @@ struct EnvBadge: View {
     }
 
     var body: some View {
-        Text(environment.label.uppercased())
-            .font(.system(size: 8, weight: .bold))
-            .foregroundStyle(EmphasisStyle(
-                standard: badgeTint,
-                emphasized: Color.white
-            ))
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1.5)
-            .background(
-                Capsule().fill(EmphasisStyle(
-                    standard: badgeTint.opacity(0.14),
-                    emphasized: Color.clear
+        if let label = environment.badgeLabel {
+            Text(label.uppercased())
+                .font(.system(size: 8, weight: .bold))
+                .foregroundStyle(EmphasisStyle(
+                    standard: badgeTint,
+                    emphasized: Color.white
                 ))
-            )
-            .fixedSize()
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1.5)
+                .background(
+                    Capsule().fill(EmphasisStyle(
+                        standard: badgeTint.opacity(0.14),
+                        emphasized: Color.clear
+                    ))
+                )
+                .fixedSize()
+        }
     }
 }

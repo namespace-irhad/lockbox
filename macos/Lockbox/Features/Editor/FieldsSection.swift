@@ -11,12 +11,8 @@ struct FieldsSection: View {
     @State private var expandedFieldId: UUID?
     @State private var largeTypeField: EditorField?
 
-    private var pasteSheetSeed: String {
-        let hasValues = editor.draft.fields.contains { !$0.value.isEmpty }
-        return hasValues ? EnvFormat.encode(editor.draft.fields) : ""
-    }
-
     var body: some View {
+        let ids = editor.draft.fields.map(\.id)
         VStack(alignment: .leading, spacing: 10) {
             EditorSectionHeader(title: String(localized: "Fields"))
 
@@ -32,14 +28,15 @@ struct FieldsSection: View {
                         }
                     }
                     .animation(Motion.snap, value: config != nil)
+                    .modifier(FieldDragHandle(id: field.id, editor: editor, enabled: editor.canEditFields && ids.count > 1))
                     .transition(.rise)
                 }
             }
-            .animation(Motion.snap, value: editor.draft.fields.map(\.id))
+            .animation(Motion.snap, value: ids)
 
             HStack(spacing: 16) {
                 Button {
-                    withAnimation(Motion.snap) { editor.addField() }
+                    editor.addField()
                 } label: {
                     Label("Add Field", systemImage: "plus")
                 }
@@ -58,7 +55,7 @@ struct FieldsSection: View {
         .onChange(of: updatedAt) { _, _ in
             reveal.hide()
         }
-        .onChange(of: editor.draft.fields.map(\.id)) { _, ids in
+        .onChange(of: ids) { _, ids in
             if let id = expandedFieldId, !ids.contains(id) {
                 expandedFieldId = nil
             }
@@ -75,7 +72,7 @@ struct FieldsSection: View {
             }
         }
         .sheet(isPresented: $editor.showingPaste) {
-            PasteSheet(clipboard: clipboard, text: pasteSheetSeed) { text in
+            PasteSheet(clipboard: clipboard) { text in
                 appState.copyText(text, mark: .pastedText)
             } onApply: { text in
                 editor.draft.applyPastedText(text)
@@ -97,6 +94,7 @@ struct FieldsSection: View {
             revealed: reveal.isRevealed(id),
             holdReveal: optionHeld,
             externalValueFocus: id == fields.first?.id ? firstValueFocus : nil,
+            focusesNameOnAppear: id == editor.addedFieldId,
             canMoveUp: id != fields.first?.id,
             canMoveDown: id != fields.last?.id,
             actions: SecretFieldRow.Actions(
@@ -104,8 +102,8 @@ struct FieldsSection: View {
                 copy: { appState.copyField(current) },
                 expand: { expandedFieldId = id },
                 showLargeType: { largeTypeField = current },
-                move: { offset in withAnimation(Motion.snap) { editor.draft.moveField(id: id, by: offset) } },
-                remove: { withAnimation(Motion.snap) { editor.draft.fields.removeAll { $0.id == id } } },
+                move: { offset in editor.draft.moveField(id: id, by: offset) },
+                remove: { editor.draft.fields.removeAll { $0.id == id } },
                 copyGenerated: {
                     appState.copyText($0, label: String(localized: "Password"), mark: .generatedPassword)
                 },
@@ -134,5 +132,40 @@ struct FieldsSection: View {
                 }
             }
         )
+    }
+}
+
+private struct FieldDragHandle: ViewModifier {
+    let id: UUID
+    let editor: EditorStore
+    let enabled: Bool
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        HStack(alignment: .top, spacing: 2) {
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.tertiary)
+                .frame(width: 18, height: 28)
+                .contentShape(Rectangle())
+                .opacity(enabled && hovering ? 1 : 0)
+                .animation(Motion.fade, value: hovering)
+                .allowsHitTesting(enabled)
+                .help("Drag to reorder")
+                .accessibilityHidden(true)
+                .dragPayload(DragPayload.field(id))
+            content
+        }
+        .padding(.leading, -20)
+        .onHover { hovering = $0 }
+        .dropTarget { payload in
+            guard enabled, let dragged = DragPayload.fieldId(payload),
+                  editor.draft.fields.contains(where: { $0.id == dragged })
+            else { return nil }
+            return .reorder
+        } perform: { payload, placement in
+            guard let dragged = DragPayload.fieldId(payload) else { return }
+            editor.draft.moveField(id: dragged, beside: id, after: placement == .after)
+        }
     }
 }

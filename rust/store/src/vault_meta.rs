@@ -59,6 +59,27 @@ impl Store {
         self.set_wrap_column("wrapped_vault_key_device", wrap, updated_at)
     }
 
+    pub fn ui_state(&self) -> StoreResult<Option<Vec<u8>>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT CASE WHEN typeof(encrypted_ui_state) = 'blob' THEN encrypted_ui_state END \
+                 FROM vault_meta WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten())
+    }
+
+    pub fn set_ui_state(&self, sealed: Option<&[u8]>) -> StoreResult<()> {
+        self.execute_expecting_change(
+            "UPDATE vault_meta SET encrypted_ui_state = ?1 WHERE id = 1",
+            params![sealed],
+            StoreError::VaultMetaMissing,
+        )
+    }
+
     fn set_wrap_column(
         &self,
         column: &'static str,
@@ -129,5 +150,30 @@ mod tests {
 
         store.set_recovery_wrap(None, "t2").unwrap();
         assert!(!store.vault_flags().unwrap().has_recovery);
+    }
+
+    #[test]
+    fn ui_state_round_trips_and_needs_meta() {
+        let (_dir, store) = open_temp_store();
+        assert_eq!(store.ui_state().unwrap(), None);
+        store.set_ui_state(Some(&[3; 40])).unwrap();
+        assert_eq!(store.ui_state().unwrap(), Some(vec![3; 40]));
+        store.set_ui_state(None).unwrap();
+        assert_eq!(store.ui_state().unwrap(), None);
+
+        for stored in ["'text'", "42", "4.5"] {
+            store
+                .conn
+                .execute_batch(&format!(
+                    "UPDATE vault_meta SET encrypted_ui_state = {stored} WHERE id = 1;"
+                ))
+                .unwrap();
+            assert_eq!(store.ui_state().unwrap(), None, "{stored}");
+        }
+
+        let dir = tempdir().unwrap();
+        let empty = Store::open(dir.path().join("vault.db")).unwrap();
+        assert_eq!(empty.ui_state().unwrap(), None);
+        assert!(empty.set_ui_state(Some(&[1])).is_err());
     }
 }

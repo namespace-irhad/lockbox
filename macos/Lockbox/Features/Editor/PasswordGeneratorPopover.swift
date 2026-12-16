@@ -23,14 +23,15 @@ struct PasswordGeneratorPopover: View {
         ))
     }
 
-    private var entropyTint: Color {
-        if entropyBits < Self.weakBelowBits { return Theme.production }
-        if entropyBits < Self.fairBelowBits { return Theme.staging }
+    private static func tint(forBits bits: Int) -> Color {
+        if bits < weakBelowBits { return Theme.production }
+        if bits < fairBelowBits { return Theme.staging }
         return Theme.success
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let entropyBits = entropyBits
+        return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 6) {
                 Text(password)
                     .font(.system(.body, design: .monospaced))
@@ -57,7 +58,7 @@ struct PasswordGeneratorPopover: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 ProgressView(value: min(Double(entropyBits) / Self.fullMeterBits, 1))
-                    .tint(entropyTint)
+                    .tint(Self.tint(forBits: entropyBits))
                 Text("About \(entropyBits) bits")
                     .font(.caption)
                     .foregroundStyle(.secondary)

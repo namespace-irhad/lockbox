@@ -3,7 +3,9 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 use zeroize::Zeroize;
 
-pub const DEFAULT_FOLDER: &str = "Personal";
+pub const DEFAULT_FOLDER: &str = "General";
+pub const DEFAULT_SPACE: &str = "Personal";
+pub const DEFAULT_SPACES: [&str; 2] = [DEFAULT_SPACE, "Work"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -48,6 +50,7 @@ pub enum Environment {
     Development = 0,
     Staging = 1,
     Production = 2,
+    None = 3,
 }
 
 impl Environment {
@@ -56,6 +59,7 @@ impl Environment {
             Self::Development => "development",
             Self::Staging => "staging",
             Self::Production => "production",
+            Self::None => "none",
         }
     }
 }
@@ -68,6 +72,7 @@ impl TryFrom<u8> for Environment {
             0 => Ok(Self::Development),
             1 => Ok(Self::Staging),
             2 => Ok(Self::Production),
+            3 => Ok(Self::None),
             _ => Err(CoreError::TamperDetected),
         }
     }
@@ -94,6 +99,7 @@ impl fmt::Debug for SecretField {
 pub struct SecretDraft {
     pub id: Option<String>,
     pub title: String,
+    pub space: String,
     pub folder: String,
     pub environment: Environment,
     pub secret_type: SecretType,
@@ -107,11 +113,11 @@ pub struct SecretDraft {
 pub struct SecretSummary {
     pub id: String,
     pub title: String,
+    pub space: String,
     pub folder: String,
     pub environment: Environment,
     pub secret_type: SecretType,
     pub expires_at: Option<String>,
-    pub created_at: String,
     pub updated_at: String,
     pub deleted_at: Option<String>,
     pub archived_at: Option<String>,
@@ -122,6 +128,7 @@ pub struct SecretSummary {
 pub struct Secret {
     pub id: String,
     pub title: String,
+    pub space: String,
     pub folder: String,
     pub environment: Environment,
     pub secret_type: SecretType,
@@ -139,6 +146,7 @@ pub struct Secret {
 pub struct SecretVersion {
     pub version: u32,
     pub title: String,
+    pub space: String,
     pub folder: String,
     pub environment: Environment,
     pub secret_type: SecretType,
@@ -169,6 +177,7 @@ mod tests {
             (Environment::Development, 0),
             (Environment::Staging, 1),
             (Environment::Production, 2),
+            (Environment::None, 3),
         ];
         for (environment, stored) in environments {
             assert_eq!(environment as u8, stored);
@@ -183,7 +192,7 @@ mod tests {
             CoreError::TamperDetected
         ));
         assert!(matches!(
-            Environment::try_from(3).unwrap_err(),
+            Environment::try_from(4).unwrap_err(),
             CoreError::TamperDetected
         ));
     }
