@@ -15,6 +15,7 @@ final class KeyablePanel: NSPanel {
         backgroundColor = .clear
         isOpaque = false
         hasShadow = true
+        isMovableByWindowBackground = true
         level = .floating
         self.collectionBehavior = collectionBehavior
         isReleasedWhenClosed = false
@@ -32,11 +33,12 @@ final class KeyablePanel: NSPanel {
             setFrameOrigin(NSPoint(x: rest.minX, y: rest.minY - 6))
         }
         makeKeyAndOrderFront(nil)
+        orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { context in
             context.duration = Motion.fadeDuration
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             animator().alphaValue = 1
-            animator().setFrame(rest, display: true)
+            animator().setFrameOrigin(rest.origin)
         }
     }
 
@@ -49,12 +51,20 @@ final class KeyablePanel: NSPanel {
             return
         }
         ignoresMouseEvents = true
+        Self.fadingOut.insert(self)
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = Motion.exitDuration
             animator().alphaValue = 0
         }, completionHandler: {
+            Self.fadingOut.remove(self)
             self.orderOut(nil)
             finish()
         })
+    }
+
+    private static var fadingOut: Set<KeyablePanel> = []
+
+    static func hideFadingPanels() {
+        fadingOut.forEach { $0.orderOut(nil) }
     }
 }

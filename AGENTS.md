@@ -38,6 +38,7 @@ scripts/      build-core.sh, run_macos.sh, release.sh, icon.py
   - the wire commands and error codes: `CLICommand` and `CLIFailure` in `macos/Lockbox/App/CLI/CLIProtocol.swift`, and `command` and `parse_response` in `client.rs`
   - the 60 second unlock wait: `CLIUnlockWait.swift`, and the `UNLOCK_TIMED_OUT` text in `client.rs` and the usage text in `rust/cli/src/main.rs`
   - the 1 MiB request limit: `requestLimit` in `CLIServer.swift` and the `TOO_LARGE` text in `client.rs`
+  - the 200 character `--reason` limit: `reasonLimit` in `CLIRequestSummary.swift`, and `REASON_LIMIT`, `REASON_TOO_LONG` and the usage text in `rust/cli/src/main.rs`
 - The app's CLI code is in `macos/Lockbox/App/CLI/`. The app answers with codes and data only. Every sentence the tool prints about an app answer is in `rust/cli/src/client.rs`, so do not put user-facing text in a `CLIFailure`.
 - In `rust/cli`, arguments go through `flags::parse` with a `Spec`. Do not write another argument loop. Names and titles that come from the vault or from a file are printed through `terminal::printable`. Names `lockbox run` must not export are the `BLOCKED` list in `env_names.rs`.
 - If CLI behaviour changes, update `docs/CLI.md` and the usage text in `rust/cli/src/main.rs`.

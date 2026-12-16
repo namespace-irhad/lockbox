@@ -18,7 +18,7 @@ It does not open the vault file. It asks the running app over a local socket. Th
      sudo ln -sf "$PWD/target/release/lockbox" /usr/local/bin/lockbox
      ```
 
-3. Run `lockbox list`. If the vault is locked, the app asks you to unlock it. Then it asks whether to allow `lockbox`. Click Allow.
+3. Run `lockbox list`. If the vault is locked, the app asks you to unlock it, and unlocking in that prompt also allows `lockbox`. If the vault was already unlocked, the app asks whether to allow `lockbox`. Click Allow.
 
 Update the tool whenever you update the app. The two speak a private protocol and an old tool may not work with a new app. A tool installed with the Install button is a link into the app, so it updates with it.
 
@@ -26,23 +26,31 @@ Update the tool whenever you update the app. The two speak a private protocol an
 
 ```
 lockbox list [--json]
-lockbox fields <name> [--env <env>]
-lockbox get <name> [--field <field>] [--env <env>] [--reveal]
-lockbox totp <name> [--env <env>]
-lockbox run <name> [--env <env>] [--mask | --no-mask] -- <cmd> [args]
-lockbox run [--env <env>] [--mask | --no-mask] -- <cmd> [args]
-lockbox create <name> [--type <type>] [--folder <folder>] [--env <env>]
-lockbox set <name> <field> [--env <env>]
-lockbox rm <name> [--env <env>]
+lockbox fields <name> [--env <env>] [--space <space>]
+lockbox get <name> [--field <field>] [--env <env>] [--space <space>] [--reveal]
+lockbox totp <name> [--env <env>] [--space <space>]
+lockbox run <name> [--env <env>] [--space <space>] [--mask | --no-mask] -- <cmd> [args]
+lockbox run [--env <env>] [--space <space>] [--mask | --no-mask] -- <cmd> [args]
+lockbox create <name> [--type <type>] [--space <space>] [--folder <folder>] [--env <env>]
+lockbox set <name> <field> [--env <env>] [--space <space>]
+lockbox rm <name> [--env <env>] [--space <space>]
 lockbox --help
 lockbox --version
 ```
 
 `lockbox --help` (or `-h`) prints the usage text and the exit codes to stdout. Running `lockbox` with no arguments, with a command it does not know, or with a command that is missing its name prints the same text to stderr and exits with code 2.
 
-An option a command does not know is an error, not a name. `lockbox get --help` fails with `unknown option: --help` and exit code 2. A secret whose title starts with `--` cannot be named on the command line.
+An option a command does not know is an error, not a name. `lockbox get --help` fails with `unknown option` and exit code 2, and so does an extra argument. Neither message repeats the argument, in case it was a secret typed in the wrong place. A secret whose title starts with `--` cannot be named on the command line.
 
 Secret values never travel in arguments. `create` and `set` read the value from stdin. `create`, `set` and `rm` print their confirmation to stderr, so stdout only ever carries the output of `list`, `fields`, `get` and `totp`.
+
+### --reason
+
+```sh
+lockbox run --reason "run the Stripe webhook tests" -- npm test
+```
+
+Every command that talks to the app also takes `--reason <text>`, up to 200 characters. A longer one fails with exit code 2 before anything is sent. It goes to the app in the field `reason`. The unlock prompt, the approval prompt and the .lockbox prompt show it under the request as `Reason given: “…”`, on one line, cut to 60 characters, with control characters and text direction marks removed. "Recent Access" in the menu bar shows it next to the call. The app shows it as the caller wrote it and cannot check it, so read it as a claim, not a fact.
 
 ### list
 
@@ -51,9 +59,9 @@ lockbox list
 lockbox list --json
 ```
 
-Prints one secret per line: title, type, folder and environment, separated by tabs. It never prints values. Archived and trashed secrets are not listed and cannot be reached by any command.
+Prints one secret per line: title, type, folder, environment and space, separated by tabs. A secret with no environment shows `none`. Space is last so scripts written for the older four columns keep working. It never prints values. Archived and trashed secrets are not listed and cannot be reached by any command.
 
-With `--json` it prints the same list as a JSON array of objects with the keys `title`, `type`, `folder` and `environment`.
+With `--json` it prints the same list as a JSON array of objects with the keys `title`, `type`, `folder`, `environment` and `space`.
 
 ### fields
 
@@ -73,7 +81,7 @@ lockbox get stripe --field publishable_key | pbcopy
 lockbox get stripe --env prod --reveal
 ```
 
-Prints one value. Without `--field` it prints the first hidden field that is not empty, the same value ⌘C copies in the app. If no hidden field has a value, it prints the first field that does. Field names ignore case. For an env-file secret, `--field` takes the `KEY` of one of its lines, the same names `lockbox fields` lists.
+Prints one value. Without `--field` it prints the first hidden field that is not empty, the same value ⌘C copies in the app. If no hidden field has a value, it prints the first field that does. A field written exactly as in the secret wins. Otherwise field names ignore case. If that leaves several fields, such as `API_KEY` and `api_key`, or two fields have exactly the same name, the command fails. For an env-file secret, `--field` takes the `KEY` of one of its lines, the same names `lockbox fields` lists.
 
 `get` refuses to print to a terminal unless you pass `--reveal`. Piped output always works.
 
@@ -106,15 +114,15 @@ Some names are refused. See [The environment name filter](#the-environment-name-
 ### create
 
 ```sh
-pbpaste | lockbox create stripe --type api-key --env prod --folder Work
+pbpaste | lockbox create stripe --type api-key --env prod --space Work --folder Payments
 lockbox create myapp --type env-file < .env
 ```
 
-Creates a secret and stores stdin as its value. The value goes into the type's first field: `key` for `api-key` and `ssh-key`, `token` for `token`, `content` for `env-file`, `secret` for `secure-item`. Trailing newlines are dropped. An env-file is stored as its raw text.
+Creates a secret and stores stdin as its value. The value goes into the type's first field: `key` for `api-key` and `ssh-key`, `token` for `token`, `content` for `env-file`, `secret` for `secure-item`. Trailing newlines are dropped, including Windows `\r\n` line ends. An env-file is stored as its raw text.
 
-Without `--type` the secret is a `secure-item`. Without `--env` it is `dev`. Without `--folder` it goes into the app's default folder, Personal. Run on a terminal with nothing piped in, it creates the secret with an empty field. If stdin is a pipe or a file and it is empty, `create` fails and creates nothing.
+Without `--type` the secret is a `secure-item`. Without `--env` it has no environment. Without `--space` it goes into the default space, Personal. Without `--folder` it goes into the default folder, General. Space and folder names ignore case: `--space work` puts the secret into an existing Work space, and keeps that spelling. Run on a terminal with nothing piped in, it creates the secret with an empty field. If stdin is a pipe or a file and it is empty, `create` fails and creates nothing.
 
-Types: `api-key`, `token`, `ssh-key`, `env-file`, `secure-item`. Environments: `dev`, `staging`, `prod`.
+Types: `api-key`, `token`, `ssh-key`, `env-file`, `secure-item`. Environments: `none`, `dev`, `staging`, `prod`. Use `none` for secrets that do not belong to an environment, such as an account password.
 
 ### set
 
@@ -122,7 +130,20 @@ Types: `api-key`, `token`, `ssh-key`, `env-file`, `secure-item`. Environments: `
 pbpaste | lockbox set stripe secret_key
 ```
 
-Sets one field to the value on stdin. Field names ignore case. If the secret has no field with that name, a new hidden field is added. An empty value is refused, so a command that fails before `lockbox set` in a pipeline cannot blank the field.
+Sets one field to the value on stdin. Field names are matched as for `get`. If the secret has no field with that name, a new hidden field is added. Trailing newlines are dropped, as for `create`. An empty value is refused, so a command that fails before `lockbox set` in a pipeline cannot blank the field.
+
+For an env-file secret, `<field>` is the `KEY` of a line in its text, written exactly as in the file. A name that is not a variable name, such as `api-key`, is refused. `set` replaces the value on that line, or adds a `KEY=value` line at the end if there is none. Comments, blank lines, `export` prefixes and the other lines stay as they are.
+
+`set` is careful with env files and refuses, changing nothing, unless all of this holds:
+
+- The text is the secret's only field.
+- Every line that is not blank and not a comment is one plain `KEY=value` assignment. A value may be wrapped whole in one pair of `"` or `'`, with no quote or backslash inside. Any other quote, backtick or backslash in a value, a value that starts with `=`, an unquoted value with an inline ` #` comment, and a text that is a single `KEY=` line, which may be a Base64 token, all make `set` refuse.
+- The new value is on one line and reads back exactly as given. A value with a line break is refused, since it could not be stored without changing its bytes.
+- No key appears twice, also not in a different case. So with `API_KEY` in the file, `set app api_key` is refused rather than adding a second variable that differs only in case.
+
+Fix the text in the app first.
+
+If the secret changes in the app while `set` is writing, `set` reads it again and retries once. If it changed again, `set` fails and leaves it as the app saved it.
 
 `set` needs the exact title. Each change adds a version to the secret's history. See [History and set](#history-and-set).
 
@@ -153,17 +174,16 @@ lockbox run --env prod -- npm run deploy
 
 `run` without a secret name looks for `.lockbox` in the current directory, then in each parent up to your home directory. Outside your home directory it looks in the current directory only. It asks the app for every line in one request and starts the command with exactly those variables added to its environment.
 
-- The file has to be a regular file that belongs to you, and nobody else may be able to write to it. A symbolic link, a file owned by another user, or one that is group-writable or world-writable, is skipped with a note on stderr, and the search goes on in the parent. `chmod go-w .lockbox` fixes the mode. `run` checks and reads the file through one open handle, so it cannot be swapped between the check and the read.
-- The first time a `.lockbox` file is used, the app asks whether to allow it. See [The .lockbox prompt](#the-lockbox-prompt). With `--env`, the environment is sent in the same request, in the field `environment`.
-- Before it asks the app, `run` prints the file it uses and the variable names it sets to stderr, never the values. The line is there even when the run is then denied or fails:
+- The file has to be a regular file that belongs to you, and nobody else may be able to write to it. A symbolic link, a file owned by another user, one that is group-writable or world-writable, or one with an access control list, is skipped with a note on stderr, and the search goes on in the parent. `chmod go-w .lockbox` fixes the mode and `chmod -N .lockbox` removes an access control list. `run` checks and reads the file through one open handle, so it cannot be swapped between the check and the read.
+- The first time a `.lockbox` file is used, the app asks whether to allow it. See [The .lockbox prompt](#the-lockbox-prompt). With `--env` or `--space`, the environment or space is sent in the same request, in the field `environment` or `space`, and applies to every line.- Before it asks the app, `run` prints the file it uses and the variable names it sets to stderr, never the values. The line is there even when the run is then denied or fails:
 
   ```
   lockbox: using /Users/you/app/.lockbox to set STRIPE_SECRET_KEY, DATABASE_URL
   ```
 
-- Titles and field names ignore case. The title has to be the full title. There is no partial matching here.
-- `--env` picks the secret with that title in that environment. Without it, a title that exists in several environments is an error.
-- A variable name has to pass [the environment name filter](#the-environment-name-filter) and can be set only once.
+- Titles ignore case. Field names are matched as for `get`. The title has to be the full title. There is no partial matching here.
+- `--env` picks the secret with that title in that environment, falling back to one with no environment as described in [How names are matched](#how-names-are-matched), and `--space` the one in that space. Each line falls back on its own. Without them, a title that exists in several environments or spaces is an error.
+- A variable name has to pass [the environment name filter](#the-environment-name-filter) and can be set only once. The same goes for `run <name>`: if two fields of the secret turn into the same variable name, such as `api key` and `API_KEY`, nothing runs.
 - A line may not contain control characters, the line and paragraph separators U+2028 and U+2029, or text direction marks such as U+202E. The app refuses the same characters.
 
 If any line is wrong, nothing runs. The command exits with code 1 and lists every line that failed:
@@ -176,17 +196,17 @@ lockbox: /Users/you/app/.lockbox has lines that cannot be read:
 
 ```
 lockbox: these lines in the .lockbox file cannot be resolved:
-  STRIPE_SECRET_KEY: several secrets are titled Stripe. Add --env to pick one
+  STRIPE_SECRET_KEY: several secrets are titled Stripe. Add --env or --space to pick one
   DATABASE_URL: Postgres has no field named url
   REDIS_URL: no secret is titled Redis
 ```
 
 ### The .lockbox prompt
 
-A `.lockbox` file decides which of your secrets a command receives, and a repository you cloned can bring its own. So the app asks before it serves one. The dialog shows the folder the file is in and every `NAME = Title/field` line.
+A `.lockbox` file decides which of your secrets a command receives, and a repository you cloned can bring its own. So the app asks before it serves one. The dialog shows the folder the file is in, every `NAME = Title/field` line, and the `--env` and `--space` the run asked for.
 
 - Deny is the default button. A denied run fails with `the .lockbox file was not allowed in Lockbox`, and the same 30 second pause as for [the approval prompt](#the-approval-prompt) starts.
-- Allow covers that file with exactly those lines until the vault locks. If a line is added, removed or changed, or the file is in another folder, the app asks again. Reordering lines or editing comments does not ask again.
+- Allow covers that file with exactly those lines, in that environment and space, until the vault locks. If a line is added, removed or changed, the file is in another folder, or the run asks for another `--env` or `--space`, the app asks again. Reordering lines or editing comments does not ask again.
 - The allowed files are kept in memory only. Locking, "Revoke Access" and turning command-line access off forget them.
 
 Read the lines before you click Allow, above all in a project you did not write.
@@ -223,13 +243,22 @@ Masking catches a value that is printed as it is. A command that encodes the val
 - `get`, `totp`, `fields` and `run` take an exact title first. If there is none, they take the one secret whose title contains the text. If several titles contain it, the command fails and lists them.
 - `set` and `rm` take the exact title only.
 
-The app lets you keep the same title in several environments, for example a dev and a prod `Stripe`. Then the name alone is not enough, and the command fails and lists the matches with their environments:
+The app lets you keep the same title in several environments or spaces, for example a dev and a prod `Stripe`, or a `Stripe` in Work and one in Personal. Then the name alone is not enough, and the command fails and lists the matches with their environments and spaces:
 
 ```
-lockbox: several secrets match: Stripe (dev), Stripe (prod). Add --env to pick one
+lockbox: several secrets match: Stripe (dev, Work), Stripe (prod, Work). Add --env to pick one
+lockbox: several secrets match: Stripe (prod, Work), Stripe (prod, Personal). Add --space to pick one
 ```
 
-Add `--env dev`, `--env staging` or `--env prod` to `get`, `totp`, `fields`, `run`, `set` or `rm`. The command then looks only at secrets in that environment, and the rules above apply to those. For `run`, `--env` goes before the `--`.
+Add `--env dev`, `--env staging` or `--env prod`, or `--space <space>`, to `get`, `totp`, `fields`, `run`, `set` or `rm`. The command then looks only at secrets in that environment or space, and the rules above apply to those. Space names ignore case, as they do in the app. For `run`, the options go before the `--`.
+
+Secrets with no environment, such as a GitHub token you use everywhere, work with every `--env`:
+
+- `--env dev`, `--env staging` or `--env prod` tries these steps in order and stops at the first that finds something: an exact title in that environment, an exact title with no environment, a partial title in that environment, a partial title with no environment. A dev `Stripe` wins over an env-less `Stripe`, an env-less `GitHub` is found with any of the three, and a partial match never beats an exact one. `set` and `rm` use only the two exact steps.
+- `--env none` looks only at secrets with no environment.
+- Without `--env`, secrets with and without an environment are matched together, as above.
+
+If several secrets match at the step that finds them, the command fails and lists them.
 
 ## Exit codes
 
@@ -252,18 +281,26 @@ Messages you may see with exit code 1:
 | `Lockbox is answering too many requests at once. Try again` | More than 8 calls were open at the same time |
 | `command-line changes are off. Turn on "Allow command-line changes" in Lockbox Settings > Security` | `create`, `set` or `rm` with the write switch off |
 | `no secret matches that name` | Check `lockbox list` |
-| `several secrets match: a (dev), b (dev)` | Use the full title |
-| `several secrets match: a (dev), a (prod). Add --env to pick one` | Add `--env`. See [How names are matched](#how-names-are-matched) |
+| `several secrets match: a (dev, Work), b (dev, Work)` | Use the full title |
+| `several secrets match: a (dev, Work), a (prod, Work). Add --env to pick one` | Add `--env` or `--space`, as the hint says. See [How names are matched](#how-names-are-matched) |
 | `that secret is empty` | `get` without `--field` on a secret where no field has a value |
 | `that secret has no field with that name` | Check `lockbox fields <name>` |
 | `that secret has no one-time code` | `totp` on a secret without a TOTP field |
+| `that secret has several fields with that name in different case. ...` | Write the field name exactly as `lockbox fields` prints it |
+| `the Lockbox app is older than this lockbox tool and does not understand it. Update the Lockbox app` | See [Tool and app versions](#tool-and-app-versions) |
+| `that value cannot be stored in an env file exactly as given, for example because it spans lines. The secret was left unchanged` | `set` on an env-file secret with a value that has a line break |
+| `that env file sets this variable more than once, so it was left unchanged. Fix it in Lockbox` | `set` on an env-file secret where a `KEY` appears on several lines, or would after the change, ignoring case |
+| `that is not a variable name. Use letters, digits and _, and do not start with a digit` | `set` on an env-file secret with a field that cannot be a `KEY` |
+| `lockbox set can only edit an env file whose every line is a plain KEY=value, so it was left unchanged. Edit it in Lockbox` | `set` on an env-file secret it cannot edit safely. See [set](#set) |
+| `the secret changed in Lockbox while the command was running. Run the command again` | The secret was renamed, moved, archived, trashed or saved in the app between the moment the command found it and the moment it read or changed it. `set` retries once first |
 | `unknown type. Use one of: ...` | `create --type` with a type that does not exist |
-| `unknown environment. Use one of: ...` | `--env` with something other than `dev`, `staging` or `prod` |
+| `unknown environment. Use one of: ...` | `--env` with something other than `none`, `dev`, `staging` or `prod` |
 | `refusing to run: these fields cannot be exported as environment variables: ...` | See the name filter below |
+| `refusing to run: more than one field becomes NAME. ...` | Two fields of the secret map to the same variable name. Rename one of them |
 | `run needs a secret name, or a .lockbox file in this directory or one of its parents` | `run` without a name found no `.lockbox` file it may use |
 | `... has lines that cannot be read: ...` | The `.lockbox` file has a syntax error or sets a name twice (`line N: NAME is set twice`). See [The .lockbox file](#the-lockbox-file) |
 | `... does not name any secrets` | The `.lockbox` file has only blank lines and comments |
-| `these lines in the .lockbox file cannot be resolved: ...` | A line names a secret or field that does not exist, or needs `--env` |
+| `these lines in the .lockbox file cannot be resolved: ...` | A line names a secret or field that does not exist, or needs `--env` or `--space` |
 | `the input is too large, the limit is about 1 MiB` | The value piped to `create` or `set` is too big. The limit is about 1 MiB |
 | `refusing to print a secret to the terminal. Pipe the output or pass --reveal` | `get` on a terminal without `--reveal` |
 | `pipe the value on stdin, for example: pbpaste \| lockbox set name field` | `set` was run on a terminal with nothing piped in, or the value on stdin was empty |
@@ -273,11 +310,19 @@ Messages you may see with exit code 1:
 
 Titles, field names and paths are printed with control characters escaped, for example `\u{1b}` for an escape character, so a name cannot move the cursor or fake another line of output. `list --json` uses JSON escapes.
 
+## Tool and app versions
+
+The tool and the app have to come from the same release or later. Every request the tool sends names its command with `-v2` added, such as `get-v2`. An app from before spaces refuses those names, so a new tool never gets an answer from an old app with different rules. The tool then prints `the Lockbox app is older than this lockbox tool and does not understand it. Update the Lockbox app`.
+
+The app still answers an older tool, with one exception: an older `set` on an env-file secret is refused, because the older tool expects the whole text to be replaced.
+
 ## When Lockbox is locked or not running
 
 The CLI cannot unlock the vault. Only you can, in the app.
 
-When a call arrives while the vault is locked, the app shows an unlock prompt: Touch ID if you have set it up, otherwise a small panel that asks for the master password. Both name the tool that asked, for example "lockbox". The main window does not open. The call waits up to 60 seconds, and when you unlock, it carries on as if the vault had been open. Calls that arrive while the prompt is showing wait for the same unlock, so you are asked once.
+When a call arrives while the vault is locked, the app shows a small unlock panel that floats above other windows and can be dragged. It takes the master password, or Touch ID when you click its Touch ID button if you have set it up. It says what the call wants, built from the request, for example `lockbox wants to read “Stripe” (prod)` or ``lockbox wants to run `npm` with secrets from .lockbox (3 lines)``. The panel adds the [reason](#--reason) if one was given, and `and 2 more requests` when other calls are waiting too. Names from the request are shown on one line and cut to 60 characters. `run` sends the program name for this, never its arguments. The main window does not open.
+
+The panel floats above other apps' windows, on the current Space and over full-screen apps. Clicking elsewhere does not close it. Press Escape or click Cancel to close it. The call waits up to 60 seconds, and when you unlock, it carries on as if the vault had been open. Calls that arrive while the prompt is showing wait for the same unlock, so you are asked once.
 
 If you close the prompt, or nobody unlocks within the 60 seconds, the prompt goes away and the app stays quiet for 30 seconds. Calls in that time fail at once with `Lockbox is locked. Unlock it to continue.` and no prompt appears, so a script that retries in a loop cannot keep asking. Unlocking the app yourself ends the pause.
 
@@ -296,7 +341,9 @@ A script or agent can treat 3 as "ask the user to open and unlock Lockbox".
 
 ## The approval prompt
 
-The first call after each unlock opens a dialog in the app. It says whether the tool may read, or read and change, and shows the full path of the `lockbox` binary. The call waits until you answer.
+When a call finds the vault locked, the unlock prompt names the program, shows its full path and says whether unlocking lets it read, or read and change, your secrets. Unlocking in that prompt, with the password or Touch ID, counts as Allow for that program until the vault locks. Approval is per program path, so other calls from the same program are allowed too. Calls from other programs that waited behind it still get the dialog below. Unlocking from the main window approves nothing either, and the waiting calls then get the dialog. Unlocking from the menu bar replaces the prompt, so calls waiting on it fail and have to be run again. Characters in the path that would be invisible, such as a trailing space or a direction mark, are shown as `\u{…}` codes.
+
+Otherwise the first call after each unlock opens a dialog in the app. It says what the call wants, as in the unlock prompt, with the [reason](#--reason) if one was given, whether the tool may read, or read and change, and the full path of the `lockbox` binary. The dialog and the .lockbox prompt float above other apps' windows, on the current Space and over full-screen apps, until you answer. The call waits until you answer.
 
 - Deny is the default button, so pressing Return denies. Allow has to be clicked.
 - Allow lasts until the vault locks. Locking forgets it. So does "Revoke Access" in the menu bar, and turning command-line access off.
@@ -313,7 +360,7 @@ The Lockbox menu bar icon is a closed lock while the vault is locked and an open
 - "Command line: waiting for approval" means the switch is on and the next call will open the approval prompt.
 - "Command line: allowed" means you clicked Allow. "Revoke Access" takes that back without locking the vault, and the next call asks again.
 
-"Recent Access" lists the last 10 things the command line did since the vault was unlocked: the time, the command and the secret's title. Reads (`get`, `run`, `totp`, `fields`) and changes (`create`, `set`, `trash` for `rm`) each get one line per secret, and `list` gets one line. It never shows values. The list is kept in memory only and is cleared when the vault locks.
+"Recent Access" lists the last 10 things the command line did since the vault was unlocked: the time, the command, the secret's title and the reason, if one was given. Reads (`get`, `run`, `totp`, `fields`) and changes (`create`, `set`, `trash` for `rm`) each get one line per secret, and `list` gets one line. It never shows values. The list is kept in memory only and is cleared when the vault locks.
 
 ## The write switch
 
@@ -358,7 +405,8 @@ Secrets for this project are in Lockbox. Use the `lockbox` command.
   They print titles and field names, not values. Then run
   `lockbox run <name> -- <command>`.
 - If a name exists in several environments, add `--env dev`, `--env staging`
-  or `--env prod` before the `--`. Ask the user which one if it is not clear.
+  or `--env prod` before the `--`. If it exists in several spaces, add
+  `--space <space>`. Ask the user which one if it is not clear.
 - Always pass `--mask` to `lockbox run`, as in
   `lockbox run --mask -- <command>`. Secret values in the command's output
   then show up as `[lockbox:NAME]`. That is expected. Do not pass `--no-mask`
@@ -371,6 +419,9 @@ Secrets for this project are in Lockbox. Use the `lockbox` command.
   and then pipe it straight into that tool. `get` prints the value, and
   anything printed ends up in your context and in the session transcript.
 - Never print a secret, echo it, write it to a file or include it in a reply.
+- Pass `--reason "<why>"` to every lockbox command, for example
+  `lockbox run --reason "run the payment tests" -- npm test`. The user sees
+  it when Lockbox asks them to unlock or allow access.
 - A command may wait up to a minute while the user unlocks Lockbox. Exit
   code 3 means Lockbox is closed or stayed locked. Stop and ask the user to
   unlock it. Do not retry in a loop.

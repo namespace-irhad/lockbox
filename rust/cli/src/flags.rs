@@ -1,6 +1,10 @@
 use crate::CliError;
 use std::ops::RangeInclusive;
 
+pub const UNKNOWN_OPTION: &str = "unknown option. Run lockbox --help to see the options";
+pub const EXTRA_ARGUMENT: &str =
+    "unexpected extra argument. Secret values are read from stdin, never from arguments";
+
 pub struct Spec {
     pub values: &'static [&'static str],
     pub switches: &'static [&'static str],
@@ -40,9 +44,9 @@ pub fn parse<'a>(args: &'a [String], spec: &Spec) -> Result<Parsed<'a>, CliError
         } else if let Some(switch) = spec.switches.iter().find(|switch| *switch == arg) {
             parsed.switches.push(switch);
         } else if arg.starts_with("--") {
-            return Err(CliError::Arguments(format!("unknown option: {arg}")));
+            return Err(CliError::Arguments(UNKNOWN_OPTION.into()));
         } else if parsed.positionals.len() == *spec.positionals.end() {
-            return Err(CliError::Arguments(format!("unexpected argument: {arg}")));
+            return Err(CliError::Arguments(EXTRA_ARGUMENT.into()));
         } else {
             parsed.positionals.push(arg);
         }
@@ -55,7 +59,7 @@ pub fn parse<'a>(args: &'a [String], spec: &Spec) -> Result<Parsed<'a>, CliError
 
 #[cfg(test)]
 mod tests {
-    use super::{parse, Spec};
+    use super::{parse, Spec, EXTRA_ARGUMENT, UNKNOWN_OPTION};
     use crate::test_support::words;
     use crate::CliError;
 
@@ -113,11 +117,20 @@ mod tests {
     }
 
     #[test]
-    fn bad_arguments_are_named() {
-        assert_eq!(argument_error("a b c"), "unexpected argument: c");
+    fn bad_arguments_are_explained() {
+        assert_eq!(argument_error("a b c"), EXTRA_ARGUMENT);
         assert_eq!(argument_error("a --env"), "--env needs a value");
-        assert_eq!(argument_error("a --help"), "unknown option: --help");
-        assert_eq!(argument_error("--bogus a"), "unknown option: --bogus");
-        assert_eq!(argument_error("a --type token"), "unknown option: --type");
+        assert_eq!(argument_error("a --help"), UNKNOWN_OPTION);
+        assert_eq!(argument_error("--bogus a"), UNKNOWN_OPTION);
+        assert_eq!(argument_error("a --type token"), UNKNOWN_OPTION);
+    }
+
+    #[test]
+    fn a_stray_argument_never_appears_in_the_error() {
+        let sentinel = "sk_live_SENTINEL_4242";
+        for input in [format!("a b {sentinel}"), format!("a --{sentinel}")] {
+            let error = argument_error(&input);
+            assert!(!error.contains("SENTINEL"), "{error}");
+        }
     }
 }

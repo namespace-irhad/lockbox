@@ -28,6 +28,15 @@ enum MacAlerts {
         return alert.runModal()
     }
 
+    private static func runInFront(_ alert: NSAlert) -> NSApplication.ModalResponse {
+        alert.window.level = .modalPanel
+        alert.window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        alert.window.hidesOnDeactivate = false
+        NSApp.activate()
+        NSApp.requestUserAttention(.informationalRequest)
+        return runAbortableModal(alert)
+    }
+
     static func unsaved(name: String) -> UnsavedChoice {
         let alert = NSAlert()
         alert.messageText = String(localized: "Save changes to “\(displayName(name))”?")
@@ -60,18 +69,32 @@ enum MacAlerts {
     }
 
     static func promptText(title: String, message: String, initial: String = "") -> String? {
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        field.stringValue = initial
+        let value = prompt(field, title: title, message: message, action: String(localized: "OK"))?
+            .trimmingCharacters(in: .whitespaces)
+        return value?.isEmpty == false ? value : nil
+    }
+
+    static func promptReplaceRecovery() -> String? {
+        prompt(
+            NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24)),
+            title: String(localized: "Generate a new recovery key?"),
+            message: String(localized: "Your current recovery key stops working for this vault. Backups you made before still open with the password and recovery key they had. Enter your master password to continue."),
+            action: String(localized: "Replace Key")
+        )
+    }
+
+    private static func prompt(_ field: NSTextField, title: String, message: String, action: String) -> String? {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-        field.stringValue = initial
         alert.accessoryView = field
         alert.window.initialFirstResponder = field
-        alert.addButton(withTitle: String(localized: "OK"))
+        alert.addButton(withTitle: action)
         alert.addButton(withTitle: String(localized: "Cancel"))
-        guard runAbortableModal(alert) == .alertFirstButtonReturn else { return nil }
-        let value = field.stringValue.trimmingCharacters(in: .whitespaces)
-        return value.isEmpty ? nil : value
+        guard runAbortableModal(alert) == .alertFirstButtonReturn, !field.stringValue.isEmpty else { return nil }
+        return field.stringValue
     }
 
     static func promptNewFolder(message: String = String(localized: "Name the folder.")) -> String? {
@@ -145,35 +168,46 @@ enum MacAlerts {
         }
     }
 
-    static func confirmRegenerateRecovery() -> Bool {
-        confirm(
-            title: String(localized: "Generate a new recovery key?"),
-            message: String(localized: "Your current recovery key stops working immediately."),
-            action: String(localized: "Replace Key"),
-            destructive: true
-        )
-    }
-
-    static func confirmCommandLineAccess(path: String, allowsChanges: Bool) -> AccessChoice {
-        let name = (path as NSString).lastPathComponent
+    static func confirmCommandLineAccess(
+        path: String,
+        allowsChanges: Bool,
+        summary: CLIRequestSummary
+    ) -> AccessChoice {
+        let name = CLIText.escaped((path as NSString).lastPathComponent)
         let grant = allowsChanges
             ? String(localized: "It will be able to read and change secrets in your vault until Lockbox locks. Any program you run can use it.")
             : String(localized: "It will be able to read secrets in your vault until Lockbox locks. Any program you run can use it.")
         return askToAllow(
             title: String(localized: "Allow “\(name)” to access Lockbox?"),
-            message: "\(grant)\n\n\(path)"
+            message: "\(asked(summary))\n\n\(grant)\n\n\(CLIText.escaped(path))"
         )
     }
 
-    static func confirmProjectFile(directory: String, lines: [String], environment: String?) -> AccessChoice {
+    private static func asked(_ summary: CLIRequestSummary) -> String {
+        ([summary.action] + [summary.reason.map(CLIRequestSummary.reasonLine)].compactMap { $0 })
+            .joined(separator: "\n")
+    }
+
+    static func confirmProjectFile(
+        directory: String,
+        lines: [String],
+        environment: String?,
+        space: String?,
+        summary: CLIRequestSummary
+    ) -> AccessChoice {
         let request = String(localized: "A command run in \(directory) asks for the secrets below. Allow it only if you trust this project. Allowing lasts until Lockbox locks or the file changes.")
         let scope = [
             String(localized: "This file maps \(lines.count) variables."),
-            environment.map { String(localized: "The secrets come from the “\($0)” environment.") },
+            environment.map {
+                $0 == Environment.none.cliName
+                    ? String(localized: "Only secrets without an environment are used.")
+                    : String(localized: "The secrets come from the “\($0)” environment, or have no environment.")
+            },
+            space.map { String(localized: "They are looked up in the “\($0)” space.") },
         ]
         return askToAllow(
             title: String(localized: "Use the .lockbox file in this folder?"),
-            message: "\(request)\n\n\(scope.compactMap { $0 }.joined(separator: " "))",
+            message: "\(asked(summary))\n\n\(request)\n\n\(scope.compactMap { $0 }.joined(separator: " "))",
             listing: lines
         )
     }
@@ -188,7 +222,7 @@ enum MacAlerts {
         }
         alert.addButton(withTitle: String(localized: "Deny"))
         alert.addButton(withTitle: String(localized: "Allow"))
-        switch runAbortableModal(alert) {
+        switch runInFront(alert) {
         case .alertFirstButtonReturn:
             return .deny
         case .alertSecondButtonReturn:

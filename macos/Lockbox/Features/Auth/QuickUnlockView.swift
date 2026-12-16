@@ -3,7 +3,7 @@ import SwiftUI
 struct QuickUnlockView: View {
     @ObservedObject var appState: AppState
     @ObservedObject var security: SecurityStore
-    let requester: String?
+    let requests: CLIPendingRequests?
     let onPasswordChange: (String) -> Void
     let onDismiss: () -> Void
     @State private var password = ""
@@ -18,11 +18,8 @@ struct QuickUnlockView: View {
         VStack(spacing: 12) {
             Label("Unlock Vault", systemImage: "lock.fill")
                 .font(.headline)
-            if let requester {
-                Text("The command-line tool “\(requester)” is asking for a secret.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+            if let requests {
+                PendingRequestText(requests: requests)
             }
             MasterPasswordField(
                 password: $password,
@@ -30,13 +27,24 @@ struct QuickUnlockView: View {
                 focused: $focused,
                 shakes: shakes,
                 canSubmit: canSubmit,
-                onTouchID: security.canUnlockWithBiometrics ? { security.unlockWithBiometrics(for: requester) } : nil,
+                onTouchID: security.canUnlockWithBiometrics
+                    ? {
+                        requests?.noteAuthenticationStarted()
+                        security.unlockWithBiometrics(for: requests?.first?.action) { _ in
+                            requests?.noteAuthenticationFailed()
+                        }
+                    }
+                    : nil,
                 onSubmit: submit
             )
             if let errorMessage = appState.errorMessage {
                 ErrorText(message: errorMessage)
                     .multilineTextAlignment(.center)
                     .transition(.opacity)
+            }
+            if requests != nil {
+                Button("Cancel", action: onDismiss)
+                    .controlSize(.small)
             }
         }
         .animation(Motion.snap, value: appState.errorMessage)
@@ -53,6 +61,7 @@ struct QuickUnlockView: View {
             password = ""
             focused = true
             if appState.errorMessage != nil {
+                requests?.noteAuthenticationFailed()
                 MasterPasswordField.shake($shakes)
             }
         }
@@ -60,6 +69,38 @@ struct QuickUnlockView: View {
 
     private func submit() {
         guard canSubmit else { return }
+        requests?.noteAuthenticationStarted()
         security.unlock(password: password)
+    }
+}
+
+private struct PendingRequestText: View {
+    @ObservedObject var requests: CLIPendingRequests
+
+    var body: some View {
+        if let first = requests.first {
+            VStack(spacing: 4) {
+                Text(first.action)
+                    .font(.callout)
+                if let reason = first.reason {
+                    Text(CLIRequestSummary.reasonLine(reason))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let grant = first.grant {
+                    Text(grant)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 2)
+                }
+                if let others = requests.others {
+                    Text(others)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .multilineTextAlignment(.center)
+        }
     }
 }
