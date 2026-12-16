@@ -36,6 +36,14 @@ enum LibraryNames {
     static func renaming(_ old: String, to new: String, in order: [String]) -> [String] {
         unique(order.map { same($0, old) ? new : $0 })
     }
+
+    static func moving(_ item: String, beside target: String, after: Bool, in order: [String]) -> [String]? {
+        guard item != target, order.contains(item) else { return nil }
+        var moved = order.filter { $0 != item }
+        guard let index = moved.firstIndex(of: target) else { return nil }
+        moved.insert(item, at: after ? index + 1 : index)
+        return moved
+    }
 }
 
 struct LibraryUIState: Codable, Equatable {

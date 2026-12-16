@@ -22,22 +22,14 @@ enum DragPayload {
     static func folderName(_ payload: String) -> String? {
         payload.hasPrefix("folder:") ? String(payload.dropFirst("folder:".count)) : nil
     }
-
-    static func field(_ id: UUID) -> String {
-        "field:" + id.uuidString
-    }
-
-    static func fieldId(_ payload: String) -> UUID? {
-        payload.hasPrefix("field:") ? UUID(uuidString: String(payload.dropFirst("field:".count))) : nil
-    }
 }
 
 extension View {
     func dragPayload(_ payload: String) -> some View {
-        onDrag {
+        draggable({
             DragPayload.current = payload
-            return NSItemProvider(object: payload as NSString)
-        }
+            return payload
+        }())
     }
 
     func dropTarget(
@@ -58,7 +50,11 @@ private struct DropTarget: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.onChange(of: proxy.size.height, initial: true) { height = $1 }
+                }
+            }
             .overlay(alignment: placement == .after ? .bottom : .top) {
                 if placement == .before || placement == .after {
                     Capsule()

@@ -31,6 +31,17 @@ import Testing
         #expect(LibraryNames.renaming("a", to: "Z", in: ["A", "C"]) == ["Z", "C"])
     }
 
+    @Test func aDraggedItemLandsBesideItsTarget() {
+        let order = ["a", "b", "c", "d"]
+        #expect(LibraryNames.moving("a", beside: "c", after: true, in: order) == ["b", "c", "a", "d"])
+        #expect(LibraryNames.moving("a", beside: "c", after: false, in: order) == ["b", "a", "c", "d"])
+        #expect(LibraryNames.moving("d", beside: "a", after: false, in: order) == ["d", "a", "b", "c"])
+        #expect(LibraryNames.moving("d", beside: "b", after: true, in: order) == ["a", "b", "d", "c"])
+        #expect(LibraryNames.moving("a", beside: "a", after: true, in: order) == nil)
+        #expect(LibraryNames.moving("x", beside: "a", after: true, in: order) == nil)
+        #expect(LibraryNames.moving("a", beside: "x", after: true, in: order) == nil)
+    }
+
     @Test func uiStateRoundTripsAndToleratesJunk() {
         let state = LibraryUIState(folderOrders: ["work": ["Ops", "API"], "": ["API"]])
         #expect(LibraryUIState(json: state.json) == state)
