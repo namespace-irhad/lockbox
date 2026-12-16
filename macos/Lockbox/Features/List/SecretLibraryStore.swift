@@ -34,7 +34,13 @@ final class SecretLibraryStore: ObservableObject {
     @Published private(set) var secrets: [SecretSummary] = []
     @Published private(set) var archived: [SecretSummary] = []
     @Published private(set) var trashed: [SecretSummary] = []
-    @Published private(set) var selectedId: String?
+    @Published private(set) var selectedId: String? {
+        didSet {
+            if let selectedId, selectedId != oldValue {
+                UserDefaults.standard.set(selectedId, forKey: PreferenceKey.lastSelectedSecretId)
+            }
+        }
+    }
     @Published private(set) var selected: Secret?
     @Published private(set) var selectedChangedExternally = false
     @Published var filter: SidebarFilter = .all
@@ -78,14 +84,10 @@ final class SecretLibraryStore: ObservableObject {
     }
 
     func move(_ id: String, beside target: String, after: Bool) {
-        guard id != target,
-              let moved = secrets.first(where: { $0.id == id }),
-              let anchor = secrets.first(where: { $0.id == target })
+        guard let moved = secrets.first(where: { $0.id == id }),
+              let anchor = secrets.first(where: { $0.id == target }),
+              let order = LibraryNames.moving(id, beside: target, after: after, in: secrets.map(\.id))
         else { return }
-        var order = secrets.map(\.id)
-        order.removeAll { $0 == id }
-        guard let index = order.firstIndex(of: target) else { return }
-        order.insert(id, at: after ? index + 1 : index)
         manualOrder = order
         secrets = ordered(secrets)
         if !LibraryNames.same(moved.folder, anchor.folder) {
@@ -311,11 +313,7 @@ final class SecretLibraryStore: ObservableObject {
     }
 
     func moveFolder(_ name: String, beside target: String, after: Bool) {
-        var order = folders
-        guard name != target, order.contains(name) else { return }
-        order.removeAll { $0 == name }
-        guard let index = order.firstIndex(of: target) else { return }
-        order.insert(name, at: after ? index + 1 : index)
+        guard let order = LibraryNames.moving(name, beside: target, after: after, in: folders) else { return }
         var orders = folderOrders
         orders[folderOrderSpace] = order
         setFolderOrders(orders)
@@ -516,7 +514,9 @@ final class SecretLibraryStore: ObservableObject {
 
     func restoreSessionState() {
         defer { stashedSelectedId = nil }
-        if let id = stashedSelectedId, secrets.contains(where: { $0.id == id }) {
+        let id = stashedSelectedId ?? UserDefaults.standard.string(forKey: PreferenceKey.lastSelectedSecretId)
+        if let id, secrets.contains(where: { $0.id == id }) {
+            clearFilterIfHidden(id)
             applySelect(id)
         }
     }
