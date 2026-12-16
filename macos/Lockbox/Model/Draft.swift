@@ -76,14 +76,21 @@ struct Draft: Equatable {
         fields.swapAt(index, index + offset)
     }
 
-    mutating func moveField(id: UUID, beside target: UUID, after: Bool) {
-        guard id != target, let index = fields.firstIndex(where: { $0.id == id }) else { return }
-        let field = fields.remove(at: index)
-        guard let anchor = fields.firstIndex(where: { $0.id == target }) else {
-            fields.insert(field, at: index)
-            return
+    mutating func moveField(id: UUID, to destination: Int) {
+        guard let index = fields.firstIndex(where: { $0.id == id }), fields.indices.contains(destination)
+        else { return }
+        fields.insert(fields.remove(at: index), at: destination)
+    }
+
+    static func dropIndex(moving index: Int, by translation: CGFloat, heights: [CGFloat], spacing: CGFloat) -> Int {
+        guard heights.indices.contains(index) else { return index }
+        var top: CGFloat = 0
+        let centers = heights.map { height in
+            defer { top += height + spacing }
+            return top + height / 2
         }
-        fields.insert(field, at: after ? anchor + 1 : anchor)
+        let center = centers[index] + translation
+        return centers.indices.filter { $0 != index && centers[$0] < center }.count
     }
 
     func isDirty(against secret: Secret?) -> Bool {

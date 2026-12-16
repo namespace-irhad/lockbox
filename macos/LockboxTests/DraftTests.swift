@@ -276,19 +276,37 @@ import Testing
         #expect(draft.fields.map(\.name) == ["c", "a", "b"])
     }
 
-    @Test func aDraggedFieldLandsBesideItsTarget() {
+    @Test func aDraggedFieldMovesToItsDropIndex() {
         let first = EditorField(name: "a", value: "1", hidden: false)
         let second = EditorField(name: "b", value: "2", hidden: true)
         let third = EditorField(name: "c", value: "3", hidden: true)
         var draft = Draft(fields: [first, second, third])
 
-        draft.moveField(id: first.id, beside: third.id, after: true)
+        draft.moveField(id: first.id, to: 2)
         #expect(draft.fields.map(\.name) == ["b", "c", "a"])
-        draft.moveField(id: first.id, beside: second.id, after: false)
+        draft.moveField(id: first.id, to: 0)
         #expect(draft.fields.map(\.name) == ["a", "b", "c"])
-        draft.moveField(id: first.id, beside: UUID(), after: true)
-        draft.moveField(id: first.id, beside: first.id, after: true)
+        draft.moveField(id: first.id, to: 3)
+        draft.moveField(id: UUID(), to: 1)
         #expect(draft.fields.map(\.name) == ["a", "b", "c"])
+    }
+
+    @Test func theDropIndexFollowsTheDraggedRowsCenter() {
+        let heights: [CGFloat] = [30, 50, 30, 30]
+        let drop = { (index: Int, translation: CGFloat) in
+            Draft.dropIndex(moving: index, by: translation, heights: heights, spacing: 10)
+        }
+        #expect(drop(0, 0) == 0)
+        #expect(drop(0, 20) == 0)
+        #expect(drop(0, 40) == 0)
+        #expect(drop(0, 60) == 1)
+        #expect(drop(0, 1000) == 3)
+        #expect(drop(3, -1000) == 0)
+        #expect(drop(2, -40) == 2)
+        #expect(drop(2, -60) == 1)
+        #expect(drop(2, -20) == 2)
+        #expect(drop(1, 0) == 1)
+        #expect(drop(9, 50) == 9)
     }
 
     @Test func pastedEnvLinesFillFieldsAndKeepFilledOnes() {

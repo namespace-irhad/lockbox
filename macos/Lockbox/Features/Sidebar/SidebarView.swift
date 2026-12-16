@@ -70,8 +70,8 @@ struct SidebarView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             SpacePicker(library: library)
                 .padding(.horizontal, 10)
-                .padding(.top, 4)
-                .padding(.bottom, 2)
+                .padding(.top, 12)
+                .padding(.bottom, 6)
         }
         .animation(Motion.snap, value: library.space)
         .animation(Motion.snap, value: library.folders)
