@@ -417,10 +417,6 @@ final class SecretLibraryStore: ObservableObject {
         }
     }
 
-    func isSecret(_ id: String) -> Bool {
-        secrets.contains { $0.id == id }
-    }
-
     func renameFolder(_ old: String, to new: String) {
         guard let new = Self.folderName(new), new != old else { return }
         let scope = space

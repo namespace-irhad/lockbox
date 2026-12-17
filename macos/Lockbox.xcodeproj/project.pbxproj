@@ -52,6 +52,10 @@
 		AE0000000000000000000001 /* LibraryNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE0000000000000000000001 /* LibraryNames.swift */; };
 		AE0000000000000000000002 /* LibraryNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE0000000000000000000001 /* LibraryNames.swift */; };
 		AE0000000000000000000003 /* LibraryNamesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE0000000000000000000002 /* LibraryNamesTests.swift */; };
+		A80000000000000000000001 /* Reorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80000000000000000000001 /* Reorder.swift */; };
+		A80000000000000000000002 /* Reorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80000000000000000000001 /* Reorder.swift */; };
+		A80000000000000000000003 /* ReorderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80000000000000000000002 /* ReorderTests.swift */; };
+		A80000000000000000000004 /* LiveReorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80000000000000000000003 /* LiveReorder.swift */; };
 		AF0000000000000000000001 /* OnboardingFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF0000000000000000000001 /* OnboardingFlow.swift */; };
 		AF0000000000000000000002 /* OnboardingFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF0000000000000000000001 /* OnboardingFlow.swift */; };
 		AF0000000000000000000003 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF0000000000000000000002 /* OnboardingView.swift */; };
@@ -203,6 +207,9 @@
 		B1000000000000000000001A /* EnvFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EnvFormat.swift"; sourceTree = "<group>"; };
 		BE0000000000000000000001 /* LibraryNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryNames.swift"; sourceTree = "<group>"; };
 		BE0000000000000000000002 /* LibraryNamesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryNamesTests.swift"; sourceTree = "<group>"; };
+		B80000000000000000000001 /* Reorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reorder.swift; sourceTree = "<group>"; };
+		B80000000000000000000002 /* ReorderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReorderTests.swift; sourceTree = "<group>"; };
+		B80000000000000000000003 /* LiveReorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveReorder.swift; sourceTree = "<group>"; };
 		BF0000000000000000000001 /* OnboardingFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingFlow.swift; sourceTree = "<group>"; };
 		BF0000000000000000000002 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		BF0000000000000000000003 /* OnboardingSteps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingSteps.swift; sourceTree = "<group>"; };
@@ -515,6 +522,7 @@
 				B1000000000000000000001A /* EnvFormat.swift */,
 				BE0000000000000000000001 /* LibraryNames.swift */,
 				BF0000000000000000000001 /* OnboardingFlow.swift */,
+				B80000000000000000000001 /* Reorder.swift */,
 				B20000000000000000000014 /* SecretMask.swift */,
 			);
 			path = Model;
@@ -576,6 +584,7 @@
 				B1000000000000000000001F /* SecretType+Presentation.swift */,
 				B60000000000000000000003 /* SecretTypeMenuLabel.swift */,
 				B2000000000000000000000D /* SecretTypeTile.swift */,
+				B80000000000000000000003 /* LiveReorder.swift */,
 				B10000000000000000000046 /* Shaders.metal */,
 				B10000000000000000000030 /* SharedUI.swift */,
 				B60000000000000000000004 /* SubmitButton.swift */,
@@ -604,6 +613,7 @@
 				B20000000000000000000019 /* NewPasswordTests.swift */,
 				BF0000000000000000000004 /* OnboardingFlowTests.swift */,
 				B1000000000000000000002B /* PasswordStrengthTests.swift */,
+				B80000000000000000000002 /* ReorderTests.swift */,
 				B2000000000000000000001A /* SecretMaskTests.swift */,
 				B1000000000000000000002A /* TOTPTests.swift */,
 				B40000000000000000000007 /* SSHPublicKeyTests.swift */,
@@ -712,6 +722,7 @@
 				A10000000000000000000017 /* BiometricUnlock.swift in Sources */,
 				A10000000000000000000018 /* SecuritySheets.swift in Sources */,
 				A10000000000000000000037 /* SharedUI.swift in Sources */,
+				A80000000000000000000004 /* LiveReorder.swift in Sources */,
 				A10000000000000000000045 /* Dissolve.swift in Sources */,
 				A70000000000000000000001 /* Motion.swift in Sources */,
 				A10000000000000000000046 /* Shaders.metal in Sources */,
@@ -755,6 +766,7 @@
 				A10000000000000000000019 /* EditorField.swift in Sources */,
 				A1000000000000000000001A /* EnvFormat.swift in Sources */,
 				AE0000000000000000000001 /* LibraryNames.swift in Sources */,
+				A80000000000000000000001 /* Reorder.swift in Sources */,
 				AF0000000000000000000001 /* OnboardingFlow.swift in Sources */,
 				AF0000000000000000000003 /* OnboardingView.swift in Sources */,
 				AF0000000000000000000004 /* OnboardingSteps.swift in Sources */,
@@ -812,6 +824,8 @@
 				A10000000000000000000029 /* EnvFormat.swift in Sources */,
 				AE0000000000000000000002 /* LibraryNames.swift in Sources */,
 				AE0000000000000000000003 /* LibraryNamesTests.swift in Sources */,
+				A80000000000000000000002 /* Reorder.swift in Sources */,
+				A80000000000000000000003 /* ReorderTests.swift in Sources */,
 				AF0000000000000000000002 /* OnboardingFlow.swift in Sources */,
 				AF0000000000000000000005 /* OnboardingFlowTests.swift in Sources */,
 				A1000000000000000000002A /* EditorField.swift in Sources */,
@@ -899,7 +913,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -911,7 +925,7 @@
 				);
 				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/Lockbox/Support";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.1.2;
+				MARKETING_VERSION = 0.1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = app.lockbox.macos;
 				PRODUCT_NAME = Lockbox;
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -929,7 +943,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -941,7 +955,7 @@
 				);
 				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/Lockbox/Support";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.1.2;
+				MARKETING_VERSION = 0.1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = app.lockbox.macos;
 				PRODUCT_NAME = Lockbox;
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -956,7 +970,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				ENABLE_TESTING_SEARCH_PATHS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/Lockbox/Support";
@@ -967,7 +981,7 @@
 				);
 				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/Lockbox/Support";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.1.2;
+				MARKETING_VERSION = 0.1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = app.lockbox.macos.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -982,7 +996,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				ENABLE_TESTING_SEARCH_PATHS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/Lockbox/Support";
@@ -993,7 +1007,7 @@
 				);
 				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/Lockbox/Support";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.1.2;
+				MARKETING_VERSION = 0.1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = app.lockbox.macos.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;

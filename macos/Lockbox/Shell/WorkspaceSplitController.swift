@@ -5,8 +5,11 @@ final class WorkspaceSplitController: NSSplitViewController {
     init(appState: AppState) {
         super.init(nibName: nil, bundle: nil)
 
+        let folderTargets = FolderDropTargets()
         let sidebar = NSSplitViewItem(
-            sidebarWithViewController: Self.hosting(SidebarView(appState: appState, library: appState.library))
+            sidebarWithViewController: Self.hosting(
+                SidebarView(appState: appState, library: appState.library, folderTargets: folderTargets)
+            )
         )
         sidebar.minimumThickness = 184
         sidebar.maximumThickness = 240
@@ -14,7 +17,12 @@ final class WorkspaceSplitController: NSSplitViewController {
 
         let list = NSSplitViewItem(
             contentListWithViewController: Self.hosting(
-                SecretListView(appState: appState, library: appState.library, editor: appState.editor)
+                SecretListView(
+                    appState: appState,
+                    library: appState.library,
+                    editor: appState.editor,
+                    folderTargets: folderTargets
+                )
             )
         )
         list.minimumThickness = 220

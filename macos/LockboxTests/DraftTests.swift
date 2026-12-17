@@ -291,24 +291,6 @@ import Testing
         #expect(draft.fields.map(\.name) == ["a", "b", "c"])
     }
 
-    @Test func theDropIndexFollowsTheDraggedRowsCenter() {
-        let heights: [CGFloat] = [30, 50, 30, 30]
-        let drop = { (index: Int, translation: CGFloat) in
-            Draft.dropIndex(moving: index, by: translation, heights: heights, spacing: 10)
-        }
-        #expect(drop(0, 0) == 0)
-        #expect(drop(0, 20) == 0)
-        #expect(drop(0, 40) == 0)
-        #expect(drop(0, 60) == 1)
-        #expect(drop(0, 1000) == 3)
-        #expect(drop(3, -1000) == 0)
-        #expect(drop(2, -40) == 2)
-        #expect(drop(2, -60) == 1)
-        #expect(drop(2, -20) == 2)
-        #expect(drop(1, 0) == 1)
-        #expect(drop(9, 50) == 9)
-    }
-
     @Test func pastedEnvLinesFillFieldsAndKeepFilledOnes() {
         let starter = EditorField(name: "key", value: "", hidden: true)
         let region = EditorField(name: "region", value: "eu", hidden: false)
