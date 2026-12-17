@@ -36,29 +36,6 @@ extension View {
     }
 }
 
-extension View {
-    func rowHover(selected: Bool) -> some View {
-        modifier(RowHover(selected: selected))
-    }
-}
-
-private struct RowHover: ViewModifier {
-    let selected: Bool
-    @State private var hovering = false
-
-    func body(content: Content) -> some View {
-        content
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color.primary.opacity(hovering && !selected ? 0.06 : 0))
-                    .padding(.horizontal, -5)
-                    .padding(.vertical, -2)
-            )
-            .animation(Motion.fade, value: hovering)
-            .onHover { hovering = $0 }
-    }
-}
-
 private struct ProminentWhenEnabled: ViewModifier {
     let isDefault: Bool
     @SwiftUI.Environment(\.isEnabled) private var isEnabled

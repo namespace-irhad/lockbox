@@ -2978,6 +2978,26 @@
         }
       }
     },
+    "Secrets" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tajne"
+          }
+        }
+      }
+    },
+    "Sidebar" : {
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bočna traka"
+          }
+        }
+      }
+    },
     "Secrets in this folder will move to the new name." : {
       "extractionState" : "manual",
       "localizations" : {

@@ -82,17 +82,6 @@ struct Draft: Equatable {
         fields.insert(fields.remove(at: index), at: destination)
     }
 
-    static func dropIndex(moving index: Int, by translation: CGFloat, heights: [CGFloat], spacing: CGFloat) -> Int {
-        guard heights.indices.contains(index) else { return index }
-        var top: CGFloat = 0
-        let centers = heights.map { height in
-            defer { top += height + spacing }
-            return top + height / 2
-        }
-        let center = centers[index] + translation
-        return centers.indices.filter { $0 != index && centers[$0] < center }.count
-    }
-
     func isDirty(against secret: Secret?) -> Bool {
         guard let secret else { return false }
         return title != secret.title
