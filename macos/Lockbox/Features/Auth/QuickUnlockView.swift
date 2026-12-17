@@ -42,7 +42,8 @@ struct QuickUnlockView: View {
                     .multilineTextAlignment(.center)
                     .transition(.opacity)
             }
-            if requests != nil {
+            if let requests {
+                KeepUnlockedToggle(requests: requests)
                 Button("Cancel", action: onDismiss)
                     .controlSize(.small)
             }
@@ -71,6 +72,17 @@ struct QuickUnlockView: View {
         guard canSubmit else { return }
         requests?.noteAuthenticationStarted()
         security.unlock(password: password)
+    }
+}
+
+private struct KeepUnlockedToggle: View {
+    @ObservedObject var requests: CLIPendingRequests
+
+    var body: some View {
+        Toggle("Keep unlocked for 10 minutes", isOn: $requests.keepsUnlocked)
+            .toggleStyle(.checkbox)
+            .controlSize(.small)
+            .help("Lockbox won’t lock when idle for the next 10 minutes. Locking it yourself, locking the screen or sleep still lock it.")
     }
 }
 

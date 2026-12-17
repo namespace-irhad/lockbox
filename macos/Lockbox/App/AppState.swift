@@ -21,6 +21,7 @@ final class AppState: ObservableObject {
 
     private var manualLockPending = false
     private var idleLockDeferredSince: Date?
+    private var idleLockPause = IdleLockPause()
     private var cancellables: Set<AnyCancellable> = []
 
     init() {
@@ -76,7 +77,7 @@ final class AppState: ObservableObject {
 
     func forceLock(reason: AutoLockController.LockReason) {
         guard security.stage == .unlocked || isBusy else { return }
-        if reason == .idle, recoverySheetDefersIdleLock {
+        if reason == .idle, recoverySheetDefersIdleLock || idleLockPause.holds() {
             return
         }
         if MacAlerts.isPresenting {
@@ -115,6 +116,10 @@ final class AppState: ObservableObject {
         return Date().timeIntervalSince(idleLockDeferredSince) < grace
     }
 
+    func pauseIdleLock() {
+        idleLockPause.start()
+    }
+
     private static func defersIdleLock(sheet: SecuritySheet?, onboardingStep: OnboardingStep?) -> Bool {
         switch sheet {
         case .recoveryKey, .resetPassword:
@@ -128,6 +133,7 @@ final class AppState: ObservableObject {
         security.needsPasswordReset = false
         security.activeSheet = nil
         security.hasAutoPrompted = true
+        idleLockPause.end()
         library.stashSessionState()
         session.vault?.lock()
         clearUnlockedState()

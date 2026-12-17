@@ -75,6 +75,45 @@ final class CLIUnlockWaitTests {
         #expect(unlock(wait).isEmpty)
     }
 
+    private func keepsUnlocked(_ wait: CLIUnlockWait) -> Bool {
+        var kept = false
+        wait.unlocked(keepingUnlocked: { kept = true })
+        return kept
+    }
+
+    @Test func onlyAnUnlockInThePromptWithTheBoxTickedKeepsTheVaultUnlocked() {
+        let wait = makeWait()
+        requestFrom(wait, caller: "/bin/agent")
+        prompts.last?.keepsUnlocked = true
+        #expect(!keepsUnlocked(wait))
+
+        requestFrom(wait, caller: "/bin/agent")
+        prompts.last?.noteAuthenticationStarted()
+        #expect(!keepsUnlocked(wait))
+
+        requestFrom(wait, caller: "/bin/agent")
+        prompts.last?.keepsUnlocked = true
+        prompts.last?.noteAuthenticationStarted()
+        prompts.last?.noteAuthenticationFailed()
+        #expect(!keepsUnlocked(wait))
+
+        requestFrom(wait, caller: "/bin/agent")
+        prompts.last?.keepsUnlocked = true
+        prompts.last?.noteAuthenticationStarted()
+        #expect(keepsUnlocked(wait))
+    }
+
+    @Test func aTickedBoxDoesNotCarryOverToTheNextPrompt() {
+        let wait = makeWait()
+        requestFrom(wait, caller: "/bin/agent")
+        prompts.last?.keepsUnlocked = true
+        dismissPrompt()
+        requestFrom(wait, caller: "/bin/agent")
+        prompts.last?.noteAuthenticationStarted()
+        #expect(prompts.last?.keepsUnlocked == false)
+        #expect(!keepsUnlocked(wait))
+    }
+
     @Test func theApprovalIsRecordedBeforeAnyWaitingRequestResumes() {
         let wait = makeWait()
         requestFrom(wait, caller: "/bin/first")

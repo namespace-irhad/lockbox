@@ -50,10 +50,13 @@ final class CLIUnlockWait {
         }
     }
 
-    func unlocked(approvingPromptCaller approve: (String) -> Void = { _ in }) {
+    func unlocked(approvingPromptCaller approve: (String) -> Void = { _ in }, keepingUnlocked keep: () -> Void = {}) {
         quietUntil = .distantPast
         if pending.isAuthenticatingHere, let caller = pending.first?.caller {
             approve(caller)
+        }
+        if pending.isAuthenticatingHere, pending.keepsUnlocked {
+            keep()
         }
         answer(.unlocked)
     }

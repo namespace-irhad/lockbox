@@ -40,7 +40,10 @@ final class CLIServer {
         appState.security.stageChanged
             .sink { [unlockWait] stage in
                 if stage == .unlocked {
-                    unlockWait.unlocked(approvingPromptCaller: appState.cliApproval.approveCaller)
+                    unlockWait.unlocked(
+                        approvingPromptCaller: appState.cliApproval.approveCaller,
+                        keepingUnlocked: appState.pauseIdleLock
+                    )
                 } else {
                     appState.cliApproval.reset()
                     appState.cliAccessLog.clear()

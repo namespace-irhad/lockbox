@@ -1054,6 +1054,17 @@
         }
       }
     },
+    "Lockbox won’t lock when idle for the next 10 minutes. Locking it yourself, locking the screen or sleep still lock it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lockbox se neće zaključati zbog neaktivnosti narednih 10 minuta. I dalje se zaključava kad ga sami zaključate, kad zaključate ekran ili kad Mac ode na spavanje."
+          }
+        }
+      }
+    },
     "Locking" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2056,6 +2067,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Skoči na tajnu…"
+          }
+        }
+      }
+    },
+    "Keep unlocked for 10 minutes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "bs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ostavi otključano 10 minuta"
           }
         }
       }
