@@ -17,7 +17,6 @@ struct Dissolve: ViewModifier, Animatable {
 
 extension View {
     func dissolved(_ visible: Bool, duration: Double) -> some View {
-        modifier(Dissolve(progress: visible ? 1 : 0))
-            .animation(.easeInOut(duration: duration), value: visible)
+        animation(.easeInOut(duration: duration)) { $0.modifier(Dissolve(progress: visible ? 1 : 0)) }
     }
 }
