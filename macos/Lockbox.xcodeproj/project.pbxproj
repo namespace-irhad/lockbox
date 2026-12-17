@@ -56,6 +56,9 @@
 		A80000000000000000000002 /* Reorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80000000000000000000001 /* Reorder.swift */; };
 		A80000000000000000000003 /* ReorderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80000000000000000000002 /* ReorderTests.swift */; };
 		A80000000000000000000004 /* LiveReorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80000000000000000000003 /* LiveReorder.swift */; };
+		A80000000000000000000005 /* IdleLockPause.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80000000000000000000005 /* IdleLockPause.swift */; };
+		A80000000000000000000006 /* IdleLockPause.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80000000000000000000005 /* IdleLockPause.swift */; };
+		A80000000000000000000007 /* IdleLockPauseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80000000000000000000006 /* IdleLockPauseTests.swift */; };
 		AF0000000000000000000001 /* OnboardingFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF0000000000000000000001 /* OnboardingFlow.swift */; };
 		AF0000000000000000000002 /* OnboardingFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF0000000000000000000001 /* OnboardingFlow.swift */; };
 		AF0000000000000000000003 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF0000000000000000000002 /* OnboardingView.swift */; };
@@ -210,6 +213,8 @@
 		B80000000000000000000001 /* Reorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reorder.swift; sourceTree = "<group>"; };
 		B80000000000000000000002 /* ReorderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReorderTests.swift; sourceTree = "<group>"; };
 		B80000000000000000000003 /* LiveReorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveReorder.swift; sourceTree = "<group>"; };
+		B80000000000000000000005 /* IdleLockPause.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleLockPause.swift; sourceTree = "<group>"; };
+		B80000000000000000000006 /* IdleLockPauseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleLockPauseTests.swift; sourceTree = "<group>"; };
 		BF0000000000000000000001 /* OnboardingFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingFlow.swift; sourceTree = "<group>"; };
 		BF0000000000000000000002 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		BF0000000000000000000003 /* OnboardingSteps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingSteps.swift; sourceTree = "<group>"; };
@@ -520,6 +525,7 @@
 				B10000000000000000000023 /* Draft.swift */,
 				B10000000000000000000019 /* EditorField.swift */,
 				B1000000000000000000001A /* EnvFormat.swift */,
+				B80000000000000000000005 /* IdleLockPause.swift */,
 				BE0000000000000000000001 /* LibraryNames.swift */,
 				BF0000000000000000000001 /* OnboardingFlow.swift */,
 				B80000000000000000000001 /* Reorder.swift */,
@@ -614,6 +620,7 @@
 				BF0000000000000000000004 /* OnboardingFlowTests.swift */,
 				B1000000000000000000002B /* PasswordStrengthTests.swift */,
 				B80000000000000000000002 /* ReorderTests.swift */,
+				B80000000000000000000006 /* IdleLockPauseTests.swift */,
 				B2000000000000000000001A /* SecretMaskTests.swift */,
 				B1000000000000000000002A /* TOTPTests.swift */,
 				B40000000000000000000007 /* SSHPublicKeyTests.swift */,
@@ -767,6 +774,7 @@
 				A1000000000000000000001A /* EnvFormat.swift in Sources */,
 				AE0000000000000000000001 /* LibraryNames.swift in Sources */,
 				A80000000000000000000001 /* Reorder.swift in Sources */,
+				A80000000000000000000005 /* IdleLockPause.swift in Sources */,
 				AF0000000000000000000001 /* OnboardingFlow.swift in Sources */,
 				AF0000000000000000000003 /* OnboardingView.swift in Sources */,
 				AF0000000000000000000004 /* OnboardingSteps.swift in Sources */,
@@ -826,6 +834,8 @@
 				AE0000000000000000000003 /* LibraryNamesTests.swift in Sources */,
 				A80000000000000000000002 /* Reorder.swift in Sources */,
 				A80000000000000000000003 /* ReorderTests.swift in Sources */,
+				A80000000000000000000006 /* IdleLockPause.swift in Sources */,
+				A80000000000000000000007 /* IdleLockPauseTests.swift in Sources */,
 				AF0000000000000000000002 /* OnboardingFlow.swift in Sources */,
 				AF0000000000000000000005 /* OnboardingFlowTests.swift in Sources */,
 				A1000000000000000000002A /* EditorField.swift in Sources */,

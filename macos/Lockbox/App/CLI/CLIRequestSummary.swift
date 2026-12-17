@@ -23,6 +23,7 @@ struct CLIRequestSummary: Equatable {
 @MainActor
 final class CLIPendingRequests: ObservableObject {
     @Published private(set) var summaries: [CLIRequestSummary] = []
+    @Published var keepsUnlocked = false
     private(set) var isAuthenticatingHere = false
 
     nonisolated init() {}
@@ -50,6 +51,7 @@ final class CLIPendingRequests: ObservableObject {
 
     func clear() {
         summaries.removeAll()
+        keepsUnlocked = false
         isAuthenticatingHere = false
     }
 }

@@ -324,6 +324,8 @@ When a call arrives while the vault is locked, the app shows a small unlock pane
 
 The panel floats above other apps' windows, on the current Space and over full-screen apps. Clicking elsewhere does not close it. Press Escape or click Cancel to close it. The call waits up to 60 seconds, and when you unlock, it carries on as if the vault had been open. Calls that arrive while the prompt is showing wait for the same unlock, so you are asked once.
 
+Tick "Keep unlocked for 10 minutes" in the panel before you unlock, and the idle auto-lock waits 10 minutes from the unlock, so an agent that keeps calling doesn't bring the prompt back each time. Only an unlock in that panel starts the 10 minutes, and the box starts unticked in every new panel. Locking from the app or the menu bar, locking the screen and sleep still lock the vault, and the 10 minutes end with that lock. When they run out, the usual idle timeout applies again, so the vault locks at the next check if nothing happened in the app.
+
 If you close the prompt, or nobody unlocks within the 60 seconds, the prompt goes away and the app stays quiet for 30 seconds. Calls in that time fail at once with `Lockbox is locked. Unlock it to continue.` and no prompt appears, so a script that retries in a loop cannot keep asking. Unlocking the app yourself ends the pause.
 
 The call fails with exit code 3 if you cancel the prompt, if nobody unlocks in time, or if the app cannot be reached at all:
